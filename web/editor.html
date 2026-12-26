@@ -9876,6 +9876,14 @@ async function modRun(want, fresh, k) {
   rkLater();
 }
 const modApply = (want) => modRun(want, false, "modChanging");
+/* the modules to put on by themselves (null: none). Only effects, all of an older firmware: that was 26.1-beta8, with its synths in the
+   firmware: the synths come along */
+function modAuto(items, cat) {
+  const on = items.filter((i) => i.state === 1);
+  if (!items.length) return new Set(cat.map(mKey));
+  if (!on.some((i) => i.rc === 6)) return null;
+  return new Set([...on, ...(on.every((i) => i.kind !== 1 && i.rc === 6) ? cat.filter((m) => m.kind === 1) : [])].map(mKey));
+}
 /* After an update every module is for the older firmware: the same ones again, made for this one. An FM-1 that never had any
    (its synths were all in the firmware until now): all there are. A choice that was cut off: the rest of it */
 async function modSync() {
@@ -9885,7 +9893,7 @@ async function modSync() {
   rkLater();                                         /* (now there is something to choose from) */
   if (dev !== d || !modFits().length || modKept().length) return;
   const on = d.mods.items.filter((i) => i.state === 1), old = on.filter((i) => i.rc === 6), good = on.some((i) => i.rc !== 6), cat = modFits();
-  const cutoff = modWant(), want = cutoff || (!d.mods.items.length ? new Set(cat.map(mKey)) : old.length ? new Set(on.map(mKey)) : null);
+  const cutoff = modWant(), want = cutoff || modAuto(d.mods.items, cat);
   if (!want) return;
   const lost = old.filter((i) => !cat.some((m) => mKey(m) === mKey(i)));
   if (lost.length && !confirm(t("modLost").replace("{n}", lost.map((i) => i.name).join(", ")))) return;

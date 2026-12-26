@@ -1597,6 +1597,13 @@ function editorTabs() {
     `editor: ${tabs.length} tabs, one panel each, the parts of a sound share Synth's (${tabs.join(" ")})`);
   ok(/localStorage\.setItem\(TAB_KEY/.test(html) && /try \{ localStorage/.test(html) && /history\.replaceState\([^)]*"#" \+ name\)/.test(html)
     && /addEventListener\("hashchange"/.test(html), "editor: last tab in localStorage (try/catch) and in the URL hash");
+  /* what goes on by itself after an update */
+  const auto = vm.runInNewContext((/^const mKey = .*$/m.exec(html) || [""])[0] + "\n" + (/^function modAuto[\s\S]*?^}/m.exec(html) || [""])[0] + "\n(items, cat) => { const w = modAuto(items, cat); return w && [...w].sort().join(); }");
+  const mod = (kind, id, rc = 0) => ({ kind, id, rc, state: 1 }), all = [mod(1, 1), mod(1, 2), mod(2, 9), mod(2, 10)];
+  ok(auto([], all) === "1:1,1:2,2:10,2:9", "modules: an FM-1 that never had any gets all of them");
+  ok(auto([mod(2, 9, 6)], all) === "1:1,1:2,2:9", "modules: only an effect of an older firmware (26.1-beta8): the synths come along");
+  ok(auto([mod(1, 2, 6), mod(2, 9, 6)], all) === "1:2,2:9", "modules: a choice of synths and effects stays that choice");
+  ok(auto([mod(1, 2), mod(2, 9)], all) === null && auto([mod(2, 9)], all) === null, "modules: all made for this firmware: nothing is changed");
   /* every string key the page uses is defined */
   const tb = html.slice(html.indexOf("const TEXT = {"), html.indexOf("\n};", html.indexOf("const TEXT = {")) + 2);
   const TEXT = vm.runInNewContext(tb.replace("const TEXT =", "(") + ")");
