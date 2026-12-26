@@ -202,6 +202,7 @@ static void phase_spread(track_t *t, voice_t *v, uint32_t r)
     v->ph[2] += r >> 1;
 }
 
+#define PHASE_MORE MODF_TWO_CORES, 0x03u, phase_spread, 0      /* s[]: the WAVE / WAVE2 toggles go with the phases kept */
 static const engine_t ENG_PHASE = {
     "PHASE", {"PHASE", "LINE"},
     {

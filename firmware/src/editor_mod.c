@@ -7,6 +7,7 @@
  *   - mod_prog takes blank pages only, or clears bits of a head's state word, and reads back what it wrote;
  *   - the head of a new module says "being written" until every check of the start-up has passed on what lies in flash.
  * Nothing here changes what is playing, but for mod_wipe, which ends every module first. */
+enum { ED_RESTART = 98 };
 enum { ED_MOD_LIST = 110, ED_MOD_BEGIN, ED_MOD_DATA, ED_MOD_END, ED_MOD_DEL, ED_MOD_GET, ED_MOD_WIPE };
 /* results after module.c's MOD_* (0..12) */
 enum { MOD_EARGS = 16, MOD_EBUSY, MOD_EROOM, MOD_EFLASH, MOD_EORDER, MOD_EUSED };
@@ -308,6 +309,21 @@ UI_SMALL static uint32_t mod_wipe(const uint8_t *a, uint32_t na)
     return mod_blank(off, 0x1000u) ? MOD_OK : MOD_EFLASH;
 }
 
+/* RESTART: the new modules start with the FM-1. Asked for here, done by the main loop (main.c) as Bluetooth's restart is,
+ * once the reply is out and nothing sounds; not at all when that takes longer than MOD_RESTART_MAX */
+#define MOD_RESTART_MIN 300u     /* ms */
+#define MOD_RESTART_MAX 10000u
+static uint8_t mod_again;
+static uint32_t mod_again_ms;
+UI_SMALL static int mod_restart_due(int quiet)
+{
+    uint32_t dt = fm1_ms - mod_again_ms;
+    if (!mod_again || dt < MOD_RESTART_MIN || (!quiet && dt < MOD_RESTART_MAX))
+        return 0;
+    mod_again = 0;
+    return quiet;
+}
+
 UI_SMALL static int ed_mod_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = the reply is in ed_out */
 {
     uint32_t page = 0, rc, off, n;
@@ -348,6 +364,12 @@ UI_SMALL static int ed_mod_handle(uint32_t cmd, const uint8_t *a, uint32_t na)  
         ed_14(rc ? 0u : n);
         if (!rc)
             ed_pack7(MOD_FLASH(MOD_AT(ed_r14(a)) + off), n);
+        return 1;
+    case ED_RESTART:                                        /* -> rc */
+        rc = na ? MOD_EARGS : ed_flash_busy() ? MOD_EBUSY : MOD_OK;
+        if (rc == MOD_OK)
+            mod_again = 1, mod_again_ms = fm1_ms;
+        ed_b(rc);
         return 1;
     case ED_MOD_WIPE:
         ed_b(mod_wipe(a, na));

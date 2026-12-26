@@ -263,19 +263,19 @@ static void t_juno(void)
         run(800);
         s1 = side_ratio(8192, 16384);
         memcpy(a1, cl + 16384, sizeof a1);
-        quiet();
-        t->p[P_ITYPE] = IT_JUNO12;
+        quiet(), fxs_put(0);
+        t->p[P_ITYPE] = IT_JUNO12, t->p[P_IA] = 127, t->p[P_IB] = 100, t->p[P_IC] = 0, t->p[P_IMIX] = 127;
         trk_note_on(t, 57, 100);
         run(800);
         memcpy(a3, cl + 16384, sizeof a3);
-        quiet();
+        quiet(), fxs_put(0);
         t->p[P_ITYPE] = IT_JUNO2, t->p[P_IMIX] = 0;
         trk_note_on(t, 57, 100);
         run(800);
         s0 = side_ratio(8192, 16384);
         ok(s1 > 0.15 && s0 < 1e-3 && memcmp(a1, a3, sizeof a1) && !strcmp(N_ITYPE[IT_JUNO1], "JUNO1"),
            "JUNO chorus as an INSERT (JUNO1, JUN12) on ANALOG: stereo, each its own; MIX 0: mono");
-        t->p[P_ITYPE] = 0, t->p[P_IMIX] = 127;
+        fxs_put(0);
     }
 }
 
@@ -434,7 +434,7 @@ static void t_storage(void)
     good = !memcmp(a->ms, ma, sizeof ma) && !memcmp(b->ms, mb, sizeof mb) && a->p[P_MSRATE] == 8 && a->p[P_MSLEN] == 1 &&
            a->p[P_MSSMTH] == 127 && a->p[P_MSKEY] == 0 && a->p[P_SPICE] == 127 && a->p[P_DICE] == 99 &&
            b->p[P_MSRATE] == 0 && b->p[P_MSLEN] == 16 && b->p[P_MSSMTH] == 3 && b->p[P_MSKEY] == 1 && b->p[P_SPICE] == 1 &&
-           b->p[P_DICE] == 0 && a->p[P_ITYPE] == IT_JUNO2 && a->p[P_IMIX] == 77 && a->p[P_M2SRC] == MS_SEQ4 &&
+           b->p[P_DICE] == 0 && fx_find(4u) >= 0 && song.g[G_FXT(fx_find(4u))] == FT_JUNO2 && song.g[G_FXT(fx_find(4u)) + 1u] == 77 && a->p[P_M2SRC] == MS_SEQ4 &&
            a->eng_req == ENGI_JUNO && b->eng_req == ENGI_VECTOR && sizeof pj == 3840u;
     ok(good, "project: both sounds' MOD SEQ (steps, RATE LEN SMTH START), SPICE, DICE kept; JUNO, VECTOR; the size unchanged");
     {   /* as 0.7 wrote it: no 0.8 bytes, no steps */
@@ -451,7 +451,7 @@ static void t_storage(void)
             pj.t[3].lock[k].step = LOCK_FREE, pj.t[3].lock[k].param = 0, pj.t[3].lock[k].val = 0;
         proj_apply(&pj, 1);
         ok(!memcmp(a->ms, MSEQ_INIT, sizeof ma) && a->p[P_MSLEN] == TP[P_MSLEN].def && a->p[P_SPICE] == 0 &&
-           a->p[P_ITYPE] == IT_JUNO2 && a->p[P_IMIX] == 77, "a project of 0.7: its INSERT read, the MOD SEQ's shapes and defaults");
+           fx_find(4u) >= 0 && song.g[G_FXT(fx_find(4u))] == FT_JUNO2 && song.g[G_FXT(fx_find(4u)) + 1u] == 77, "a project of 0.7: its INSERT read, the MOD SEQ's shapes and defaults");
     }
     {   /* user presets */
         up_rec_t r;

@@ -37,7 +37,7 @@ w.play_start();
 const was = nor();
 const outside = () => { const n = nor(); return eq(n.subarray(0, FIRST), was.subarray(0, FIRST)) && eq(n.subarray(END), was.subarray(END)); };
 const i0 = await info();
-ok(i0.caps === 1 && i0.engines[5] === "MISSING" && i0.engines[7] === "MISSING", "web: INFO says that modules can be installed; VOICE and WHEEL are not built in");
+ok((i0.caps & 5) === 5 && i0.engines[5] === "MISSING" && i0.engines[7] === "MISSING", "web: INFO says that modules can be installed; VOICE and WHEEL are not built in");
 const l0 = await list();
 ok(l0.items.length === 0 && l0.free === 496 && l0.run === 496 && l0.first === 16 && l0.pages === 512, "web: an empty area, 124 KB free");
 ok(names.every((n) => MOD.check(file[n]) && MOD.unfit(MOD.head(file[n]), l0) === null), `web: ${names.length} module files belong to this firmware (the struct hash of the FM-1's compiler is the same)`);
@@ -74,12 +74,13 @@ w.play_song(0);
   l = await list();
   ok(l.items.filter((i) => i.name === "VOICE" && i.state === 1 && !i.rc).length === 1, "web: every fifth reply lost: installed once");
 }
-/* TIDY */
+/* TIDY, with a few of them (a cut at each write) */
+const few = ["drawbar", "formant", "ring", "vowel", "vps"];
 const text = (x) => x.items.map((i) => i.name).sort().join();
 const order = (x) => x.items.reduce((at, i) => (i.page === at ? at + MOD.pages(i.size) : -1), 16) > 0;
 async function mess() {                               /* gaps in front, in the middle and at the end */
   w.play_start();
-  for (const n of names) await MOD.install(rq, file[n]);
+  for (const n of few) await MOD.install(rq, file[n]);
   await MOD.install(rq, file.drawbar, { replace: true });
   await MOD.install(rq, file.vps, { replace: true });
   await MOD.install(rq, file.ring, { replace: true });

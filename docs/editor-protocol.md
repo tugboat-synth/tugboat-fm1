@@ -538,20 +538,10 @@ reverb's TYPE (global 28) goes ROOM, PLATE, HALL, SHIMMER (0..3). A sound of an 
 patchByCount: the common values by place up to the older P_E0, the engine's 8 by theirs, the rest left as the device has
 them). UP_PUT carries P_COUNT values as before (126).
 
-## v15: TYPE (Tugboat 26.1)
+## v15 (Tugboat 26.1)
 
-INFO ends with 15. Engines of one kind show as one engine with a TYPE on the FM-1 (EDIT > ENGINE): ANALOG (0 ANALOG,
-12 HYBRID, 21 JUNO, 6 TRIO), FM (9 FM6, 19 FMX), PHASE (2 PHASE, 17 VPS), WAVE (13 WAVE, 20 WSEQ). The engine numbers
-and names in INFO, the presets and every stored sound stay as they were: PRESET and SET engine work as before.
-
-| cmd | name | request | reply |
-|---|---|---|---|
-| 97 | TYPE | engine | rc, engine, preset |
-
-TYPE plays the current sound on another engine of its group: the common values stay, the engine's own go over where both
-have them. FM6 to FMX takes the whole DX7 patch (FMX_GET track reads it, FMX_STORE keeps it). TYPE back to the engine it
-came from, with nothing changed since, restores the sound. rc 0 ok, 1 bad request (an engine of another group). The
-preset byte 126 (DUMP, PRESET, RELOAD, TRACK too): the sound is no factory preset.
+INFO ends with 15. Command 97 (TYPE, 26.1-beta8 only) is gone; the number stays unused. The preset byte 126 (DUMP, PRESET, RELOAD, TRACK): the
+sound is no factory preset.
 
 ## v16: the looper (Tugboat 26.1)
 
@@ -568,18 +558,76 @@ No new command. 26.1 adds one parameter before P_E0 and one global:
 | global 34 | CHAIN, the shared effects: PARA (0, as before), C>D, D>R, C>D>R, C>R, R>D |
 
 P_E0 is 119, P_COUNT 127, G_COUNT 35 (ids are 7 bits: ORDER was the last free one). UP_PUT carries P_COUNT values (127).
-The matrix's DST goes on after E8 (14):
+ORDER and CHAIN are from the first betas: beta10 reads them, but its effects are the four slots below. The matrix's DST goes on
+after E8 (14):
 
 | DST | what |
 |---|---|
 | 15 | NEXT: the source scales the next slot's amount |
 | 16, 17 | the rates of LFO 1 and LFO 3 |
 | 18..20 | ENV 1's ATK, DEC, REL |
-| 21..29 | the sound's DRIVE, INSERT A, B, C, MIX, FILTER, and its sends CHOR, DLY, REV |
-| 30..34 | the shared effects: delay FDBK and COLOR, reverb SIZE and DAMP, chorus depth |
+| 21..29 (before beta10) | the sound's DRIVE, INSERT A, B, C, MIX, FILTER, and its sends CHOR, DLY, REV |
+| 30..34 (before beta10) | the shared effects: delay FDBK and COLOR, reverb SIZE and DAMP, chorus depth |
 
 Backup objects 13 and 14 are longer: the new destinations and ORDER, CHAIN stand after the old, checksummed part, where
 an older firmware reads OFF. Objects of the older length are accepted.
+
+### The four effect slots (26.1-beta11)
+
+G_COUNT is 61. The effects are globals, but belong to the sound:
+
+| global | what |
+|---|---|
+| 34 | the layout: 1>2>3>4, 1\|2\|3\|4, 1>234, 123>4, 12\|34, 1>2>34, 12>3>4, 1>23>4, LOOP (2 and 3 go round), DUB (2, 3, 4 go round) |
+| 35 | KEEP: 1: a new sound or synth leaves the effects as they are (not part of the sound) |
+| 36 | the feedback of LOOP and DUB |
+| 37 + 5k .. 41 + 5k | slot k (0..3): TYPE, MIX, A, B, C |
+| 57 + k | slot k's mode: 0 INSERT, 1 SEND, 2 BYPASS |
+
+TYPE: 0 OFF, 1 DRIVE, 2 SOFT, 3 HARD, 4 FOLD, 5 FUZZ, 6 CRUSH, 7 PHASR, 8 FLANG, 9 MCHOR, 10 JUNO1, 11 JUNO2, 12 JUN12, 13 FILT, 14 CHOR,
+15 DELAY, 16 PING, 17 TAPE, 18 ROOM, 19 PLATE, 20 HALL, 21 SHIMR, 22 and 23 the modules (`-`: not installed). What A, B, C mean depends on
+TYPE (`params.c` fx_desc); DESC answers for the TYPE the slot has now. Setting another TYPE sets the slot's MIX, A, B, C and mode to where that
+effect starts (SEND for 14..21, else INSERT).
+
+In a stored sound (UP_GET, UP_PUT) the effects are 23 values, 34..56, each less its minimum, as v14 numbers. The second is the four modes, two
+bits a slot from the lowest: 0 the usual one of its effect, else the mode + 1.
+
+ A client keeps to one each of 10..12, 14, 15..17 and 18..21; a second one stays silent.
+
+DST 21..24 are the slots' MIX, 25..28 their A, 29 the feedback, 30..33 their B. The parameters 33..36, 50, 78..82 and 118 are 0: a value set
+there, or a sound from before, is moved into the slots.
+
+A user preset keeps them: UP_GET's reply ends with a count (23, or 0: a preset without them) and as many v14 values, the globals 34..56;
+UP_PUT takes the same after the pattern (it may be left out). Backup object 14 has them at its end, a byte each less its minimum; the
+shorter ones are still taken. Older firmware shows a user preset stored by this one as empty.
+
+## BT: Bluetooth (Tugboat 26.1)
+
+`firmware/src/editor_bt.c`, where INFO's last byte has bit 1.
+
+| Cmd | Name | Request | Reply |
+|---|---|---|---|
+| 105 | BT | 0 | 0, rc, state, seconds PAIR stays open, a device is known (0/1), name |
+| 105 | BT | 1 | the same: PAIR for a minute. From OFF: ON first, and the FM-1 restarts by itself once nothing plays |
+| 105 | BT | 2 | the same: PAIR ends |
+| 105 | BT | 3 | the same: OFF |
+
+- state: 0 off, 1 on but not running, 2 restarts for it, 3 on, 4 PAIR open, 5 connected.
+- rc 0 ok, 1 bad request, 2 only over the USB cable (over Bluetooth just op 0 works), 3 somebody is connected.
+- After the restart PAIR opens by itself only when no device is known: otherwise send 1 again.
+
+## HOME: what the four knobs turn (Tugboat 26.1)
+
+`firmware/src/editor_home.c`, where INFO's last byte has bit 2.
+
+| Cmd | Name | Request | Reply |
+|---|---|---|---|
+| 106 | HOME | 0 | 0, rc, engine, 4 × (what the knob turns, the engine's own) |
+| 106 | HOME | 1, knob 0–3, value | 1, the same: this knob of the engine that plays turns this value |
+
+- A value is two bytes, as in SET: scope (0 the sound, 1 global) and number. 127, 127: the engine's own again.
+- rc 0 ok, 1 not a value a knob can turn. Kept with the settings, for each engine; backup object 17.
+- A change made on the FM-1 (HOME held + KNOB 1–4) comes as RELOAD: ask again.
 
 ## THEME: the screen's colours (Tugboat 26.1)
 
@@ -616,7 +664,7 @@ The editor sets all four. PARAM_DESC gives the ranges below 1000 only. An older 
 ## Modules (firmware built with `FELUCCA_MODULES=1`)
 
 On by default ([modules.md](modules.md)). INFO still ends with the protocol version, then **one more byte: what this build
-can do, bit 0 = modules**. Without that byte the commands get no reply. Numbers 98 to 109 are free. An engine whose module is
+can do: bit 0 modules, bit 1 Bluetooth (BT), bit 2 HOME**. Without that byte the commands get no reply. Numbers 99 to 103 and 107 to 109 are free. An engine whose module is
 not installed has the name `MISSING` in INFO.
 
 A page is 256 bytes, counted from the start of the area (flash 0x93000, CPU 0x0208F000). Pages 16 to 511 can be used. *page*,
@@ -631,11 +679,14 @@ A page is 256 bytes, counted from the start of the area (flash 0x93000, CPU 0x02
 | 114 | MOD_DEL | page | rc, page |
 | 115 | MOD_GET | page, offset (u35), count (w) | rc, page, offset (u35), count (w), pack7 |
 | 116 | MOD_WIPE | sector 1..31 | rc, sector |
+| 98 | RESTART | - | rc: 0, or 16 (bytes after the command), 17 (the song plays) |
 
 - **Installing:** BEGIN, relocate the file to the address, DATA from offset 0 in whole pages (only the last is shorter), END.
   The head goes with state `FFFFFFFF`; END checks the module as a start does and turns it on. It runs from the next start.
 - **Lost replies:** DATA, END, DEL and WIPE can be sent again. A DATA page that is already there answers rc 0. END also works
   after a restart in between.
+- **RESTART** answers first. Then, once nothing sounds, the FM-1 saves the sound and the settings and restarts: USB goes away and
+  comes back. If it does not get quiet within 10 seconds, nothing happens.
 - **WIPE** ends all modules until the next start, then erases 4 KB. Read out what lies there first.
 
 | rc | | rc | | rc | |

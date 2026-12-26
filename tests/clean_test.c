@@ -105,13 +105,14 @@ static void ch_steal(track_t *t, uint32_t k) { trk_note_on(t, 70 + k, 100); }
 static void ch_mute(track_t *t, uint32_t k) { t->p[P_MUTE] = (int16_t)!(k & 1u); }
 static void ch_level(track_t *t, uint32_t k) { t->p[P_LEVEL] = (int16_t)(k & 1u ? 127 : 40); }
 static void ch_pan(track_t *t, uint32_t k) { t->p[P_PAN] = (int16_t)(k & 1u ? 64 : -64); }
-static void ch_dist(track_t *t, uint32_t k) { t->p[P_DIST] = (int16_t)(k & 1u ? 0 : 1 + 20 * (k >> 1)); }
-static void ch_sendc(track_t *t, uint32_t k) { t->p[P_CHOR] = (int16_t)(k & 1u ? 0 : 127); }
-static void ch_sendd(track_t *t, uint32_t k) { t->p[P_DLY] = (int16_t)(k & 1u ? 0 : 127); }
-static void ch_sendr(track_t *t, uint32_t k) { t->p[P_REV] = (int16_t)(k & 1u ? 0 : 127); }
-static void ch_dtime(track_t *t, uint32_t k) { t->p[P_DLY] = 100; song.g[G_DTIME] = (int16_t)(k % 7u); }
-static void ch_rsize(track_t *t, uint32_t k) { t->p[P_REV] = 100; song.g[G_RSIZE] = (int16_t)(k & 1u ? 10 : 120); }
-static void ch_crate(track_t *t, uint32_t k) { t->p[P_CHOR] = 100; song.g[G_CRATE] = (int16_t)(k & 1u ? 5 : 120); song.g[G_CDEPTH] = (int16_t)(k & 2u ? 20 : 127); }
+static void put_fx(uint32_t k, int ty) { fx_set_type(k, ty); }
+static void ch_dist(track_t *t, uint32_t k) { (void)t; if (song.g[G_FX1T] != FT_DRIVE) put_fx(0, FT_DRIVE); song.g[G_FX1A] = (int16_t)(k & 1u ? 0 : 1 + 20 * (k >> 1)); }
+static void ch_sendc(track_t *t, uint32_t k) { (void)t; if (song.g[G_FX1T] != FT_CHORUS) put_fx(0, FT_CHORUS); song.g[G_FX1M] = (int16_t)(k & 1u ? 0 : 127); }
+static void ch_sendd(track_t *t, uint32_t k) { (void)t; if (song.g[G_FX1T] != FT_DELAY) put_fx(0, FT_DELAY); song.g[G_FX1M] = (int16_t)(k & 1u ? 0 : 127); }
+static void ch_sendr(track_t *t, uint32_t k) { (void)t; if (song.g[G_FX1T] != FT_ROOM) put_fx(0, FT_ROOM); song.g[G_FX1M] = (int16_t)(k & 1u ? 0 : 127); }
+static void ch_dtime(track_t *t, uint32_t k) { (void)t; if (song.g[G_FX1T] != FT_DELAY) put_fx(0, FT_DELAY); song.g[G_FX1M] = 100; song.g[G_FX1A] = (int16_t)(k % 7u); }
+static void ch_rsize(track_t *t, uint32_t k) { (void)t; if (song.g[G_FX1T] != FT_ROOM) put_fx(0, FT_ROOM); song.g[G_FX1M] = 100; song.g[G_FX1A] = (int16_t)(k & 1u ? 10 : 120); }
+static void ch_crate(track_t *t, uint32_t k) { (void)t; if (song.g[G_FX1T] != FT_CHORUS) put_fx(0, FT_CHORUS); song.g[G_FX1M] = 100; song.g[G_FX1A] = (int16_t)(k & 1u ? 5 : 120); song.g[G_FX1B] = (int16_t)(k & 2u ? 20 : 127); }
 static void ch_eq(track_t *t, uint32_t k) { (void)t; song.g[G_EQLOW] = (int16_t)(EQ_LOW_C + (k & 1u ? 12 : -12)); song.g[G_EQHIGH] = (int16_t)(EQ_HIGH_C + (k & 1u ? -12 : 12)); }
 static void ch_wtab(track_t *t, uint32_t k) { t->p[P_E0] = (int16_t)((k * 5u + 3u) % 16u); }
 static void ch_fmx(track_t *t, uint32_t k) { t->p[P_E0] = (int16_t)((k + 1u) % 16u); }
@@ -121,7 +122,7 @@ static void ch_engine(track_t *t, uint32_t k)
     host_preset_req(t, E[k % 6u], 0);                  /* (as set_engine_of: the ISR fades the old engine out) */
     neutral(t);
 }
-static void ch_insert(track_t *t, uint32_t k) { t->p[P_ITYPE] = (int16_t)((k + 1u) % IT_N); t->p[P_IMIX] = 100; }
+static void ch_insert(track_t *t, uint32_t k) { (void)t; put_fx(0, (int)((k + 1u) % FT_MOD1)); song.g[G_FX1M] = 100; }
 static void ch_filt(track_t *t, uint32_t k) { (void)t; song.g[G_FILT] = (int16_t)(k & 1u ? -50 : 40); }
 static void ch_model(track_t *t, uint32_t k) { t->p[P_FMODEL] = (int16_t)(FM_SVF + (k + 1u) % FM_LAST); }
 static void ch_chor(track_t *t, uint32_t k) { t->p[P_E7] = (int16_t)((k + 1u) % 4u); }
@@ -170,21 +171,21 @@ int main(void)
     check("ANALOG: MUTE on and off", 0, 13, ch_mute, 6, 30);
     check("ANALOG: LEVEL jumped (40 <-> 127)", 0, 13, ch_level, 6, 30);
     check("ANALOG: PAN jumped (left <-> right)", 0, 13, ch_pan, 6, 30);
-    check("ANALOG: the INSERT's TYPE through every type", 0, 13, ch_insert, IT_N + 1u, 40);
+    check("ANALOG: an effect's TYPE through every type", 0, 13, ch_insert, FT_MOD1 + 1u, 40);
     {   /* and each comes in when turned on under a held chord (FLANG / CHOR: after their line is full) */
         static const uint8_t ch[3] = {48, 55, 64};
         uint32_t ty, bad = 0;
-        for (ty = IT_SOFT; ty <= IT_CHORUS; ty++) {
+        for (ty = FT_OFF + 1; ty < FT_MOD1; ty++) {
             quiet();
             host_preset(&trk[0], 0, 13);
             neutral(&trk[0]);
             trk_note_on(&trk[0], ch[0], 100), trk_note_on(&trk[0], ch[1], 100), trk_note_on(&trk[0], ch[2], 100);
             run(200);
-            trk[0].p[P_ITYPE] = (int16_t)ty, trk[0].p[P_IMIX] = 100;
+            put_fx(0, (int)ty), song.g[G_FX1M] = 100;
             run(200);
-            bad += !(trk[0].ins_run && ins[0].w > 0 && ins[0].type == ty && !ins[0].fill);
+            bad += !(fs[0].type == ty && fs[0].e == 32768 && !fs[0].s.fill);
         }
-        trk[0].p[P_ITYPE] = 0;
+        fxs_put(0);
         cases++;
         if (bad) {
             fails++;
@@ -218,6 +219,7 @@ int main(void)
     check("HYBRID: the LAYER on and off", ENGI_HYBRID, 1, ch_layer, 6, 40);
     trk[1].p[P_LYMODE] = LY_OFF;
     check("JUNO: the MOD SEQ (SMTH 60 / 120) on the cutoff", ENGI_JUNO, 0, ch_mseq, 6, 60);
+    trk[0].p[P_M1SRC] = MS_OFF;                         /* (the MOD SEQ off the cutoff again) */
     check("ANALOG: SPREAD jumped 0 / 127 (1.0)", 0, 13, ch_spread, 6, 40);
     check("ANALOG: BRITE jumped -64 / +63 (1.0)", 0, 13, ch_brite, 6, 40);
     check("WAVE: TIMBR jumped -64 / +63 (1.0)", ENGI_WAVE, 2, ch_timbr, 6, 40);

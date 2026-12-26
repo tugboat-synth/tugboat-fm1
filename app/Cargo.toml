@@ -1,0 +1,28 @@
+[package]
+name = "tugboat-editor"
+version = "0.1.0"
+edition = "2024"
+description = "The Tugboat web editor as a desktop app, with its own way to the FM-1's MIDI"
+license = "GPL-3.0-only"
+publish = false
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+midir = "0.11"
+rfd = "0.18"
+serde_json = "1"
+tauri-plugin-window-state = "2"
+tugboat-flasher = { path = "../../tugboat-flasher", default-features = false }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+# tools/app.sh --drive: runs a script in the page and prints what it says (tests; never in the app you install)
+drive = []
+
+[profile.release]
+opt-level = "s"
+strip = true

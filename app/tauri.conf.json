@@ -1,0 +1,7 @@
+{
+  "productName": "Tugboat Editor",
+  "identifier": "io.github.tugboat-synth.editor",
+  "build": { "frontendDist": "../build/app/site" },
+  "app": { "withGlobalTauri": true, "windows": [], "security": { "csp": null } },
+  "bundle": { "icon": ["../build/app/icon.png"] }
+}

@@ -84,28 +84,32 @@ static const int8_t PHYS_DETUNE[PX_NSYMP] = {1, -1, 0};   /* 1/16 semitone (6 ce
 #define PHYS_SLOT_SMALL ((__builtin_offsetof(phys_slot_t, u) + sizeof(px_string_t) + 7u) & ~7u)
 #define PHYS_ARENA (2u * PHYS_SLOT_BIG > 3u * PHYS_SLOT_SMALL ? 2u * PHYS_SLOT_BIG : 3u * PHYS_SLOT_SMALL)
 _Static_assert(sizeof(px_modal_t) <= sizeof(px_string_t), "a small PHYS slot holds MODAL and MEMB too");
+#ifndef PHYS_MEM                         /* (../modules/phys.c: all of it in the part's arena) */
 static uint8_t phys_lay[NPART];          /* 1 + the layout the slots are in (0 small, 1 SYMP), 0 = none yet */
+#define PHYS_LAY(t) (&phys_lay[(t) - trk])
+#define PHYS_MEM(t) ((t) < &trk[0] || (t) >= &trk[NPART] ? 0 : eng_arena_of(t, ENGI_PHYS))
+#endif
 static uint32_t phys_poly(const track_t *t)
 {
     return (uint32_t)t->p[P_E0] % PM_COUNT == PM_SYMP ? 2u : 3u;
 }
 static phys_slot_t *phys_slot_of(track_t *t, voice_t *v)
 {
-    uint32_t i, p, big, k, sz;
-    uint8_t *a;
-    if (t < &trk[0] || t >= &trk[NPART])
-        return 0;
-    p = (uint32_t)(t - trk);
+    uint32_t i, big, k, sz;
+    uint8_t *a, *lay;
     i = (uint32_t)(v - t->v);
     big = (uint32_t)t->p[P_E0] % PM_COUNT == PM_SYMP;
     if (i >= phys_poly(t))
         return 0;
-    a = (uint8_t *)eng_arena_of(t, ENGI_PHYS);
+    a = (uint8_t *)PHYS_MEM(t);
+    if (!a)
+        return 0;
+    lay = PHYS_LAY(t);
     sz = big ? PHYS_SLOT_BIG : PHYS_SLOT_SMALL;
-    if (phys_lay[p] != big + 1u) {                       /* the other layout: every slot starts over */
+    if (*lay != big + 1u) {                       /* the other layout: every slot starts over */
         for (k = 0; k < phys_poly(t); k++)
             ((phys_slot_t *)(a + k * sz))->model = 0xFF;
-        phys_lay[p] = (uint8_t)(big + 1u);
+        *lay = (uint8_t)(big + 1u);
     }
     return (phys_slot_t *)(a + i * sz);
 }
@@ -269,6 +273,7 @@ static const preset_t PHYS_PRESETS[] = {
 #endif
 };
 
+#define PHYS_MORE 0, 0, 0, phys_poly
 static const engine_t ENG_PHYS = {
     .name = "PHYS",
     .page_title = {"BODY", "EXCITE"},

@@ -50,8 +50,13 @@ static inline int voice_poly(int m) { return m == V_POLY || m >= V_PUNI2; }   /*
 #define MOD_FX_N 2u              /* .. for insert modules (P_ITYPE) */
 #define MOD_FX_FIRST 12u         /* .. after fx.c's IT_JUNO12 */
 #define ENGI_MOD (13u + TUGBOAT_NENG)
-#ifndef MOD_LEFT                 /* with modules: the engines left out of the program, a bit each (VOICE 5, WHEEL 7: */
-#define MOD_LEFT 0u              /* MOD_LEFT=160 ./build.sh); their modules (../modules) keep the numbers */
+/* With modules: the engines left out of the program, a bit each; their modules (../modules) keep the numbers. All that can
+ * leave: DIGITAL PHASE LOFI VOICE TRIO WHEEL, PHYS NOISE, ACID STRINGS MACRO VPS TERRAIN, JUNO VECTOR.
+ * ./build.sh leaves them all out (MOD_LEFT=0: none, MOD_LEFT=160: those of the bits); this line is for the host tests and the
+ * browser demo, which have every engine built in */
+#define MOD_LEFT_RACK 0x67CCEEu
+#ifndef MOD_LEFT
+#define MOD_LEFT 0u
 #endif
 #if FELUCCA_MODULES
 #define NENGINES (ENGI_MOD + MOD_ENG_N)
@@ -79,6 +84,8 @@ static inline int voice_poly(int m) { return m == V_POLY || m >= V_PUNI2; }   /*
 #define ENGI_FM6 9u              /* the FM6 engine's index (eng_fm6.c, the stores: append-only) */
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
+
+#define ENG_OUT(n) (FELUCCA_MODULES && (MOD_LEFT >> (n) & 1u))   /* engine n is not in the program (for #if, too) */
 
 /* ------------------------------------------------------- parameters --- */
 enum {
@@ -212,14 +219,20 @@ enum { MT_OFF, MT_PITCH, MT_CUT, MT_SHAPE, MT_AMP, MT_PAN, MT_L2RATE, MT_E1, MT_
        /* 26.1 (stored apart, MT_OLD: an older version reads their slots as OFF). NEXT: the source scales the next slot;
         * the other LFOs' rates; ENV 1's times, per note */
        MT_NEXT, MT_L1RATE, MT_L3RATE, MT_ATK, MT_DEC, MT_REL,
-       /* .. the part's effects (voice.c mx_fx, from its newest note), then the shared ones */
-       MT_FX, MT_DIST = MT_FX, MT_IA, MT_IB, MT_IC, MT_IMIX, MT_FILT, MT_CHOR, MT_DLY, MT_REV,
-       MT_BUS, MT_DFDBK = MT_BUS, MT_DCOLOR, MT_RSIZE, MT_RDAMP, MT_CDEPTH, MT_COUNT };
+       /* .. the effects' (fx_slots.c), from the newest note: each slot's MIX, its first value, the FEEDBACK, its second */
+       MT_FX, MT_FXM = MT_FX, MT_FXA = MT_FXM + 4, MT_FXFB = MT_FXA + 4, MT_FXB, MT_COUNT = MT_FXB + 4 };
 #define MT_NFX (MT_COUNT - MT_FX)
-#define MT_NBUS (MT_COUNT - MT_BUS)
 #define MT_OLD MT_E8             /* the last destination 1.0's stores know */
 enum { FO_DIF, FO_IDF, FO_DFI, FO_FDI, FO_IFD, FO_FID, FO_N };   /* P_FXORD: D the DIST, I the INSERT, F the FILTER */
-enum { FR_PARA, FR_CD, FR_DR, FR_CDR, FR_CR, FR_RD, FR_N };      /* G_FXRT: which of chorus, delay, reverb feeds which */
+#define FX_SLOTS 4u
+/* 26.1: the effects of a sound: four slots, any effect in any of them (fx_slots.c). A slot's TYPE (stored: only ever add
+ * at the end; the two modules' at their place) */
+enum { FT_OFF, FT_DRIVE, FT_SOFT, FT_HARD, FT_FOLD, FT_FUZZ, FT_CRUSH, FT_PHASER, FT_FLANGER, FT_MCHOR, FT_JUNO1, FT_JUNO2,
+       FT_JUNO12, FT_FILTER, FT_CHORUS, FT_DELAY, FT_PING, FT_TAPE, FT_ROOM, FT_PLATE, FT_HALL, FT_SHIMMER, FT_MOD1, FT_MOD2,
+       FT_N };
+/* G_FXLAY: how the slots are wired (> one after the other, | side by side) */
+enum { FL_1234, FL_ALL, FL_1_234, FL_123_4, FL_12_34, FL_12_P34, FL_P12_34, FL_1_P23_4, FL_LOOP, FL_DUB, FL_N };
+enum { FM_INSERT, FM_SEND, FM_BYPASS, FM_N };   /* a slot's MODE, G_FXM(k) */
 #if TUGBOAT_SYNTH
 /* 26.1: a value as 1.0's stores hold it: a destination they do not know as OFF (the real one goes beside, mx_new) */
 #define MX_NEW 13u               /* what goes beside: P_FXORD, the 12 slots' destinations */
@@ -267,10 +280,20 @@ enum {                          /* global parameters */
 #if TUGBOAT_SYNTH
     G_DMODE,                    /* Tugboat 1.0: the delay MONO / PING (ping-pong) / TAPE (wow, flutter, saturation)
                                  * (a project keeps it with 1.0's values, project.c) */
-    G_FXRT,                     /* 26.1: how the chorus, the delay and the reverb feed each other (FR_*, fx.c) */
+    G_FXLAY,                    /* 26.1: the effects (fx_slots.c): the LAYOUT (FL_*), nothing (its byte in a sound: the four
+                                 * MODEs, params.c fxs_take), the FEEDBACK of a loop */
+    G_FXKEEP, G_FXFB,
+    G_FX1T, G_FX1M, G_FX1A, G_FX1B, G_FX1C,   /* slot 1: TYPE (FT_*), MIX, A B C (what they are: params.c fx_desc) */
+    G_FX2T, G_FX2M, G_FX2A, G_FX2B, G_FX2C,
+    G_FX3T, G_FX3M, G_FX3A, G_FX3B, G_FX3C,
+    G_FX4T, G_FX4M, G_FX4A, G_FX4B, G_FX4C,
+    G_FX1S, G_FX2S, G_FX3S, G_FX4S,           /* their MODEs (FM_*) */
 #endif
     G_COUNT
 };
+#define FXS_N 23u                /* what a sound keeps of its effects, a byte each: G_FXLAY .. G_FX4C (params.c fxs_take) */
+#define G_FXT(k) (G_FX1T + 5u * (k))   /* slot k's TYPE; + 1 its MIX, + 2 .. 4 its A B C */
+#define G_FXM(k) (G_FX1S + (k))        /* its MODE */
 
 /* ----------------------------------------------------------- voices --- */
 typedef struct {
@@ -359,6 +382,14 @@ typedef struct {
     uint8_t ownenv;
     int (*done)(struct track *t, voice_t *v);
 } engine_t;
+/* what voice.c asks about an engine: engines.c ENG_MORE[], or its module */
+#define MODF_TWO_CORES 1u        /* render may run on both cores at once, for two voices */
+typedef struct {
+    uint32_t flags;
+    uint32_t keep;               /* bits of voice_t.s[] a retrigger under a sounding voice leaves alone (voice.c voice_start) */
+    void (*spread)(struct track *t, voice_t *v, uint32_t r);   /* UNISON's start phases (voice.c unison_spread); 0: ph[0] += r */
+    uint32_t (*poly)(const struct track *t);   /* the voice cap when it depends on the sound; 0: engine_t.poly */
+} eng_more_t;
 
 /* ------------------------------------------------------------ track --- */
 enum { ST_NOTE, ST_TIE, ST_REST };
@@ -495,14 +526,17 @@ typedef struct track {
     int32_t gpl, gpr;            /* (0.7) the PAN gains (Q12) of the last block: a change glides too */
     uint8_t mix_on;              /* (0.7) lvl / gpl / gpr hold a block's values (0: the first block starts at its own) */
     int32_t peak;
+#if !TUGBOAT_SYNTH
     int32_t dist_hp, dist_lp1, dist_lp2;   /* DIST insert state (fx.c) */
+#endif
     int32_t att;                 /* mute / solo fade: attenuation, Q15 (0 = heard; fx.c mix_part, drums_mix) */
+#if !TUGBOAT_SYNTH
     uint8_t dist_on;             /* DIST was on in the last block (its states restart when it comes on) */
     int16_t dist_last;           /* (Tugboat 0.9) DIST's amount while it fades out (turned to 0 under a sound) */
     int32_t dist_w;              /* .. its wet share, Q15: DIST turned on or off under a sound fades (no click) */
     int32_t snd_c, snd_d, snd_r; /* .. the sends of the last block: a change glides as LEVEL's does */
+#endif
     uint8_t tail;                /* blocks to mix after the last voice (the DIST tail) */
-    uint8_t drain;               /* (26.1) blocks of the fade-out left before the part goes quiet (fx.c PART_DRAIN) */
     int16_t armp, aholdp;        /* P_AMODE / P_AHOLD as last seen by the ISR */
     /* engine switch (voice.c engine_block): the old engine's voices fade out, then it switches */
     uint8_t xf_on, xf;           /* fading; blocks of the fade still to render */
@@ -517,16 +551,9 @@ typedef struct track {
     int16_t mm[MT_NFX];          /* 26.1: the matrix on the effects (MT_FX ..), in steps of each value (voice.c mx_fx) */
     int16_t mmsv[MS_NSRC];       /* .. the newest note's sources, kept when it is gone */
     uint8_t mm_on;               /* .. one of them is not 0, or a slot moves one */
-    uint8_t ord_eff;             /* 26.1: P_FXORD in force + 1 (fx.c part_pending) */
-    uint8_t dk_out;              /* .. the duck for it is after the effects (their tails must not be cut either) */
-    int16_t dist_d;              /* .. DIST's amount in the last block, while the matrix moves it (-1: none) */
     uint32_t l3ph;               /* (1.0) LFO 3 in FREE mode */
     int16_t l3rnd;
     int16_t spr;                 /* (1.0) SPREAD as the last block had it (a change glides through the block) */
-    int32_t sd_g;                /* (1.0) the side's gain after DIST / the INSERT (Q15, 0: none yet) */
-    uint8_t ins_run;             /* Tugboat 0.6: the INSERT ran (or faded out) in the last block (fx.c track_insert) */
-    uint8_t ins_xt;              /* .. blocks it ran on after the last voice (its tail: a flanger's feedback) */
-    uint16_t ins_res;            /* .. |its last sample| (a tail still ringing) */
 #endif
 } track_t;
 

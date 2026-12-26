@@ -4,7 +4,7 @@
  * FM-1's own files go through tests/module_web_test.py.
  *   module_editor_test [SEED]      (built by tests/run_tests.sh, plain and with the sanitizers) */
 #define FELUCCA_MODULES 1
-#define MOD_LEFT 160u                                /* (VOICE and WHEEL left out: their numbers are free) */
+#define MOD_LEFT MOD_LEFT_RACK                       /* (all that can leave left out: their numbers are free) */
 #include <stddef.h>
 #include "editor_host.c"
 
@@ -312,7 +312,7 @@ static void orders(void)
     for (i = 0; i < 2; i++) {                           /* what BEGIN refuses */
         expect("kind 0", c_begin(0, 12, 700, 8, 0), MOD_EKIND);
         expect("a send", c_begin(3, 12, 700, 8, 0), MOD_EKIND);
-        expect("a built-in engine", c_begin(MODK_ENGINE, 17, 700, 8, 0), MOD_EID);
+        expect("a built-in engine", c_begin(MODK_ENGINE, 12, 700, 8, 0), MOD_EID);
         expect("an engine past the table", c_begin(MODK_ENGINE, NENGINES, 700, 8, 0), MOD_EID);
         expect("a built-in insert", c_begin(MODK_INSERT, 11, 700, 8, 0), MOD_EID);
         expect("an insert past the table", c_begin(MODK_INSERT, 14, 700, 8, 0), MOD_EID);
@@ -341,7 +341,7 @@ static void orders(void)
     restart();
     list();
     expect("an engine: runs", at_page(p1)->runs, 1);
-    expect("an engine: in the table", ENGINES[5] != &ENG_NONE && mod_of(ENGINES[5]) != 0, 1);
+    expect("an engine: in the table", ENGINES[5] != &ENG_NONE && mod_eng[5] != 0, 1);
 }
 
 static void reads(void)
@@ -397,6 +397,50 @@ static void busy(void)
     song.playing = 1;
     expect("playing: BEGIN", c_begin(MODK_INSERT, 13, 700, 8, 0), MOD_EBUSY);
     song.playing = 0;
+}
+
+static uint32_t listed(void)                            /* how many synths EDIT > ENGINE has, JUNO among them: + 100 */
+{
+    int16_t *vp;
+    return (uint32_t)syn_desc(X_ENG, &vp)->max + (eng_listed(ENGI_JUNO, TSEL->eng_req) ? 100u : 0u);
+}
+static void types(void)                                 /* the list of synths with one missing */
+{
+    uint32_t n;
+    fresh();
+    set_engine_of(&trk[0], 0), trk[0].engine = trk[0].eng_req;
+    n = listed();
+    expect("ENGINE: JUNO, not installed, is not in the list", n < 100u, 1);
+    expect("JUNO installed", install(MODK_ENGINE, ENGI_JUNO, 3000, 3, 0), 0);
+    restart();
+    expect("ENGINE: now it is", listed(), n + 101u);
+    set_engine_of(&trk[0], 0), trk[0].engine = trk[0].eng_req;
+}
+
+static void again(void)                                 /* RESTART: asked for here, main.c does it */
+{
+    fresh();
+    keep();
+    expect("RESTART: nobody asked", mod_restart_due(1), 0);
+    song.playing = 1;
+    expect("RESTART while playing", (begin_frame(), send(ED_RESTART)), MOD_EBUSY);
+    song.playing = 0, transport_req = 1;
+    expect("RESTART while it starts", (begin_frame(), send(ED_RESTART)), MOD_EBUSY);
+    transport_req = 0;
+    expect("RESTART with something after it", (begin_frame(), w1(1), send(ED_RESTART)), MOD_EARGS);
+    fm1_ms += 1000u;
+    expect("RESTART refused: none", mod_restart_due(1), 0);
+    expect("RESTART", (begin_frame(), send(ED_RESTART)), 0);
+    expect("RESTART: the reply first", mod_restart_due(1), 0);
+    fm1_ms += MOD_RESTART_MIN;
+    expect("RESTART: not while it sounds", mod_restart_due(0), 0);
+    expect("RESTART: now", mod_restart_due(1), 1);
+    expect("RESTART: once", mod_restart_due(1), 0);
+    expect("RESTART", (begin_frame(), send(ED_RESTART)), 0);
+    fm1_ms += MOD_RESTART_MAX;
+    expect("RESTART: it never got quiet", mod_restart_due(0), 0);
+    expect("RESTART: given up", mod_restart_due(1), 0);
+    expect("RESTART writes no flash", same_but(0, 0, 0, 0), 1);
 }
 
 static void full(void)
@@ -523,7 +567,7 @@ static void wipes(void)
     set_engine_of(&trk[0], 23);
     trk[0].engine = trk[0].eng_req, trk[0].p[P_ITYPE] = 12, trk[0].p[P_IMIX] = 100;
     expect("WIPE", c_wipe(1), 0);
-    expect("WIPE: no module is left in the tables", ENGINES[23] == &ENG_NONE && mod_insert(12) == 0 && !mod_of(ENGINES[23]), 1);
+    expect("WIPE: no module is left in the tables", ENGINES[23] == &ENG_NONE && mod_insert(12) == 0 && !mod_eng[23], 1);
     audio_blocks(50);                                   /* the sound that used it: silent, and nobody calls the erased code */
     ui_frame();
     for (i = 2; i < 32u; i++)
@@ -598,10 +642,12 @@ int main(int argc, char **argv)
     harness_init();
     begin_frame();
     send(ED_INFO);
-    expect("INFO: the protocol, then the capabilities", rx_last[rx_n - 3u] == ED_PROTO && rx_last[rx_n - 2u] == 1u, 1);
+    expect("INFO: the protocol, then the capabilities (modules, HOME)", rx_last[rx_n - 3u] == ED_PROTO && (rx_last[rx_n - 2u] & 5u) == 5u, 1);
     orders();
     reads();
     busy();
+    again();
+    types();
     full();
     cuts();
     wipes();

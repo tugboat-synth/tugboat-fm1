@@ -78,11 +78,11 @@ int main(int argc, char **argv)
         {
             int ty, a, bb, c;
             static ins_t s;
-            int16_t p[P_COUNT];
+            int16_t p[5];
             for (ty = 1; ty < IT_JUNO1; ty++) for (a = 0; a <= 127; a += 127) for (bb = 0; bb <= 127; bb += 127) for (c = 0; c <= 127; c += 127) {
                 if (ty <= IT_CRUSH) continue;           /* (the drives: not linear, a sine gets corners by design) */
                 memset(&s, 0, sizeof s); memset(p, 0, sizeof p);
-                p[P_ITYPE] = ty, p[P_IMIX] = 127, p[P_IA] = a, p[P_IB] = bb, p[P_IC] = c;
+                p[0] = ty, p[1] = a, p[2] = bb, p[3] = c, p[4] = 127;
                 for (b = 0; b < NB; b++) {
                     for (i = 0; i < CTL; i++) b0[i] = sine(b * CTL + i, 20000);
                     ins_run(&s, p, b0, CTL, 1);
@@ -94,17 +94,16 @@ int main(int argc, char **argv)
         /* the JUNO chorus (as the INSERT's JUNO1..JUN12) */
         {
             int ty;
-            track_t *t = &trk[0];
+            static jc_t c;
             for (ty = IT_JUNO1; ty <= IT_JUNO12; ty++) {
-                t->p[P_ITYPE] = ty, t->p[P_IMIX] = 127, t->p[P_IA] = 127, t->p[P_IB] = 127, t->p[P_IC] = 0;
+                memset(&c, 0, sizeof c), c.idle = 1;
                 for (b = 0; b < NB; b++) {
                     for (i = 0; i < CTL; i++) b0[i] = sine(b * CTL + i, 20000);
-                    juno_chorus(t, b0, CTL);
+                    jc_run(&c, ty - IT_JUNO1 + 1, 32768, 127, 127, 0, b0, CTL);
                     for (i = 0; i < CTL; i++) L[b * CTL + i] = b0[i] + jc_side[i], R[b * CTL + i] = b0[i] - jc_side[i];
                 }
                 snprintf(w, sizeof w, "%.0f Hz JUNO chorus %d", fq, ty - IT_JUNO1 + 1); judge(w, 800); cases++;
             }
-            t->p[P_ITYPE] = 0;
         }
     }
     {   /* the master: EQ + COMP (bus_process), FILT (djf_process), at their extremes */

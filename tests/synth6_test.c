@@ -84,130 +84,12 @@ static uint32_t sounding(const track_t *t)
     return n;
 }
 
-static int32_t ref[NCAP];
-static void t_insert(void)
+/* (26.1: the INSERT is an effect in a slot: tests/fx_slots_test.c; here, what older projects and presets say of it) */
+static int slot1(int ty, int a, int b, int c, int mix)
 {
-    track_t *t = &trk[0];
-    uint32_t i, ty, same = 1, all = 1;
-    char w[200];
-    /* OFF / MIX 0: bit for bit (the INSERT on a block of a sound: nothing touched, nothing runs) */
-    {
-        static int32_t b[CTL], c[CTL];
-        quiet();
-        plain(t, 0u);
-        trk_note_on(t, 57, 100);
-        run(50);
-        for (i = 0; i < CTL; i++)
-            b[i] = c[i] = cl[ncap - CTL + i];
-        t->p[P_ITYPE] = IT_FUZZ, t->p[P_IMIX] = 0;
-        track_insert(t, b, CTL, 0);
-        for (i = 0; i < CTL; i++)
-            same &= b[i] == c[i];
-        ok(same && !t->ins_run && !ins[0].w, "INSERT: MIX 0 is the sound bit for bit as with TYPE OFF (nothing runs)");
-        quiet();
-        plain(t, 0u);
-        trk_note_on(t, 57, 100);
-        run(200);
-        memcpy(ref, cl, sizeof ref);                    /* (the dry sound, to compare the types with) */
-    }
-    /* every type: another sound, bounded */
-    for (ty = 1; ty < IT_N; ty++) {
-        double d = 0, pk = 0;
-        quiet();
-        plain(t, 0u);
-        t->p[P_ITYPE] = (int16_t)ty, t->p[P_IA] = 90, t->p[P_IB] = 100, t->p[P_IC] = 70;
-        trk_note_on(t, 57, 100);
-        run(200);
-        for (i = 0; i < ncap; i++) {
-            double e = (double)cl[i] - ref[i];
-            d += e * e;
-            pk = fabs((double)cl[i]) > pk ? fabs((double)cl[i]) : pk;
-        }
-        d = sqrt(d / ncap) / (rms(0, ncap) + 1);
-        snprintf(w, sizeof w, "INSERT %s: changes the sound (%.2f of its level), bounded (peak %.0f)", N_ITYPE[ty], d, pk);
-        all &= d > 0.02 && pk < 32768;
-        if (!(d > 0.02 && pk < 32768))
-            ok(0, w);
-    }
-    ok(all, "INSERT: every type (SOFT HARD FOLD FUZZ CRUSH PHASR FLANG CHOR) changes the sound, bounded");
-    /* a TYPE change under a held note: faded, no step */
-    {
-        double jump = 0, step = 0;
-        quiet();
-        plain(t, 3u);                                  /* (ANALOG's sine: a smooth wave, any step shows) */
-        t->p[P_E0] = 3;
-        t->p[P_ITYPE] = IT_SOFT, t->p[P_IA] = 40;
-        trk_note_on(t, 45, 100);
-        run(100);
-        t->p[P_ITYPE] = IT_CHORUS;
-        run(100);
-        for (i = 1; i < ncap; i++) {
-            double d = fabs((double)cl[i] - cl[i - 1]);
-            if (i > 3 && i < ncap - 3)
-                step = d > step ? d : step;
-        }
-        quiet();
-        plain(t, 3u);
-        t->p[P_E0] = 3;
-        trk_note_on(t, 45, 100);
-        run(200);
-        for (i = 1; i < ncap; i++) {
-            double d = fabs((double)cl[i] - cl[i - 1]);
-            jump = d > jump ? d : jump;
-        }
-        snprintf(w, sizeof w, "INSERT: a TYPE changed under a held note fades (largest step %.0f, the dry sine's %.0f)", step, jump);
-        ok(step < jump * 3.0, w);
-    }
-    /* a flanger's tail rings after the note, then the INSERT stops */
-    {
-        uint32_t b, rang = 0, stopped = 0;
-        quiet();
-        plain(t, 0u);
-        t->p[P_REL] = 0;
-        t->p[P_ITYPE] = IT_FLANGER, t->p[P_IC] = 127;
-        trk_note_on(t, 57, 100);
-        run(100);
-        trk_note_off(t, 57);
-        for (b = 0; b < 2000u; b++) {
-            run(1);
-            if (b > 40u && b < 60u && rms(0, CTL) > 1)
-                rang = 1;
-            {
-                static uint32_t ph0;                    /* (the sweep stops: the part is not rendered any more) */
-                if (b > 60u && ins[0].ph == ph0 && !t->tail) {
-                    stopped = 1;
-                    break;
-                }
-                ph0 = ins[0].ph;
-            }
-        }
-        ok(rang && stopped, "INSERT: a flanger's feedback rings after the note, then it stops (the part no longer rendered)");
-    }
-    /* the layer's INSERT its own */
-    {
-        track_t *l = &trk[1];
-        double a, b;
-        quiet();
-        plain(t, 0u);
-        plain(l, 0u);
-        l->p[P_LYMODE] = LY_LAYER;
-        l->p[P_ITYPE] = IT_CRUSH, l->p[P_IA] = 8, l->p[P_IB] = 0;   /* 2 bits, 689 Hz: a ruin */
-        trk_note_on(t, 57, 100);
-        run(200);
-        a = rms(4000, 8000);
-        quiet();
-        l->p[P_ITYPE] = 0;
-        trk_note_on(t, 57, 100);
-        run(200);
-        b = rms(4000, 8000);
-        snprintf(w, sizeof w, "INSERT: the layer's own (CRUSH on the layer changes the mix: %.0f against %.0f), the instrument's untouched",
-                 a, b);
-        ok(fabs(a - b) > 0.05 * b && t->p[P_ITYPE] == 0, w);
-        l->p[P_LYMODE] = LY_OFF;
-        quiet();
-    }
+    const int16_t *g = &song.g[G_FX1T];
+    return g[0] == ty && g[1] == mix && g[2] == a && g[3] == b && g[4] == c;
 }
-
 static project_t pj;
 static void t_storage(void)
 {
@@ -225,10 +107,9 @@ static void t_storage(void)
         a->p[k] = b->p[k] = TP[k].def;
     a->p[P_M3AMT] = b->p[P_E2SUS] = 0;
     proj_apply(&pj, 1);
-    good = a->p[P_ITYPE] == IT_PHASER && a->p[P_IA] == 11 && a->p[P_IB] == 22 && a->p[P_IC] == 33 && a->p[P_IMIX] == 44 &&
-           b->p[P_ITYPE] == IT_CRUSH && b->p[P_IA] == 55 && b->p[P_IB] == 66 && b->p[P_IC] == 77 && b->p[P_IMIX] == 88 &&
+    good = slot1(FT_PHASER, 11, 22, 33, 44) &&
            a->p[P_M3AMT] == -17 && b->p[P_E2SUS] == 99 && sizeof pj == 3840u;
-    ok(good, "project: both sounds' INSERT kept (with the matrix, LFO 2, ENV 2), the size unchanged");
+    ok(good, "project: an older one's INSERT in the first slot (with the matrix, LFO 2, ENV 2), the size unchanged");
     {   /* as 0.5 wrote it: the 0.6 bytes and their mark not there */
         uint8_t raw[3u * NLOCK];
         proj_capture(&pj);
@@ -238,8 +119,9 @@ static void t_storage(void)
         memset(raw + PROJ_XM1 + 1u, 0, sizeof raw - PROJ_XM1 - 1u);
         for (k = 0; k < NLOCK; k++)
             pj.t[2].lock[k].param = raw[3u * k], pj.t[2].lock[k].val = (int16_t)(raw[3u * k + 1u] | raw[3u * k + 2u] << 8);
+        fxs_put(0), proj_x10s[proj_x10_at(&pj)].wchk ^= 1u;
         proj_apply(&pj, 1);
-        ok(a->p[P_ITYPE] == 0 && b->p[P_ITYPE] == 0 && a->p[P_IMIX] == TP[P_IMIX].def && a->p[P_M3AMT] == -17 &&
+        ok(song.g[G_FX1T] == FT_OFF && a->p[P_M3AMT] == -17 &&
            b->p[P_E2SUS] == 99, "a project of 0.5: its matrix, LFO 2, ENV 2 read, the INSERT off");
     }
     {   /* user presets: a round trip; 0.5's record; SLOOP 2.6's */
@@ -301,7 +183,7 @@ static void t_storage(void)
         good = proj_import(&proj_slot[1], &p6, (int)sizeof p6);
         proj_import(&proj_slot[2], &pj, (int)sizeof pj);   /* (another slot read after it: its own) */
         proj_apply(&proj_slot[1], 1);
-        ok(good && a->p[P_ITYPE] == IT_FLANGER && a->p[P_IA] == 12 && a->p[P_IMIX] == 100,
+        ok(good && song.g[G_FX1T] == FT_FLANGER && song.g[G_FX1A] == 12 && song.g[G_FX1M] == 100,
            "a SLOOP 2.6 project (FUN6): its track 1's INSERT on the instrument");
     }
     for (k = P_ITYPE; k <= P_IMIX; k++)
@@ -365,7 +247,6 @@ int main(void)
         host_preset(&trk[i], TRK_DEF[i][0], TRK_DEF[i][1]);
     tugboat_proj_neutral();
     trk[1].p[P_LYMODE] = LY_OFF;
-    t_insert();
     t_storage();
     t_multi();
     printf(fails ? "synth6: %d FAILED\n" : "synth6: all passed\n", fails);

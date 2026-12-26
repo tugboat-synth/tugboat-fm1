@@ -7,6 +7,17 @@ description: Publish Tugboat - the website to GitHub Pages and/or a versioned Gi
 
 Everything here is public: confirm with the user what is being published (site only, or a release vYY.N) before pushing.
 
+## First: the user tests it in the app
+
+Before asking to publish, put the new editor on the user's Mac and let them try it:
+
+```sh
+./build.sh --release 26.1-betaN && tools/site.sh 26.1-betaN && tools/app.sh 26.1-betaN --install
+```
+
+It installs `/Applications/Tugboat Editor.app` (`app/`, Tauri): the website's pages with the new firmware package in
+the Install tab. Publish only after their go-ahead.
+
 ## The website only
 
 ```sh

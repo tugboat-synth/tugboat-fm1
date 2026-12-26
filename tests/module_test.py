@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Modules (docs/modules.md): damaged ones are refused; VPS, DRAWBAR and FORMANT as modules play sample for sample as built in.
+"""Modules (docs/modules.md): damaged ones are refused; every engine that can be a module plays sample for sample as built in.
 
     tests/module_test.py [--host] [--blocks N] [--only llvm|jieli]
 
@@ -9,9 +9,10 @@ the simulator (as tests/simrender.py): the .tbm files as built, in the simulated
 damaged, crashed. --host: without the simulator (it is also left out when its tools are not there)."""
 import argparse
 import os
+import re
 import subprocess
 import sys
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 os.environ.setdefault("PI32V2_LLVM", str(Path.home() / ".pi32v2-llvm" / "toolchain"))
@@ -23,8 +24,13 @@ import build_module as bm  # noqa: E402
 import simrender as sr  # noqa: E402
 
 OUT = sr.SRC / "build" / "module_test"
-VPS, MOD, NPRE = 17, 23, 10
-MOVED = {"formant": (5, 12), "drawbar": (7, 14)}       # no longer built in with modules: their number, their presets
+TRIMS = (sr.SRC / "firmware/src/preset_trim_tugboat.h").read_text()     # (a line per preset of every engine)
+VPS, NPRE = 17, 10
+ENG = {"digital": 1, "phase": 2, "lofi": 3, "formant": 5, "trio": 6, "drawbar": 7, "phys": 10, "noise": 11, "acid": 14, "strings": 15,
+       "macro": 16, "vps": VPS, "terrain": 18, "juno": 21, "vector": 22}         # what MOD_LEFT_RACK leaves out (core.h)
+ONE_CORE = {"formant", "phys", "noise", "acid"}         # (ACID could: its sounds are mono)
+SIM = ("drawbar", "formant", "phys", "macro", "strings", "trio")     # with VPS: the ones in the simulator (state in the arena, rng())
+SIM_NPRE = 3
 OK, ESTATE, ECRC, EABI, EID, EDESC, ECRASH = 0, 3, 5, 6, 8, 11, 12        # module.c MOD_*
 LD = """SECTIONS {
   . = 0x02000200;
@@ -49,42 +55,37 @@ def say(ok, text):
 def host(blocks):
     flags = ["-O2", "-DSIMRENDER_HOST", "-Ibuild/gen", "-Ifirmware/src", "-w"]
     bm.trims()
-    objs = []
-    for m in ("vps", "ring", "vowel", *MOVED):
-        objs.append(OUT / f"host_{m}.o")
-        sr.run(["cc", *flags, "-DMOD_NATIVE", "-D__attribute__(x)=", f"-Dbootguard=bootguard_{m}",
-                f"-Dmod_native_id=mod_native_id_{m}", "-c", f"firmware/modules/{m}.c", "-o", objs[-1]])
     exe = OUT / "host"
-    ref = OUT / "ref"                   # VOICE and WHEEL built in
-    sr.run(["cc", *flags, "-DMOD_LEFT=160u", "tests/module_test.c", *objs, "-o", exe])
-    sr.run(["cc", *flags, "-DMOD_LEFT=0", "tests/module_test.c", *objs, "-o", ref])
+    ref = OUT / "ref"                   # every engine built in
+    jobs = [[*flags, "-DMOD_NATIVE", "-D__attribute__(x)=", f"-Dbootguard=bootguard_{m}", f"-Dmod_native_id=mod_native_id_{m}",
+             "-c", f"firmware/modules/{m}.c", "-o", OUT / f"host_{m}.o"] for m in ("ring", "vowel", *ENG)]
+    objs = [j[-1] for j in jobs]
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(lambda j: sr.run(["cc", *j]), jobs))
+        list(ex.map(lambda x: sr.run(["cc", *flags, f"-DMOD_LEFT={x[0]}", "tests/module_test.c", *objs, "-o", x[1]]),
+                    (("MOD_LEFT_RACK", exe), ("0", ref))))
     code = bytes((i * 2654435761 >> 13) & 255 for i in range(2000))     # (the checks read the head and the CRC, not the code)
     (OUT / "any.tbm").write_bytes(bm.seal(bm.HEAD.pack(
-        bm.MAGIC, 0, 1, MOD, 0, 0, 64 + len(code), bm.MOD_BASE, bm.MOD_BASE + 1024, 0, 1, b"ANY", 0, 0, 0, 0, bm.WRITING) + code))
+        bm.MAGIC, 0, 1, VPS, 0, 0, 64 + len(code), bm.MOD_BASE, bm.MOD_BASE + 1024, 0, 1, b"ANY", 0, 0, 0, 0, bm.WRITING) + code))
     r = subprocess.run([exe, "format", OUT / "any.tbm"], capture_output=True, text=True)
     say(r.returncode == 0, "host: " + r.stdout.strip())
-    same = split = 0
-    for mode in (0, 1, 4):
-        for pi in range(NPRE):
-            a, b = (sr.run([exe, "render", e, pi, mode, blocks]).split() for e in (VPS, MOD))
-            same += a == b
-            split += int(b[1])
-    say(same == 3 * NPRE and split > 0,
-        f"host: {same} / {3 * NPRE} renders the same as the built-in VPS (POLY, UNISON, SPREAD; {split} voices on core 2)")
-    for m, (e, npre) in MOVED.items():
-        same = split = 0
-        for mode in (0, 1, 4):
-            for pi in range(npre):
-                a, b = (sr.run([x, "render", e, pi, mode, blocks]).split() for x in (ref, exe))
-                same += a == b
-                split += int(b[1])
-        say(same == 3 * npre and (split > 0) == (m == "drawbar"),
-            f"host: {same} / {3 * npre} renders of {m.upper()} the same as built in ({split} voices on core 2)")
-    ring, dry, missing, zero = (sr.run(["env", *env, exe, "render", VPS, 1, m, blocks]).split()[0]
-                                for m, env in ((2, []), (16, []), (2, ["NO_RING=1"]), (10, [])))
+    npre = {m: len(re.findall(rf"/\* {e}\.\d+ ", TRIMS)) for m, e in ENG.items()}
+    todo = [(m, pi, mode) for m in ENG for mode in (0, 1, 4) for pi in range(npre[m])]
+
+    def both(x):
+        return [sr.run([b, "render", ENG[x[0]], x[1], x[2], blocks]).split() for b in (ref, exe)]
+    with ThreadPoolExecutor(4) as ex:
+        got = list(zip(todo, ex.map(both, todo)))
+    for m in ENG:
+        r = [ab for x, ab in got if x[0] == m]
+        same, split, loud = sum(a == b for a, b in r), sum(int(b[1]) for _, b in r), len({a[0] for a, _ in r})
+        say(same == len(r) and (split == 0) == (m in ONE_CORE) and loud > npre[m],
+            f"host: {m.upper()}: {same} / {len(r)} renders the same as built in (POLY, UNISON, SPREAD; {split} voices on core 2)")
+    ring, dry, missing, none, zero = (sr.run(["env", *env, exe, "render", VPS, 1, m, blocks]).split()[0]
+                                for m, env in ((2, []), (16, []), (2, ["NO_RING=1"]), (0, []), (10, [])))
     vow = {sr.run(["env", f"VOWEL={a}", exe, "render", VPS, 1, 2, blocks]).split()[0] for a in ("0,64,64", "64,64,64", "127,64,64", "0,0,64", "0,64,127", "64,127,127")}
     say(len(vow) == 6 and dry not in vow and ring not in vow, "host: the insert VOWEL is heard, each of its three values changes it")
-    say(ring != dry and missing == dry and zero == dry, "host: the insert RING is heard; MIX 0 or its module missing: dry, bit for bit")
+    say(ring not in (dry, none) and missing == none and zero == dry, "host: the insert RING is heard; MIX 0 as SOFT at MIX 0, its module missing as no effect at all, bit for bit")
     return ref
 
 
@@ -94,7 +95,7 @@ def base_elf(name):
     """the base (module_test.c) for pi32v2, by the compiler `name`, linked by ld.lld"""
     build.TOOLCHAIN = name
     obj, elf = OUT / f"{name}.o", OUT / f"{name}.elf"
-    build.tc("cc", "-Os", "-ffunction-sections", "-fno-builtin", "-w", "-DMOD_LEFT=160u", "-Ibuild/gen", "-Ifirmware/src", "-c",
+    build.tc("cc", "-Os", "-ffunction-sections", "-fno-builtin", "-w", "-DMOD_LEFT=MOD_LEFT_RACK", "-Ibuild/gen", "-Ifirmware/src", "-c",
              sr.SRC / "tests" / "module_test.c", "-o", obj)
     (OUT / "sim.ld").write_text(LD)
     rt = next((sr.LLVM / "lib" / "clang").glob("*/lib/pi32v2/libclang_rt.builtins.a"))
@@ -137,14 +138,15 @@ def sim_job(job):
             step()
         cpu.step = watched
     h = call("mt_render", *render) if render else None
-    return rcs, h, call("mt_there", MOD), lo[1], call("mt_split")
+    return rcs, h, call("mt_there", VPS), lo[1], call("mt_split")
 
 
 def simulate(name, exe, blocks, ex):
     build.TOOLCHAIN = name
     vps, ring = bm.make("vps"), bm.make("ring")
+    one = {m: [(bm.MOD_BASE, bm.place(bm.make(m), bm.MOD_BASE))] for m in SIM}
     rack, at = [], bm.MOD_BASE
-    for img in (vps, ring, bm.make("formant"), bm.make("drawbar")):
+    for img in (vps, ring, *(one[m][0][1] for m in SIM)):
         rack.append((at, bm.place(img, at)))
         at += len(img) + 255 & ~255
     elf = str(base_elf(name))
@@ -160,13 +162,14 @@ def simulate(name, exe, blocks, ex):
     far = b + 0x300
     plain = (0, 0, 0)
     ph = [(p, m) for p in range(NPRE) for m in ((0, 1, 4)[p % 3],)]
-    jobs = [("VPS in place", (elf, both, plain, (MOD, p, m, blocks), 0), [OK, OK], (VPS, p, m), 1) for p, m in ph]
-    jobs += [("VPS from RAM", (elf, [(b, vps)], plain, (MOD, p, 0, blocks), 8), [OK], (VPS, p, 0), 2) for p in (0, 1)]
-    jobs += [(f"{m.upper()} in place", (elf, rack, plain, (e, p, (0, 1, 4)[p % 3], blocks), 0), [OK] * 4,
-              (e, p, (0, 1, 4)[p % 3]), 1) for m, (e, npre) in MOVED.items() for p in range(npre)]
+    jobs = [("VPS in place", (elf, both, plain, (VPS, p, m, blocks), 0), [OK, OK], (VPS, p, m), 1) for p, m in ph]
+    jobs += [("VPS from RAM", (elf, [(b, vps)], plain, (VPS, p, 0, blocks), 8), [OK], (VPS, p, 0), 2) for p in (0, 1)]
+    jobs += [(f"{m.upper()} in place", (elf, one[m], plain, (e, p, (0, 1, 4)[p % 3], blocks), 0), [OK],
+              (e, p, (0, 1, 4)[p % 3]), 1) for m in SIM for e in (ENG[m],) for p in range(SIM_NPRE)]
     jobs += [
-        ("VPS at another page", (elf, [(far, bm.place(vps, far))], plain, (MOD, 1, 0, blocks), 0), [OK], (VPS, 1, 0), 1),
-        ("the insert RING", (elf, both, plain, (VPS, 1, 2, blocks), 0), [OK, OK], (VPS, 1, 2), 1),
+        ("all of them in the flash", (elf, rack, plain, None, 0), [OK] * (2 + len(SIM)), None, 1),
+        ("VPS at another page", (elf, [(far, bm.place(vps, far))], plain, (VPS, 1, 0, blocks), 0), [OK], (VPS, 1, 0), 1),
+        ("the insert RING", (elf, both, plain, (0, 1, 2, blocks), 0), [OK, OK], (0, 1, 2), 1),
         ("half written: refused, the next one there", (elf, [(b, bytes(torn)), (at2, r)], plain, None, 0), [ECRC, OK], None, 0),
         ("not finished: refused", (elf, [(b, vps)], plain, None, 0), [ESTATE], None, 0),
         ("removed: skipped", (elf, [(b, head(v, state=bm.GONE)), (at2, r)], plain, None, 0), [ESTATE, OK], None, 0),

@@ -16,7 +16,7 @@
 #define MOD_FIRST (FM_MODULES + 0x1000u)   /* the first sector: left alone (the package has its mark there) */
 #define MOD_RAM_LEN 0x5000u      /* for modules that run from RAM */
 #define MOD_INS_RAM 512u         /* an insert's state: ins_t.line (fx.c) */
-#define MOD_LIST_N 32u
+#define MOD_LIST_N 64u           /* (all of them, and as many damaged or removed ones) */
 #define MOD_UP(n) (((n) + MOD_PAGE - 1u) & ~(MOD_PAGE - 1u))   /* whole pages */
 enum { MOD_OK, MOD_ENONE, MOD_EHEAD, MOD_ESTATE, MOD_ESIZE, MOD_ECRC, MOD_EABI, MOD_EKIND, MOD_EID, MOD_ELINK, MOD_ERAM,
        MOD_EDESC, MOD_ECRASH };  /* mod_list[].rc, also what the editor will show */
@@ -29,11 +29,11 @@ static uint32_t mod_n;
 static const mod_engine_t *mod_eng[NENGINES];
 static const mod_fx_t *mod_fx[MOD_FX_N];
 
-static const char *N_ITYPE[MOD_FX_FIRST + MOD_FX_N];  /* the INSERT's types (params.c): a module's name goes in */
+static const char *N_ITYPE[MOD_FX_FIRST + MOD_FX_N], *N_FXT[FT_N];  /* the effects (params.c): a module's name goes in */
 
 static void *mod_arena(const track_t *t) { return eng_arena_of(t, t->engine); }
 const mod_host_t mod_host __attribute__((section(".modhost"), used)) = {
-    MOD_ABI, sizeof(mod_host_t), SINE, TANH_Q15, SVF_G, PITCH_OCT, LEVEL_Q12, LFO_INC, ENV_LIN, ENV_EXP, DECAY_K, mod_arena,
+    MOD_ABI, sizeof(mod_host_t), SINE, TANH_Q15, SVF_G, PITCH_OCT, LEVEL_Q12, LFO_INC, ENV_LIN, ENV_EXP, DECAY_K, mod_arena, rng,
 };
 
 static uint32_t mod_crc(const uint8_t *p, uint32_t n)       /* zlib's CRC-32 */
@@ -162,7 +162,7 @@ static int mod_engine_ok(const mod_engine_t *d)
     if (!e->npresets || !mod_data(e->presets, e->npresets * sizeof(preset_t)) || (d->trim && !mod_data(d->trim, e->npresets)))
         return 0;
     for (k = 0; k < e->npresets; k++) {
-        if (!mod_text(e->presets[k].name, 12u))
+        if (!mod_text(e->presets[k].name, 15u))     /* (12 are shown) */
             return 0;
         for (i = 0; i < 8u; i++)
             if (e->presets[k].e[i] < e->edit[i].min || e->presets[k].e[i] > e->edit[i].max)
@@ -173,8 +173,8 @@ static int mod_engine_ok(const mod_engine_t *d)
             return 0;
     return mod_code(e->note_on) && mod_code(e->render) && e->poly <= NVOICE && e->fil_page <= 1 && e->fil_page >= -1 &&
            (!e->amp || mod_code(e->amp)) && (!e->desc || mod_code(e->desc)) && (!e->block || mod_code(e->block)) &&
-           (!e->done || mod_code(e->done)) && (!e->ownenv || e->done) && (!d->spread || mod_code(d->spread)) &&
-           d->keep < 256u && mod_ui_ok(d->ui, 8u);
+           (!e->done || mod_code(e->done)) && (!e->ownenv || e->done) && (!d->more.spread || mod_code(d->more.spread)) &&
+           (!d->more.poly || mod_code(d->more.poly)) && d->more.keep < 256u && mod_ui_ok(d->ui, 8u);
 }
 static int mod_fx_ok(const mod_fx_t *d)
 {
@@ -204,7 +204,7 @@ static int mod_register(uint32_t kind, uint32_t id, const void *d, uint32_t lo, 
         ENGINES[id] = mod_eng[id]->eng;
     } else {
         mod_fx[id - MOD_FX_FIRST] = d;
-        N_ITYPE[id] = mod_fx[id - MOD_FX_FIRST]->name;
+        N_ITYPE[id] = N_FXT[FT_MOD1 + (id - MOD_FX_FIRST)] = mod_fx[id - MOD_FX_FIRST]->name;
     }
     return MOD_OK;
 }
@@ -252,25 +252,11 @@ static void mod_off(void)
         if (mod_eng[e])
             mod_eng[e] = 0, ENGINES[e] = &ENG_NONE;
     for (e = 0; e < MOD_FX_N; e++)
-        mod_fx[e] = 0, N_ITYPE[MOD_FX_FIRST + e] = "-";
+        mod_fx[e] = 0, N_ITYPE[MOD_FX_FIRST + e] = N_FXT[FT_MOD1 + e] = "-";
     fm1_irq_on();
     mod_n = 0;
 }
 
-/* the module behind engine e; 0: a built-in one, or a number without its module */
-static const mod_engine_t *mod_of(const engine_t *e)
-{
-    uint32_t i;
-    for (i = 0; i < NENGINES; i++)
-        if (mod_eng[i] && mod_eng[i]->eng == e)
-            return mod_eng[i];
-    return 0;
-}
-static int mod_two_cores(const engine_t *e)
-{
-    const mod_engine_t *m = mod_of(e);
-    return m && (m->flags & MODF_TWO_CORES);
-}
 /* the insert of P_ITYPE's value ty, 0: none */
 static const mod_fx_t *mod_insert(int32_t ty)
 {

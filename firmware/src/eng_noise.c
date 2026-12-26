@@ -289,6 +289,7 @@ static void noise_spread(track_t *t, voice_t *v, uint32_t r)
         v->s[2] = 1;
 }
 
+#define NOISE_MORE 0, 0xF3u, noise_spread, 0                   /* s[]: the filter and the colour poles (2.5) */
 static const engine_t ENG_NOISE = {
     .name = "NOISE",
     .page_title = {"SOURCE", "MOTION"},

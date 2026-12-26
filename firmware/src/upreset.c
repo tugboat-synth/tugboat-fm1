@@ -21,6 +21,7 @@
 #define UP_PMAX 72u                              /* room for P_COUNT to grow */
 #define UP_USED 0xA5u
 #define UP_VER 1u
+#define UP_VERFX 2u                              /* 26.1: + the sound's effects (up_fx_put) */
 #define UP_BANK_MAGIC 0x31425055u                /* "UPB1" */
 typedef struct {
     uint8_t used, ver, engine, np;               /* UP_USED, UP_VER, engine, P_COUNT when stored */
@@ -216,11 +217,35 @@ UI_SMALL static up_rec_t *up_rec(uint32_t k) { return &up_bank[k / UP_PER_BANK].
 
 UI_SMALL static int up_valid(const up_rec_t *r)
 {
-    return r->used == UP_USED && r->ver == UP_VER && r->engine < NENGINES && r->np >= 8u && r->np <= UP_PMAX &&
+    return r->used == UP_USED && (r->ver == UP_VER || (TUGBOAT_SYNTH && r->ver == UP_VERFX)) && r->engine < NENGINES && r->np >= 8u && r->np <= UP_PMAX &&
            r->name[0];
 }
 
 UI_SMALL static int up_used(uint32_t k) { return k < UP_SLOTS && up_valid(up_rec(k)); }
+
+/* 26.1: a sound keeps its effects (FXS_N bytes, params.c fxs_take). No room was left in the
+ * bank, its side or its tail; but the 53 common parameters each fit a byte (-64 .. 127), and each has two: with UP_VERFX
+ * the low byte is the value, the high ones of the first FXS_N are the effects. An older version sees an empty slot */
+UI_SMALL static int up_isfx(const up_rec_t *r) { return TUGBOAT_SYNTH && r->ver == UP_VERFX; }
+#if TUGBOAT_SYNTH
+_Static_assert(FXS_N <= UP_E0V, "the effects' bytes in a record");
+UI_SMALL static void up_fx_put(up_rec_t *r, const uint8_t *fx)   /* (after up_rec_set) */
+{
+    uint32_t i;
+    for (i = 0; i < UP_E0V; i++)
+        r->p[i] = (int16_t)(uint16_t)((uint8_t)r->p[i] | (i < FXS_N ? (uint32_t)fx[i] << 8 : 0u));
+    r->ver = UP_VERFX;
+}
+UI_SMALL static int up_fx_get(const up_rec_t *r, uint8_t *fx)   /* 1: it has them */
+{
+    uint32_t i;
+    if (!up_isfx(r))
+        return 0;
+    for (i = 0; i < FXS_N; i++)
+        fx[i] = (uint8_t)((uint16_t)r->p[i] >> 8);
+    return 1;
+}
+#endif
 
 /* today's values v (P_COUNT) into record r (np, p[]) */
 UI_SMALL static void up_rec_set(up_rec_t *r, const int16_t *v)
@@ -257,7 +282,7 @@ UI_SMALL static void up_params(const up_rec_t *r, int16_t *out, const int16_t *d
 {
     uint32_t i, nc = r->np - 8u, ncm = nc < UP_E0V ? nc : UP_E0V;   /* (the common ones it has, by place) */
     for (i = 0; i < P_E0; i++)
-        out[i] = i < ncm ? r->p[i] : def[i];
+        out[i] = i >= ncm ? def[i] : up_isfx(r) && i < UP_E0V ? (int8_t)(r->p[i] & 0xFF) : r->p[i];
     for (i = 0; i < 8u; i++)
         out[P_E0 + i] = r->p[nc + i];
 #if TUGBOAT_SYNTH
@@ -583,6 +608,12 @@ UI_SMALL static int up_store(uint32_t k, const char *name)
     }
     up_rec_set(&r, TSEL->p);
 #if TUGBOAT_SYNTH
+    {
+        uint8_t fx[FXS_N];
+        fx_adopt();
+        fxs_take(fx);
+        up_fx_put(&r, fx);
+    }
     up_ms_put(&r, TSEL->ms);                            /* (0.8) the MOD SEQ's steps where the pattern was */
 #else
     up_pat_from(&r, TSEL->step);
@@ -629,6 +660,14 @@ UI_SMALL static int up_load_to(track_t *t, uint32_t k)
     for (i = 0; i < P_COUNT; i++)
         t->p[i] = v[i];
 #if TUGBOAT_SYNTH
+    if (t == &trk[0]) {                                 /* (26.1) its effects; one from before had none of its own: the defaults */
+        uint8_t fx[FXS_N], was[FXS_N];
+        fxs_take(was);
+        fxs_put(up_fx_get(r, fx) ? fx : 0);
+        fx_adopt();                                     /* (one from before: its DRIVE, INSERT, sends) */
+        if (song.g[G_FXKEEP])                           /* (KEEP: as they were) */
+            fxs_put(was);
+    }
     if (up_has_ms(r))                                   /* (0.8) its MOD SEQ, or the shapes to start from */
         up_ms_get(r, t->ms);
     else

@@ -14,7 +14,6 @@
  * The oscillators are band-limited (polyBLEP: dsp.c osc_saw / osc_pulse).
  * Voice state: ph[0] the DCO, ph[1] the sub, ph[2] the noise; s[0..3] the ladder, s[4] the HPF's low-pass, s[5] the
  * bass boost's */
-enum { JW_SAW, JW_PLS, JW_SP };
 static const char *const N_JWAVE[] = {"SAW", "PLS", "S+P"};
 static const char *const N_JHPF[] = {"0", "1", "2", "3"};
 static const char *const N_JCHOR[] = {"OFF", "I", "II", "I+II"};
@@ -131,6 +130,7 @@ static void juno_spread(track_t *t, voice_t *v, uint32_t r)
     v->ph[2] ^= r;
 }
 
+#define JUNO_MORE MODF_TWO_CORES, 0, juno_spread, 0
 static const engine_t ENG_JUNO = {
     "JUNO", {"DCO", "VCF"},
     {

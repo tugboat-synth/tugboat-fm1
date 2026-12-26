@@ -93,7 +93,7 @@ int main(int argc, char **argv)
     for (e = 0; e < NENGINES; e++) {
         const engine_t *en = ENGINES[e];
         uint32_t np = en->npresets < maxp ? en->npresets : maxp, bad = 0, handed = 0;
-        if (!vs_ok(en))
+        if (!(eng_more(e)->flags & MODF_TWO_CORES))
             continue;                               /* (the others never split: nothing to compare) */
         for (pi = 0; pi < np; pi++) {
             int matrix = (int)(pi & 1u);

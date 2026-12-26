@@ -91,6 +91,7 @@ static const preset_t TERRAIN_PRESETS[] = {
     {"TERRA PLUCK", {1, 60, 40, 0, 80, 0, 115, 10}, {0, 74, 20, 56}, 0, 0, FX(0, 0, 20, 40), XP(P_ED_SHP + 1, 30)},
 };
 
+#define TERRAIN_MORE MODF_TWO_CORES, 0, 0, 0
 static const engine_t ENG_TERRAIN = {
     "TERRAIN", {"ORBIT", "MOTION"},
     {

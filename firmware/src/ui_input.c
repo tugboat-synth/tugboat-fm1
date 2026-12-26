@@ -486,6 +486,9 @@ UI_SMALL static void project_new(void)
     for (i = 0; i < G_COUNT; i++)
         if (i != G_SLOT && (i != G_DRCH || TUGBOAT_SYNTH) && i != G_SYNC && i != G_MIDI && i != G_ROUTE)
             song.g[i] = GP[i].def;
+#if TUGBOAT_SYNTH
+    fx_adopt();                                         /* (the first sound's own) */
+#endif
     song.solo = 0;
     song.octave = 0;
     part_ctl_reset();                                   /* (the wheels back to the middle, the pedal up) */
@@ -493,6 +496,57 @@ UI_SMALL static void project_new(void)
     ui.force = 1;
 }
 
+#if TUGBOAT_SYNTH
+static uint8_t home_last;                              /* the value turned last, as home_cfg has them; 0 none */
+UI_SMALL static void home_note(const int16_t *vp)
+{
+    uint32_t v = vp >= TSEL->p && vp < TSEL->p + P_COUNT ? (uint32_t)(vp - TSEL->p) + 1u :
+                 vp >= song.g && vp < song.g + G_COUNT ? (uint32_t)(vp - song.g) + 128u : 0u;
+    if (home_can(v))
+        home_last = (uint8_t)v;
+}
+UI_SMALL static const char *home_name(uint32_t v)
+{
+    if (v >= 128u + G_FX1T && v <= 128u + G_FX4C) {
+        uint32_t j = v - 128u - G_FX1T;
+        const param_desc_t *d = j % 5u == 1u ? fx_mix_desc(j / 5u) : gdesc(v - 128u);
+        return d ? d->label : GP[v - 128u].label;
+    }
+    return v >= 128u ? GP[v - 128u].label : track_desc(TSEL, v - 1u)->label;
+}
+/* HOME held and KNOB 1..4 turned: right, the value turned last is on that knob now; left, the engine's own is again. Two
+ * steps, so a touch does nothing. 1: something was turned: this HOME is neither a tap nor the map */
+UI_SMALL static int home_assign(void)
+{
+    static int8_t acc[4];
+    static uint8_t done;
+    uint32_t k;
+    int32_t s;
+    if (!((fm1_in.buttons >> panel.btn[B_HOME]) & 1u) || is_drum(TSEL)) {
+        memset(acc, 0, sizeof acc);
+        done = 0;
+        return 0;
+    }
+    for (k = 0; k < 4u; k++) {
+        char m[16] = "KNOB 1: ";
+        if ((s = panel_enc(EN_K1 + k)) == 0)
+            continue;
+        acc[k] = (int8_t)clamp((acc[k] > 0) == (s > 0) ? acc[k] + s : s, -2, 2);
+        if (acc[k] > -2 && acc[k] < 2)
+            continue;
+        done = 1;
+        m[5] = (char)('1' + k);
+        if (acc[k] > 0 && !home_last) {
+            ui_message("TURN A VALUE FIRST");
+            continue;
+        }
+        if (home_put(k, acc[k] > 0 ? home_last : 0u))
+            ui_say(m, home_name(home_at(k)));
+        sync_reload = 1;                              /* (the editor shows it too) */
+    }
+    return done;
+}
+#endif
 UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
 {
     int16_t *vp;
@@ -548,6 +602,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         int32_t old = *vp;
         *vp = (int16_t)v;
         cc_out_knob(vp, old);                             /* (1.0) GLO > MIDI 2 > SEND CC */
+        home_note(vp);
     }
 #else
     *vp = (int16_t)v;
@@ -631,7 +686,19 @@ UI_SMALL static void edit_alg(int32_t steps)                    /* ALGORITHM: th
     if (!d || !vp || d->max <= d->min)
         return;
     old = *vp;
-    *vp = (int16_t)desc_turn(d, old, accel(EN_ALGO, steps, d->names ? 0 : d->max - d->min));
+    if (pg->scope == SC_GLOBAL && id >= G_FX1T && id <= G_FX4T) {   /* an effect: the next one this slot may take, its values
+                                                         * where it starts (params.c) */
+        for (i = old + (steps > 0 ? 1 : -1); i >= 0 && i < FT_N && !fx_free((id - G_FX1T) / 5u, i); i += steps > 0 ? 1 : -1)
+            ;
+        if (i >= 0 && i < FT_N) {
+            fx_set_type((id - G_FX1T) / 5u, i);
+            ui.force = 1;
+        }
+    } else {
+        *vp = (int16_t)desc_turn(d, old, accel(EN_ALGO, steps, d->names ? 0 : d->max - d->min));
+        if (pg->scope == SC_GLOBAL && id == G_FXLAY && *vp >= FL_LOOP && !song.g[G_FXFB])
+            song.g[G_FXFB] = 40;                        /* (a loop with nothing going round sounds like none) */
+    }
     ui.alg_t = 40;
     for (i = 0; i < 4; i++)                             /* (on a knob too: that column lights) */
         if (page_id(pg, i) == id)
@@ -1114,6 +1181,14 @@ UI_SMALL static void ui_input(void)
     if (pressed || notes)
         ui_input_ms = fm1_ms;
     fm6_poll();                                         /* FM6: PTCH turned -> its patch */
+#if TUGBOAT_SYNTH
+    if (home_assign()) {                                /* HOME + KNOB 1..4: what that knob turns on HOME */
+        home_eat = 1;                                   /* (letting go is no tap) */
+        home = BT_NONE;
+        if (ui.menu == 4)
+            menu_close();
+    }
+#endif
     if (home == BT_HOLD) {                              /* HOME held: open the menu, or leave it */
         if (ui.menu) {
             menu_close();
@@ -1197,6 +1272,13 @@ UI_SMALL static void ui_input(void)
     }
 #endif
     if (home == BT_TAP) {                               /* HOME acts on release: a hold opens the menu */
+#if TUGBOAT_SYNTH
+        if (ui.home && home_group() && !vis_on) {       /* (from another group: HOME's own four) */
+            hg_n = 0;
+            ui.hot_t = 0;
+            ui.force = 1;
+        } else
+#endif
         if ((TUGBOAT_SYNTH ? ui.home : !ui.home && cur_page()->scope == SC_TRK) && !vis_on)
             vis_open();                                 /* HOME on HOME: the visualiser (ui_vis.c) */
         else {
@@ -1300,7 +1382,7 @@ UI_SMALL static void ui_input(void)
         for (k = 0; k < 4u; k++)
             panel_enc(EN_K1 + k);
     }
-    if ((s = panel_enc(EN_SELECT)) != 0 && (rec_wait || ft_on || !page_walk(s))) {   /* SELECT: the pages of the
+    if ((s = panel_enc(EN_SELECT)) != 0 && (rec_wait || ft_on || !(page_walk(s) || home_walk(s)))) {   /* SELECT: HOME's groups, the pages of the
                                                      * family shown, else (and on the REC screen) the tempo */
         song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
         ui.bpm_t = 40;                              /* the header's BPM lights up; no message over the header */
@@ -1322,10 +1404,13 @@ UI_SMALL static void ui_input(void)
             *vp = (int16_t)desc_turn(d, *vp, accel(EN_K1 + k, s, d->names ? 0 : d->max - d->min));
 #if TUGBOAT_SYNTH
             cc_out_knob(vp, old);                     /* (1.0) CC OUT */
+            home_note(vp);
 #endif
+            if (home_col_bar(vp) && d->max && *vp != old)   /* (26.1) a drawbar */
+                bar_put((uint32_t)home_bars() - 1u + k, *vp);
             (void)old;
-            if (!is_drum(TSEL) && p_lockable(ENGINES[TSEL->eng_req % NENGINES]->macro[k & 3u]))
-                ui.lock_par = ENGINES[TSEL->eng_req % NENGINES]->macro[k & 3u];
+            if (!is_drum(TSEL) && vp >= TSEL->p && vp < TSEL->p + P_COUNT && p_lockable((uint32_t)(vp - TSEL->p)))
+                ui.lock_par = (uint8_t)(vp - TSEL->p);
         } else {
             edit_param(k, s);
         }

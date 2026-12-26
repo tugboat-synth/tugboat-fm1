@@ -22,4 +22,6 @@ else
         docker info >/dev/null 2>&1 || { echo "build.sh: Docker is not running"; exit 1; }
     fi
 fi
-exec "$PY" tools/build.py "$@"
+"$PY" tools/build.py "$@"
+# the synths and effects that are modules, made for this very firmware (the editor puts them on the FM-1)
+[ "${FELUCCA_MODULES:-1}" = 0 ] || "$PY" tools/build_module.py

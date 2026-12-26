@@ -234,6 +234,7 @@ static void lofi_spread(track_t *t, voice_t *v, uint32_t r)
         v->s[2] = 1;
 }
 
+#define LOFI_MORE MODF_TWO_CORES, 0x11u, lofi_spread, 0
 static const engine_t ENG_LOFI = {
     "LOFI", {"CHIP", "MOTION"},
     {

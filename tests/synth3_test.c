@@ -495,13 +495,27 @@ static void t_pages(void)
     for (i = 0; i < 6u; i++)
         all &= page_idx(T[i]) >= 0;
     ok(all, "the pages: EQ+COMP, MOD, LAYER, LAYER 2, MORPH, RANDOM");
-    go_page("FX PATH");                                   /* 26.1: ORDER with the sound, CHAIN for all */
-    TSEL->p[P_DIST] = 60, TSEL->p[P_ITYPE] = 7, TSEL->p[P_TFLT] = -20, TSEL->p[P_DLY] = 50, TSEL->p[P_REV] = 50;
-    ui.force = 1, frame(), ppm("synth3-route-0");
-    knob(0, 3), knob(1, 3), ui.force = 1, frame(), ppm("synth3-route-1");
-    ok(TSEL->p[P_FXORD] != FO_DIF && song.g[G_FXRT] != FR_PARA, "FX PATH page: ORDER and CHAIN turn");
-    TSEL->p[P_FXORD] = FO_DIF, song.g[G_FXRT] = FR_PARA, TSEL->p[P_DIST] = 0, TSEL->p[P_ITYPE] = 0, TSEL->p[P_TFLT] = 0;
-    TSEL->p[P_DLY] = 0, TSEL->p[P_REV] = 0;
+    fxs_put(0), go_page("FX");                            /* 26.1: the four effects: what each knob brings in, the LAYOUT */
+    ui.force = 1, frame(), ppm("synth3-fx-0");
+    knob(1, 20), knob(3, 30), frames(2), ppm("synth3-fx-1");
+    ok(song.g[G_FX1T] == FT_OFF && song.g[G_FX2T] == FT_CHORUS && song.g[G_FX2M] > 0 && song.g[G_FX4T] == FT_ROOM && song.g[G_FX4M] > 0,
+       "FX page: an empty slot's knob brings its usual effect in");
+    encs[panel.enc[EN_ALGO]] = 1, frames(2);
+    ok(song.g[G_FXLAY] == FL_ALL, "FX page: ALGORITHM turns the LAYOUT");
+    go_page("FX 1"), encs[panel.enc[EN_ALGO]] = 1, frames(2);
+    ok(song.g[G_FX1T] == FT_DRIVE && song.g[G_FX1A] == 40 && song.g[G_FX1M] == 127, "FX 1: ALGORITHM picks the effect, its values as they come");
+    ppm("synth3-fx1");
+    go_page("FX 2"), encs[panel.enc[EN_ALGO]] = 1, frames(2);
+    ok(song.g[G_FX2T] == FT_DELAY, "FX 2: from CHOR to DELAY");
+    encs[panel.enc[EN_ALGO]] = 3, frames(2), encs[panel.enc[EN_ALGO]] = 1, frames(2), encs[panel.enc[EN_ALGO]] = 1, frames(2);
+    ok(fx_class(song.g[G_FX2T]) != 3u, ".. and never to a second reverb");
+    for (i = 0; i < FL_N; i++) {
+        char w[40];
+        song.g[G_FX2S] = (int16_t)(i == 6u ? FM_BYPASS : FM_INSERT);
+        song.g[G_FXLAY] = (int16_t)i, song.g[G_FXFB] = 60, song.g[G_FX3T] = FT_FILTER, song.g[G_FX3M] = 127;
+        go_page("FX"), ui.force = 1, frame(), snprintf(w, sizeof w, "synth3-layout-%u", i), ppm(w);
+    }
+    fxs_put(0), frames(30);
     go_page("EQ+COMP");
     knob(0, 3), knob(3, 40);
     ok(song.g[G_EQLOW] == EQ_LOW_C + 3 && song.g[G_COMP] > 0, "EQ+COMP page: LOW +3 dB, COMP up");
@@ -526,7 +540,7 @@ static void t_pages4(void)
     ok(page_idx("LFO 2") >= 0 && page_idx("ENV 2") >= 0 && page_idx("MATRIX") >= 0, "0.4: the pages LFO 2, ENV 2, MATRIX");
     for (k = 0; k < MX_SLOTS; k++)
         t->p[mx_pid(k)] = MS_OFF, t->p[mx_pid(k) + 1u] = MT_OFF, t->p[mx_pid(k) + 2u] = 0;
-    go_page("MATRIX");
+    go_page("MATRIX"), memset(ui.enc_t, 0, sizeof ui.enc_t);   /* (no knob turned lately) */
     knob(1, 2), knob(2, 2), knob(3, 30);
     snprintf(w, sizeof w, "MATRIX: slot 1 turned to LFO2 > CUT +30 (%d %d %d)", t->p[P_M1SRC], t->p[P_M1DST], t->p[P_M1AMT]);
     ok(t->p[P_M1SRC] == MS_LFO2 && t->p[P_M1DST] == MT_CUT && t->p[P_M1AMT] == 30, w);

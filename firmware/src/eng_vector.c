@@ -155,6 +155,7 @@ static const preset_t VECTOR_PRESETS[] = {
      XP(P_FMODEL + 1, FM_DIODE, P_VINT + 1, 40)},
 };
 
+#define VECTOR_MORE MODF_TWO_CORES, 0, 0, 0
 static const engine_t ENG_VECTOR = {
     "VECTOR", {"WAVES", "JOYSTICK"},
     {

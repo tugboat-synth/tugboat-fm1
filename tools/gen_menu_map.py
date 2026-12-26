@@ -61,7 +61,7 @@ def web(menus):
     for m in menus:
         b = m["button"]
         out.append({"b": b, "t": TEXT[b][0], "h": TEXT[b][1] or KEY_TEXT.get(b, ""),
-                    "p": [[p["title"], p["key"], p["knobs"], p.get("algorithm", []), int(p["fmx"])] for p in m["pages"]],
+                    "p": [[p["title"], p["key"], p["knobs"], [x for x in p.get("algorithm", []) if x != "-"], int(p["fmx"])] for p in m["pages"]],
                     "k": m["keys"]})
     return "const MENUS = [\n" + ",\n".join("  " + json.dumps(x, ensure_ascii=False) for x in out) + "\n];"
 

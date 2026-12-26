@@ -20,7 +20,6 @@
  * Voice state: ph[0] glottal phase, ph[1..2] F4 y1 / y2, s[0..5] F1..F3
  * y1 / y2, s[6] tilt, s[7] TALK progress (Q24, bits 0..24) and the note's
  * random vowel (bits 25..31). Formant key tracking is fixed at 30 / 127. */
-#if !(MOD_LEFT & (1u << 5))      /* (else it is a module) */
 #define FMT_FOLOW 30
 #define FMT_TALK_MASK 0x01FFFFFF
 
@@ -237,6 +236,7 @@ static const preset_t FORMANT_PRESETS[] = {
 #endif
 };
 
+#define FORMANT_MORE 0, 0, 0, 0
 static const engine_t ENG_FORMANT = {
     "VOICE", {"VOWEL", "TONE"},
     {
@@ -252,4 +252,3 @@ static const engine_t ENG_FORMANT = {
     FORMANT_PRESETS, sizeof(FORMANT_PRESETS) / sizeof(FORMANT_PRESETS[0]), 0, formant_note_on, formant_render,
     0xF81F, {P_E0, P_E4, P_E5, P_E2}, 4,
 };
-#endif

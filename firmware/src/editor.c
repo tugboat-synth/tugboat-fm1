@@ -471,8 +471,10 @@ UI_SMALL static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t
         return ed_tdesc(TSEL, id);
     }
     if (scope == 1 && id < G_COUNT) {
+        static const param_desc_t none = {"-", F_INT, 0, 0, 0, 0, 0};
+        const param_desc_t *d = TUGBOAT_SYNTH ? gdesc(id) : &GP[id];
         *vp = &song.g[id];
-        return &GP[id];
+        return d ? d : &none;                         /* (a value this effect does not have) */
     }
     return 0;
 }
@@ -552,6 +554,12 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
         *len = t.set ? sizeof t : 0u;
         return (const uint8_t *)&t;
     }
+    if (id == 17u) {                                      /* (26.1) HOME's knobs (ui.c home_cfg) */
+        static home_cfg_t h;
+        home_fill(&h);
+        *len = sizeof h;
+        return (const uint8_t *)&h;
+    }
 #endif
 #if TUGBOAT_SYNTH
     if (id >= 32u && id < 32u + ED_NSLOT) {               /* the user's wavetables: the data; the header: ed_bk_read */
@@ -600,7 +608,7 @@ static const uint8_t ED_BK_IDS[] = {0, 1,
 #endif
                                      6, 7, 8, 9,
 #if TUGBOAT_SYNTH
-                                     12, 13, 14, 15, 16,
+                                     12, 13, 14, 15, 16, 17,
 #endif
                                      32, 33, 34, 35};   /* 35: USR4 (2.4), 9: SYN kits (2.5); Tugboat: then 36 + t, the
                                                          * shipped wavetable t, only where the user's own is */
@@ -704,7 +712,7 @@ UI_SMALL static uint32_t ed_bk_commit(void)
         uint32_t b, i, rc = 0;
         if (ed_flash_busy())
             return 3;
-        if (n != 5u * sizeof(proj_x10_t) && n != 5u * PROJ_X10_V1)   /* (.. from before 26.1) */
+        if (n != 5u * sizeof(proj_x10_t) && n != 5u * PROJ_X10_V2 && n != 5u * PROJ_X10_V1)   /* (.. from before the wires, before 26.1) */
             return 2;
         for (b = 0; b < 5u; b++) {
             proj_x10_t x;
@@ -719,7 +727,7 @@ UI_SMALL static uint32_t ed_bk_commit(void)
                         rc = 4;
                 }
             if (proj_restored_sum && x.sum == proj_restored_sum)
-                proj_x10_set(x.m, proj_new_in(&x));                         /* (the working project restored: its sounds' values) */
+                proj_x10_set(x.m, proj_new_in(&x), proj_fx_in(&x));                         /* (the working project restored: its sounds' values) */
         }
         proj_restored_sum = 0;
         return rc;
@@ -728,6 +736,18 @@ UI_SMALL static uint32_t ed_bk_commit(void)
 #if TUGBOAT_SYNTH
     if (id == 15u)
         return loop_restore(raw, n);
+    if (id == 17u) {                                      /* (0: every engine's own again) */
+        home_cfg_t h = {0};
+        if (n && n != sizeof h)
+            return 2;
+        memcpy(&h, raw, n);
+        if (n && !home_valid(&h))
+            return 2;
+        home_cfg = h;                                     /* (a value this version cannot turn: home_at passes over it) */
+        settings_later = 1;
+        ui.force = 1;
+        return 0;
+    }
     if (id == 16u) {
         theme_t t = {0};
         if (n && n != sizeof t)
@@ -827,7 +847,7 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
         rc = 1;
         if (!flash_ok) {
             rc = 4;
-        } else if (op == 0u && na == 12u && (id <= 9u || (TUGBOAT_SYNTH && id >= 12u && id <= 16u))) {  /* begin: id, length (5), CRC-32 (5) */
+        } else if (op == 0u && na == 12u && (id <= 9u || (TUGBOAT_SYNTH && id >= 12u && id <= 17u))) {  /* begin: id, length (5), CRC-32 (5) */
             len = ed_bk_r32(a + 2);
             if (id >= 2u || len) {                        /* (the working project and the settings are never empty) */
                 if (len <= sizeof proj_tmp) {
@@ -886,6 +906,8 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
 #include "editor_hybrid.c"                            /* v11 (Tugboat): the HYBRID patches (77, 78) */
 #if TUGBOAT_SYNTH
 #include "editor_theme.c"                             /* (26.1) the screen's colours (104) */
+#include "editor_home.c"                              /* (26.1) what HOME's knobs turn (106) */
+#include "editor_bt.c"                                /* (26.1) Bluetooth: PAIR from the editor (105) */
 #include "editor_fmx.c"                               /* v12 (Tugboat 0.6): the FMX patches (90..92) */
 #endif
 #if FELUCCA_BENCH
@@ -934,7 +956,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         return;
     }
 #endif
-    if (ed_fmx_handle(cmd, a, na) || ed_mseq_handle(cmd, a, na) || ed_theme_handle(cmd, a, na)) {   /* v12: the FMX patches; v13: the MOD SEQ */
+    if (ed_fmx_handle(cmd, a, na) || ed_mseq_handle(cmd, a, na) || ed_theme_handle(cmd, a, na) || ed_bt_handle(cmd, a, na) || ed_home_handle(cmd, a, na)) {   /* v12: the FMX patches; v13: the MOD SEQ */
         ed_send();
         return;
     }
@@ -951,8 +973,8 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             ed_str(ENGINES[i]->name, 8);
         ed_b(NTRK);                                       /* v3 */
         ed_b(ED_PROTO);                                   /* v5..: the protocol version (9: FM6 patches, 10: SYN kits, 11: HYBRID) */
-#if FELUCCA_MODULES
-        ed_b(1);                                          /* what this build can do besides: bit 0 modules (editor_mod.c) */
+#if TUGBOAT_SYNTH                                         /* what this build can do besides: bit 0 modules (editor_mod.c), */
+        ed_b((FELUCCA_MODULES ? 1u : 0u) | (FELUCCA_BT ? 2u : 0u) | 4u);   /* 1 the radio (editor_bt.c), 2 HOME (editor_home.c) */
 #endif
         break;
     case ED_GET:
@@ -962,6 +984,12 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         if (cmd == ED_SET && na >= 4u) {
             if (a[0] == 1 && a[1] == G_ENGSEL) {          /* engine change: the safe path */
                 set_engine((uint32_t)clamp(ed_rv(a + 2), 0, NENGINES - 1));
+#if TUGBOAT_SYNTH
+            } else if (a[0] == 1 && a[1] >= G_FX1T && a[1] <= G_FX4T && (a[1] - G_FX1T) % 5u == 0u) {
+                int32_t ty = desc_clamp(d, ed_rv(a + 2));   /* an effect: its values start where it does, unless it is there */
+                if (ty != *vp && fx_have(ty))
+                    fx_set_type((a[1] - G_FX1T) / 5u, ty);
+#endif
             } else if (d->max > d->min) {
                 *vp = (int16_t)desc_clamp(d, ed_rv(a + 2));
             }
@@ -1159,6 +1187,15 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             ed_b(u ? r->note[i] : 0u);
             ed_b(u ? r->flags[i] : 0u);
         }
+#if TUGBOAT_SYNTH
+        {                                                  /* (26.1) then its effects: how many (0: it has none), G_FXLAY .. as values */
+            uint8_t fx[FXS_N];
+            u = u && up_fx_get(r, fx);
+            ed_b(u ? FXS_N : 0u);
+            for (i = 0; u && i < FXS_N; i++)
+                ed_v(fx[i] + GP[G_FXLAY + i].min);
+        }
+#endif
         break;
     }
     case ED_UP_PUT: {                                      /* slot, engine, name, values, pattern -> slot, rc */
@@ -1171,7 +1208,19 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             int16_t v[P_COUNT];
             up_values(&r, v);                              /* each value inside its range */
 #if TUGBOAT_SYNTH
+            uint32_t at = 1u;
             up_rec_set(&r, v);                             /* (0.8: the record's own layout; P_COUNT > its p[]) */
+            while (at < na && a[1u + at])                  /* (after the name's 0, the values and the pattern: 26.1's effects) */
+                at++;
+            at += 2u + 2u * P_COUNT + 32u;
+            if (na >= at + 1u + 2u * FXS_N && a[at] == FXS_N) {
+                uint8_t fx[FXS_N];
+                for (i = 0; i < FXS_N; i++) {
+                    const param_desc_t *q = &GP[G_FXLAY + i];
+                    fx[i] = (uint8_t)(clamp(ed_rv(a + at + 1u + 2u * i), q->min, i == G_FXKEEP - G_FXLAY ? 255 : q->max) - q->min);
+                }
+                up_fx_put(&r, fx);
+            }
 #else
             for (i = 0; i < P_COUNT; i++)
                 r.p[i] = v[i];
@@ -1464,6 +1513,9 @@ UI_SMALL static void ed_service(void)
     if (!ota_frame_get(&p, &n) || n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
         return;
     ed_w.last_ms = fm1_ms;                                 /* any request keeps WATCH alive */
+#if TUGBOAT_SYNTH
+    ed_air = sx_reply;                                     /* (now: the next frame, once this one is freed, may be the other's) */
+#endif
     if (p[3] >= ED_SMP_BEGIN) {                            /* large frames: handled in place, then freed */
         ed_in_place = 1;
         ed_handle(p, n);

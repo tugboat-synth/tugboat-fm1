@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/brand/family/tugboat-fm1-banner.svg" alt="Tugboat FM-1" width="640"></p>
 
 <p align="center"><b>Free synthesizer firmware for the M-VAVE FM-1.</b><br>
-17 sound engines, 423 sounds, a web editor. Install it from your browser, and go back any time.</p>
+23 synths, 423 sounds, a web editor. Install it from your browser, and go back any time.</p>
 
 <p align="center">
 <a href="https://tugboat-synth.github.io/tugboat-fm1/"><b>Website</b></a> ·
@@ -27,12 +27,12 @@ To go back to the official firmware, use "Go back to the official firmware" on t
 
 ## What you get
 
-- **17 engines**, four of them with types: ANALOG (VA, HYBRID with 3 oscillators, 2 filters and a 16-slot matrix, JUNO,
-  TRIO), FM (FM6 for DX7 sounds, FMX), WAVE (wavetables, wave sequencing), PHASE (CZ, VPS); DIGITAL, VECTOR, ACID,
-  STRINGS, MACRO, TERRAIN, PHYS, LOFI, WHEEL, VOICE, NOISE, GRAIN and SAMPLE.
-- **Shaping**: a modulation matrix, three LFOs, two envelopes, four macros, eight filter models, an insert effect per
-  sound.
-- **Effects**: drive, chorus, delay (mono, ping-pong, tape), four reverbs, EQ, compressor, limiter.
+- **23 synths**: analog (with a hybrid of 3 oscillators and 2 filters, a Juno, a 303), FM (DX7 patches, free routing), wavetables, wave
+  sequencing, vector and phase synthesis, strings, a tonewheel organ, a singing voice, samples, grains. 15 of them are modules: choose which are on
+  yours.
+- **Shaping**: a modulation matrix, three LFOs, two envelopes, four macros, eight filter models.
+- **Effects**: four slots per sound in ten layouts (in a row, side by side, loops): drives, filter, phaser, flanger, choruses,
+  delays, reverbs. EQ, compressor and limiter at the end.
 - **Playing**: 8 voices (12 or 16 as a build option), mono / legato / unison, layer and split, an arpeggiator, a
   looper with layers, scales and chords on the keys, many tunings.
 - **MIDI** over USB and TRS, with MPE. The FM-1 also works as a USB audio interface.

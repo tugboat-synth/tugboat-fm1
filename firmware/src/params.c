@@ -68,11 +68,20 @@ static const char *const N_MSKEY[] = {"SYNC", "KEY"};
 static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHAPE", "AMP", "PAN", "LFO2",
                                      "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",   /* (track_desc: the engine's names) */
                                      "NEXT", "LFO1", "LFO3", "ATK", "DEC", "REL",      /* 26.1 */
-                                     "DRIVE", "INS A", "INS B", "INS C", "INS M", "FILT", "CHOR", "DLY", "REV",
-                                     "FDBK", "COLOR", "SIZE", "DAMP", "DEPTH"};
+                                     "FX1MX", "FX2MX", "FX3MX", "FX4MX", "FX1 A", "FX2 A", "FX3 A", "FX4 A", "FX FB",
+                                     "FX1 B", "FX2 B", "FX3 B", "FX4 B"};
 _Static_assert(sizeof N_MDST / sizeof N_MDST[0] == MT_COUNT, "a name for every destination");
 static const char *const N_FXORD[] = {"D>I>F", "I>D>F", "D>F>I", "F>D>I", "I>F>D", "F>I>D"};   /* FO_* */
-static const char *const N_FXRT[] = {"PARA", "C>D", "D>R", "C>D>R", "C>R", "R>D"};             /* FR_* */
+#ifndef ITYPE_CONST
+#define ITYPE_CONST const
+#endif
+static const char *ITYPE_CONST N_FXT[] = {"OFF", "DRIVE", "SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASR", "FLANG", "MCHOR",
+                                         "JUNO1", "JUNO2", "JUN12", "FILT", "CHOR", "DELAY", "PING", "TAPE", "ROOM", "PLATE",
+                                         "HALL", "SHIMR", "-", "-"};   /* FT_* (the modules' names: module.c) */
+_Static_assert(sizeof N_FXT / sizeof N_FXT[0] == FT_N, "a name for every effect");
+static const char *const N_FXLAY[] = {"1>2>3>4", "1|2|3|4", "1>234", "123>4", "12|34", "1>2>34", "12>3>4", "1>23>4", "LOOP", "DUB"};   /* FL_* */
+_Static_assert(sizeof N_FXLAY / sizeof N_FXLAY[0] == FL_N, "a name for every layout");
+static const char *const N_FXMODE[] = {"INSRT", "SEND", "BYP"};
 static const char *const N_ROLL[] = {"1/8", "1/16", "1/32", "32T", "1/64"};   /* seq.c ROLL_DEN */
 static const char *const N_ENGNAME[] = {"ANALOG", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN",
                                         "FM6", "PHYS", "NOISE", "HYBRID",
@@ -201,7 +210,6 @@ static void tugboat_proj_neutral(void)
     song.g[G_EQHIGH] = EQ_HIGH_C;
     song.g[G_COMP] = 0;
     song.g[G_DMODE] = 0;
-    song.g[G_FXRT] = FR_PARA;
     for (k = 0; k < NPART; k++) {
         trk[k].p[P_VELF] = TP[P_VELF].def;
         trk[k].p[P_MWDST] = TP[P_MWDST].def;
@@ -285,7 +293,16 @@ static const param_desc_t GP[G_COUNT] = {
 #if TUGBOAT_SYNTH
     [G_DRDLY] = PD("COMP", F_PCT, 0, 127, 0),         /* G_COMP */
     [G_DMODE] = PE("MODE", N_DMODE, 0),                /* 1.0 */
-    [G_FXRT] = PE("CHAIN", N_FXRT, FR_PARA),            /* 26.1 */
+    [G_FXLAY] = PE("LAYOT", N_FXLAY, FL_1234),          /* 26.1 */
+    [G_FXKEEP] = {"KEEP", F_ONOFF, 0, 1, 0, 0, 0},     /* a new sound leaves the effects as they are */
+    [G_FX1S] = PE("FX1", N_FXMODE, FM_INSERT), [G_FX2S] = PE("FX2", N_FXMODE, FM_INSERT),
+    [G_FX3S] = PE("FX3", N_FXMODE, FM_INSERT), [G_FX4S] = PE("FX4", N_FXMODE, FM_INSERT),
+    [G_FXFB] = PD("FDBK", F_PCT, 0, 127, 0),         /* (LOOP and DUB; edit_alg turns it up) */
+#define PFX(n) [G_FX##n##T] = PE("FX" #n, N_FXT, FT_OFF), [G_FX##n##M] = PD("MIX", F_PCT, 0, 127, 0), \
+    [G_FX##n##A] = PD("FX" #n " A", F_INT, -64, 127, 0), [G_FX##n##B] = PD("FX" #n " B", F_INT, 0, 127, 0), \
+    [G_FX##n##C] = PD("FX" #n " C", F_INT, 0, 127, 0)   /* (what A B C are: fx_desc) */
+    PFX(1), PFX(2), PFX(3), PFX(4),
+#undef PFX
 #else
     [G_DRDLY] = PD("DLY", F_INT, 0, 127, 0),
 #endif
@@ -313,6 +330,214 @@ static const param_desc_t *ins_desc(int32_t type, uint32_t k)
 #endif
     return &INS_DESC[type < 5 ? 0 : type == 5 ? 1 : type < 9 ? 2 : 3][k % 3u];   /* (SOFT .. FUZZ, CRUSH, the swept
                                                                                 * ones, the JUNO chorus) */
+}
+
+/* 26.1: the four slots. What A B C are for each TYPE; an effect with fewer than three values: 0 */
+UI_SMALL static int fx_is_mod(int32_t ty) { return ty == FT_MOD1 || ty == FT_MOD2; }
+static uint32_t fx_class(int32_t ty)              /* the effects there is one of (their lines in the pool): 1 the chorus, 2 the
+                                                 * delay, 3 the reverb, 4 the JUNO chorus; 0 any number of them */
+{
+    return ty == FT_CHORUS ? 1u : ty >= FT_DELAY && ty <= FT_TAPE ? 2u : ty >= FT_ROOM && ty <= FT_SHIMMER ? 3u
+           : ty >= FT_JUNO1 && ty <= FT_JUNO12 ? 4u : 0u;
+}
+UI_SMALL static const param_desc_t *fx_desc(int32_t ty, uint32_t j)   /* j: 0 1 2 = A B C */
+{
+    static const param_desc_t ONE = PD("DRIVE", F_PCT, 0, 127, 40);
+    static const param_desc_t FLT[2] = {PD("CUT", F_FILT, -64, 63, 0), PD("RES", F_PCT, 0, 127, 40)};
+    static const uint8_t BUS[3][3] = {{G_CRATE, G_CDEPTH, 0xFF}, {G_DTIME, G_DFDBK, G_DCOLOR}, {G_RSIZE, G_RDAMP, G_RPRE}};
+    uint32_t c = fx_class(ty);
+    if (ty <= FT_OFF || ty >= FT_N || j > 2u)
+        return 0;
+    if (ty == FT_DRIVE)
+        return j ? 0 : &ONE;
+    if (ty == FT_FILTER)
+        return j > 1u ? 0 : &FLT[j];
+    if (c && c < 4u)
+        return BUS[c - 1u][j] == 0xFF ? 0 : &GP[BUS[c - 1u][j]];
+#if FELUCCA_MODULES
+    if (fx_is_mod(ty)) {
+        const mod_fx_t *m = mod_insert((int32_t)MOD_FX_FIRST + ty - FT_MOD1);
+        return m ? &m->p[j] : 0;
+    }
+#else
+    if (fx_is_mod(ty))
+        return 0;
+#endif
+    return &INS_DESC[c == 4u ? 3 : ty < FT_CRUSH ? 0 : ty == FT_CRUSH ? 1 : 2][j];
+}
+/* a global's description: GP's; a slot's value's as its TYPE names it (0: this effect has none there) */
+UI_SMALL static const param_desc_t *gdesc(uint32_t id)
+{
+    if (id >= G_FX1T && id <= G_FX4C && (id - G_FX1T) % 5u >= 2u)
+        return fx_desc(song.g[G_FXT((id - G_FX1T) / 5u)], (id - G_FX1T) % 5u - 2u);
+    return &GP[id];
+}
+UI_SMALL static int32_t fx_mix_def(int32_t ty)
+{
+    uint32_t c = fx_class(ty);
+    return ty == FT_OFF ? 0 : c == 1u ? 64 : c == 2u ? 40 : c == 3u ? 44 : 127;
+}
+UI_SMALL static int32_t fx_mode_def(int32_t ty)   /* the ones that ring go beside the sound, the others replace it */
+{
+    uint32_t c = fx_class(ty);
+    return c && c < 4u ? FM_SEND : FM_INSERT;
+}
+UI_SMALL static int fx_have(int32_t ty)           /* the effect is there (a module's may not be) */
+{
+    return ty >= 0 && ty < FT_N && (!fx_is_mod(ty) || fx_desc(ty, 0));
+}
+UI_SMALL static int fx_free(uint32_t k, int32_t ty)      /* slot k may take TYPE ty (there is one delay ..) */
+{
+    uint32_t i, c = fx_class(ty);
+    for (i = 0; c && i < FX_SLOTS; i++)
+        if (i != k && fx_class(song.g[G_FXT(i)]) == c)
+            return 0;
+    return fx_have(ty);
+}
+/* slot k becomes ty, its values where that effect starts */
+UI_SMALL static void fx_set_type(uint32_t k, int32_t ty)
+{
+    int16_t *g = &song.g[G_FXT(k)];
+    uint32_t j;
+    for (j = 0; j < 3u; j++) {
+        const param_desc_t *d = fx_desc(ty, j);
+        g[2u + j] = d ? d->def : 0;
+    }
+    g[1] = (int16_t)fx_mix_def(ty);
+    song.g[G_FXM(k)] = (int16_t)fx_mode_def(ty);
+    g[0] = (int16_t)ty;
+}
+static int fx_find(uint32_t cls)                  /* the slot that has the chorus (1), the delay (2), the reverb (3); -1 */
+{
+    uint32_t k;
+    for (k = 0; k < FX_SLOTS; k++)
+        if (fx_class(song.g[G_FXT(k)]) == cls)
+            return (int)k;
+    return -1;
+}
+/* effect ty at MIX v: where one of its class is, else the first empty slot (for the sounds of older versions, MIDI's sends,
+ * SPACE). -1: no room */
+static int fx_place(int32_t ty, int32_t v)
+{
+    uint32_t c = fx_class(ty), k;
+    int at = c ? fx_find(c) : -1;
+    if (at < 0) {
+        for (k = 0; k < FX_SLOTS && song.g[G_FXT(k)] != FT_OFF; k++)
+            ;
+        if (k == FX_SLOTS)
+            return -1;
+        fx_set_type(at = (int)k, ty);
+    }
+    song.g[G_FXT((uint32_t)at) + 1u] = (int16_t)clamp(v, 0, 127);
+    return at;
+}
+/* MIDI's effect sends (CC 91 reverb, 93 chorus, 94 delay): the MIX of the slot that has it, one placed when it is not there */
+static void fx_send(uint32_t cls, int32_t v)
+{
+    if (v || fx_find(cls) >= 0)
+        fx_place(cls == 1u ? FT_CHORUS : cls == 2u ? FT_DELAY : FT_ROOM, v);
+}
+/* a sound of before 26.1, or a factory one: DRIVE, the INSERT, the FILTER (in its ORDER), the three sends and the project's
+ * delay, reverb and chorus become slots, and are 0 from here on */
+static void fx_from_old(void)
+{
+    static const uint8_t ORD[FO_N][3] = {{0, 1, 2}, {1, 0, 2}, {0, 2, 1}, {2, 0, 1}, {1, 2, 0}, {2, 1, 0}};
+    int16_t *p = trk[1].p, *g;
+    uint32_t i;
+    int k;
+    p[P_DIST] = p[P_ITYPE] = p[P_TFLT] = p[P_CHOR] = p[P_DLY] = p[P_REV] = 0;   /* (the layer goes through the same ones: none of
+                                                     * its own, so SWAP brings none) */
+    p = trk[0].p;
+    if (!(p[P_DIST] | p[P_ITYPE] | p[P_TFLT] | p[P_CHOR] | p[P_DLY] | p[P_REV]))
+        return;
+    for (i = 0; i < 3u; i++) {
+        uint32_t w = ORD[(uint32_t)p[P_FXORD] % FO_N][i];
+        if (w == 0u && p[P_DIST] && (k = fx_place(FT_DRIVE, 127)) >= 0)
+            song.g[G_FXT(k) + 2u] = p[P_DIST];
+        if (w == 1u && p[P_ITYPE]) {
+            int32_t ty = p[P_ITYPE] < 9 ? p[P_ITYPE] + FT_SOFT - 1 : p[P_ITYPE] < 12 ? p[P_ITYPE] - 9 + FT_JUNO1
+                         : p[P_ITYPE] - 12 + FT_MOD1;
+            if (ty < FT_N && (k = fx_place(ty, p[P_IMIX])) >= 0)
+                g = &song.g[G_FXT(k)], g[2] = p[P_IA], g[3] = p[P_IB], g[4] = p[P_IC];
+        }
+        if (w == 2u && p[P_TFLT] && (k = fx_place(FT_FILTER, 127)) >= 0)
+            song.g[G_FXT(k) + 2u] = p[P_TFLT];
+    }
+    if (p[P_CHOR] && (k = fx_place(FT_CHORUS, p[P_CHOR])) >= 0)
+        g = &song.g[G_FXT(k)], g[2] = song.g[G_CRATE], g[3] = song.g[G_CDEPTH];
+    if (p[P_DLY] && (k = fx_place(FT_DELAY + clamp(song.g[G_DMODE], 0, 2), (p[P_DLY] * song.g[G_DMIX] + 63) / 127)) >= 0)
+        g = &song.g[G_FXT(k)], g[2] = song.g[G_DTIME], g[3] = song.g[G_DFDBK], g[4] = song.g[G_DCOLOR];
+    if (p[P_REV] && (k = fx_place(FT_ROOM + clamp(song.g[G_RTYPE], 0, 3), p[P_REV])) >= 0)
+        g = &song.g[G_FXT(k)], g[2] = song.g[G_RSIZE], g[3] = song.g[G_RDAMP], g[4] = song.g[G_RPRE];
+    p[P_DIST] = p[P_ITYPE] = p[P_TFLT] = p[P_CHOR] = p[P_DLY] = p[P_REV] = 0;
+    p[P_FXORD] = FO_DIF;
+    p[P_IA] = TP[P_IA].def, p[P_IB] = TP[P_IB].def, p[P_IC] = TP[P_IC].def, p[P_IMIX] = TP[P_IMIX].def;
+}
+static volatile uint8_t fx_hold;                 /* (the main loop is at it: the audio interrupt leaves it alone) */
+UI_SMALL static void fx_adopt(void)
+{
+    fx_hold = 1;
+    fx_from_old();
+    fx_hold = 0;
+}
+/* the effects belong to the sound: G_FXLAY .. G_FX4C, a byte each, less its minimum */
+UI_SMALL static void fxs_take(uint8_t *b)
+{
+    uint32_t i;
+    for (i = 0; i < FXS_N; i++)
+        b[i] = (uint8_t)(song.g[G_FXLAY + i] - GP[G_FXLAY + i].min);
+    b[G_FXKEEP - G_FXLAY] = 0;                   /* the MODEs, two bits each: 0 the usual one of its effect, else FM_* + 1 */
+    for (i = 0; i < FX_SLOTS; i++)
+        if (song.g[G_FXM(i)] != fx_mode_def(song.g[G_FXT(i)]))
+            b[G_FXKEEP - G_FXLAY] |= (uint8_t)((song.g[G_FXM(i)] + 1) << (2u * i));
+}
+static uint8_t fx_space_seen;                    /* SPACE was up already (fx_slots.c) */
+UI_SMALL static void fxs_put(const uint8_t *b)   /* 0: none */
+{
+    uint32_t i;
+    for (i = 0; i < FXS_N; i++) {
+        const param_desc_t *d = &GP[G_FXLAY + i];
+        if (G_FXLAY + i == G_FXKEEP)             /* (the player's, no sound's) */
+            continue;
+        song.g[G_FXLAY + i] = b ? (int16_t)clamp(b[i] + d->min, d->min, d->max) : d->def;
+    }
+    for (i = 0; i < FX_SLOTS; i++) {             /* (within what each effect knows) */
+        int16_t *g = &song.g[G_FXT(i)];
+        uint32_t j, m = b ? b[G_FXKEEP - G_FXLAY] >> (2u * i) & 3u : 0u;
+        song.g[G_FXM(i)] = (int16_t)(m ? (int32_t)m - 1 : fx_mode_def(g[0]));
+        for (j = 0; j < 3u; j++) {
+            const param_desc_t *d = fx_desc(g[0], j);
+            g[2u + j] = d ? (int16_t)clamp(g[2u + j], d->min, d->max) : 0;
+        }
+    }
+    if (!b)
+        fx_space_seen = 0;
+}
+/* what an empty slot k becomes when its MIX is turned up: DRIVE CHOR DELAY ROOM, the FX page's four as they always were */
+UI_SMALL static int32_t fx_usual(uint32_t k)
+{
+    static const uint8_t U[FX_SLOTS] = {FT_DRIVE, FT_CHORUS, FT_DELAY, FT_ROOM};
+    return fx_free(k, U[k]) ? U[k] : FT_DRIVE;
+}
+UI_SMALL static void fx_wake(void)                 /* (ui_draw, once a pass) */
+{
+    uint32_t k;
+    for (k = 0; k < FX_SLOTS; k++) {
+        int16_t *g = &song.g[G_FXT(k)], m = g[1];
+        if (g[0] == FT_OFF && m > 0)
+            fx_set_type(k, fx_usual(k)), g[1] = m;
+    }
+}
+/* a slot's MIX under the effect's own name (HOME, the FX page) */
+UI_SMALL static const param_desc_t *fx_mix_desc(uint32_t k)
+{
+    static param_desc_t d[FX_SLOTS];
+    int32_t ty = clamp(song.g[G_FXT(k)], 0, FT_N - 1);
+    if (ty == FT_OFF)
+        ty = fx_usual(k);
+    d[k] = GP[G_FXT(k) + 1u];
+    d[k].label = N_FXT[ty];
+    return &d[k];
 }
 #endif
 /* the organ's four values that can hold drawbars themselves (eng_drawbar.c DRW_OWN): which of them d is, or -1 */
@@ -543,7 +768,7 @@ enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE,
 #define ID_RES 0xFDu
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM, SC_SYN };   /* SC_SYN: ui_synth.c */
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
-       GR_SLCR, GR_LAYER, GR_MORPH, GR_MATRIX, GR_FMX, GR_HIST, GR_MSEQ, GR_LOOP, GR_ROUTE };
+       GR_SLCR, GR_LAYER, GR_MORPH, GR_MATRIX, GR_FMX, GR_HIST, GR_MSEQ, GR_LOOP, GR_ROUTE, GR_ENGS };
 
 typedef struct {
     const char *title;
@@ -569,26 +794,30 @@ static const page_t PAGES[] = {
     {"MOD SEQ", FAM_LFO, SC_SYN, GR_MSEQ, {43, 44, 45, 46}},    /* (0.8) X_QLANE X_QSTEP X_QVAL X_QFILL */
     {"MOD SEQ 2", FAM_LFO, SC_TRACK, GR_MSEQ, {P_MSRATE, P_MSLEN, P_MSSMTH, P_MSKEY}},
 #endif
+#if TUGBOAT_SYNTH                                                        /* 26.1: how the slots are wired, how much of each; each */
+    {"FX", FAM_FX, SC_GLOBAL, GR_ROUTE, {G_FX1M, G_FX2M, G_FX3M, G_FX4M}, ALG(G_FXLAY)},
+    {"FX 1", FAM_FX, SC_GLOBAL, GR_NONE, {G_FX1A, G_FX1B, G_FX1C, G_FX1M}, ALG(G_FX1T)},
+    {"FX 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_FX2A, G_FX2B, G_FX2C, G_FX2M}, ALG(G_FX2T)},
+    {"FX 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_FX3A, G_FX3B, G_FX3C, G_FX3M}, ALG(G_FX3T)},
+    {"FX 4", FAM_FX, SC_GLOBAL, GR_NONE, {G_FX4A, G_FX4B, G_FX4C, G_FX4M}, ALG(G_FX4T)},
+    {"FX MODE", FAM_FX, SC_GLOBAL, GR_ROUTE, {G_FX1S, G_FX2S, G_FX3S, G_FX4S}, ALG(G_FXLAY)},
+    {"FX MORE", FAM_FX, SC_GLOBAL, GR_ROUTE, {G_FXFB, G_FXKEEP, 0xFF, 0xFF}, ALG(G_FXLAY)},
+#else
     {"FX", FAM_FX, SC_TRACK, GR_FX, {P_DIST, P_CHOR, P_DLY, P_REV}},
+#endif
 #if TUGBOAT_SYNTH                                                        /* (the sound's filter model too) */
-    {"FILTER", FAM_FX, SC_TRACK, GR_NONE, {ID_CUT, ID_RES, P_TFLT, P_FMODEL}, ALG(P_FMODEL)},   /* (26.1) page_id */
-    {"INSERT", FAM_FX, SC_TRACK, GR_NONE, {P_IA, P_IB, P_IC, P_IMIX}, ALG(P_ITYPE)},   /* 0.6: the sound's INSERT (fx.c) */
+    {"FILTER", FAM_FX, SC_TRACK, GR_NONE, {ID_CUT, ID_RES, 0xFF, P_FMODEL}, ALG(P_FMODEL)},   /* (26.1) page_id */
 #else
     {"FILTER", FAM_FX, SC_TRACK, GR_NONE, {P_TFLT, 0xFF, 0xFF, 0xFF}},   /* the track's filter (drum track too) */
 #endif
 #if !TUGBOAT_SYNTH                                                       /* (Tugboat: no groovebox slicer) */
     {"SLICER", FAM_FX, SC_TRACK, GR_SLCR, {P_SLCR, P_SLPAT, P_SLRATE, P_SLDEPTH}},   /* drum track too */
 #endif
-#if TUGBOAT_SYNTH
-    {"DELAY", FAM_FX, SC_GLOBAL, GR_NONE, {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX}, ALG(G_DMODE)},   /* (1.0: MONO PING TAPE) */
-#else
+#if !TUGBOAT_SYNTH
     {"DLY", FAM_FX, SC_GLOBAL, GR_NONE, {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX}},
 #endif
-#if TUGBOAT_SYNTH                                                        /* (the plate: TYPE and PRE-delay) */
-    {"REVERB", FAM_FX, SC_GLOBAL, GR_NONE, {G_RTYPE, G_RSIZE, G_RDAMP, G_RPRE}, ALG(G_RTYPE)},
-    {"CHORUS", FAM_FX, SC_GLOBAL, GR_NONE, {G_CRATE, G_CDEPTH, 0xFF, 0xFF}},
+#if TUGBOAT_SYNTH
     {"EQ+COMP", FAM_FX, SC_GLOBAL, GR_NONE, {G_EQLOW, G_EQMID, G_EQHIGH, G_COMP}},   /* (the master bus: bus.c) */
-    {"FX PATH", FAM_FX, SC_SYN, GR_ROUTE, {61, 62, 0xFF, 0xFF}},   /* 26.1: X_RORD X_RBUS (ui_synth.c) */
 #else
     {"REV/CHO", FAM_FX, SC_GLOBAL, GR_NONE, {G_RSIZE, G_RDAMP, G_CRATE, G_CDEPTH}},
 #endif
@@ -597,7 +826,7 @@ static const page_t PAGES[] = {
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
 #if TUGBOAT_SYNTH
-    {"ENGINE", FAM_EDIT, SC_SYN, GR_NONE, {57, 58, 0xFF, 0xFF}, ALG(57u)},   /* (26.1) X_ENG X_TYPE: eng_group.c */
+    {"ENGINE", FAM_EDIT, SC_SYN, GR_ENGS, {57, 0xFF, 0xFF, 0xFF}, ALG(57u)},   /* (26.1) X_ENG: eng_list.c */
                                                            /* 0.6: FMX's own pages (ui_synth.c X_F*), on FMX only */
     {"OP", FAM_EDIT, SC_SYN, GR_FMX, {19, 20, 21, 22}, ALG(19u)},          /* X_FOP X_FWAVE X_FMODE X_FRATIO */
     {"OP 2", FAM_EDIT, SC_SYN, GR_FMX, {23, 24, 25, 26}, ALG(19u)},        /* X_FFINE X_FLEVEL X_FVEL X_FKSC */
@@ -612,7 +841,7 @@ static const page_t PAGES[] = {
     {"MIX", FAM_EDIT, SC_TRACK, GR_NONE, {P_LEVEL, P_PAN, 0xFF, 0xFF}},          /* (26.1: LEVEL has a page) */
     {"MACROS", FAM_EDIT, SC_TRACK, GR_NONE, {P_MAC1, P_MAC2, P_MAC3, P_MAC4}},   /* (1.0) */
     {"LAYER", FAM_EDIT, SC_SYN, GR_LAYER, {0, 1, 2, 3}},         /* X_LYMODE X_LYSOUND X_LYSPLIT X_LYLEVEL */
-    {"LAYER 2", FAM_EDIT, SC_SYN, GR_LAYER, {4, 5, 6, 7}},       /* X_LYOCT X_LYPAN X_LYFILT X_LYSWAP */
+    {"LAYER 2", FAM_EDIT, SC_SYN, GR_LAYER, {4, 5, 0xFF, 7}},    /* X_LYOCT X_LYPAN X_LYSWAP (26.1: the effects are the two sounds' together) */
     {"MORPH", FAM_EDIT, SC_SYN, GR_MORPH, {8, 9, 10, 0xFF}},     /* X_MORPH X_SETA X_SETB */
     {"RANDOM", FAM_EDIT, SC_SYN, GR_NONE, {11, 12, 13, 14}},     /* X_RNDAMT X_RNDWHAT X_RNDGO X_RNDBACK */
     {"UNDO", FAM_EDIT, SC_SYN, GR_HIST, {41, 42, 0xFF, 0xFF}},   /* (0.7) X_HPOS X_HCMP: the sound's history, COMPARE */
@@ -645,7 +874,7 @@ static const page_t PAGES[] = {
                                                                                 * vary; (0.9) TURNG: MUTAT SEED LOOP */
 #endif
 #if TUGBOAT_SYNTH
-    {"LOOP", FAM_SEQ, SC_SYN, GR_LOOP, {59, 60, 0xFF, 0xFF}},   /* (26.1) X_LPLEV X_LPQNT: looper.c */
+    {"LOOP", FAM_SEQ, SC_SYN, GR_LOOP, {58, 59, 0xFF, 0xFF}},   /* (26.1) X_LPLEV X_LPQNT: looper.c */
 #else
     {"NOTES", FAM_SEQ, SC_STEP, GR_ROLL, {0, 1, 2, 3}},   /* (1.0, after SLOOP 2.7.2: the NOTES editor; "STEP" before) */
     {"PATTERN", FAM_SEQ, SC_TRACK, GR_STEPS, {P_SLEN, P_SDIV, P_SSWING, P_SGATE}},
@@ -683,7 +912,7 @@ static const param_desc_t *syn_desc(uint32_t id, int16_t **valp);   /* ui_synth.
 #endif
 #if TUGBOAT_SYNTH
 /* 26.1, FX > FILTER: KNOB 1 the sound's own cutoff (or what brightens it), KNOB 2 its resonance, the ones CC 74 and 71 find
- * (seq.c); without a cutoff KNOB 1 is the track FILTER, so it always makes the sound darker or brighter */
+ * (seq.c) */
 static uint32_t cc74_slot(const engine_t *e);
 static uint32_t cc71_slot(const engine_t *e);
 static uint32_t page_id(const page_t *pg, uint32_t slot)
@@ -694,10 +923,10 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
         return id;
     cut = cc74_slot(e);
     if (id == ID_CUT)
-        return cut < 8u ? P_E0 + cut : P_TFLT;
+        return cut < 8u ? P_E0 + cut : 0xFFu;
     if (id == ID_RES)
         return cc71_slot(e) < 8u ? P_E0 + cc71_slot(e) : 0xFFu;
-    return id == P_TFLT && cut >= 8u ? 0xFFu : id;
+    return id;
 }
 #else
 #define page_id(pg, slot) ((uint32_t)(pg)->id[slot])
@@ -715,6 +944,13 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     }
     if (pg->scope == SC_GLOBAL) {
         *valp = &song.g[id];
+#if TUGBOAT_SYNTH
+        if (pg->graph == GR_ROUTE && slot < FX_SLOTS && pg->id[0] == G_FX1M)
+            return fx_mix_desc(slot);
+        if (id > G_FX1T && id <= G_FX4C && song.g[G_FXT((id - G_FX1T) / 5u)] == FT_OFF)
+            return 0;                                 /* (an empty slot: only its TYPE) */
+        return gdesc(id);
+#endif
         return &GP[id];
     }
 #if TUGBOAT_SYNTH

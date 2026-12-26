@@ -454,6 +454,7 @@ UI_SMALL static void open_family(uint32_t fam)
     page_entered();
 }
 
+static uint8_t hg_n, hg_eng;                          /* HOME's knob group shown (home_groups), the engine it is of */
 /* SELECT on a page: the previous / next page of its family, as tapping the button again but both ways,
  * stopping at the ends. Not the screens of their own (SONG, DRUMS) nor a family of one page (TRACKS):
  * 0 then, and SELECT is the tempo there */
@@ -490,6 +491,7 @@ UI_SMALL static void go_home(void)
     ui.page = (uint8_t)page_first(FAM_TRK);
 #else
     ui.home = 1;
+    hg_n = 0;                                        /* (its own four knobs) */
 #endif
     ui.entry_open = 0;
     ui.hot_t = 0;
@@ -548,6 +550,9 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
     uint32_t i;
     int keep_arp = arp_user_on(t), kbd_hold = !t->p[P_AMODE] && t->p[P_AHOLD];   /* (1.0: the player's arp only) */
+#if TUGBOAT_SYNTH
+    uint8_t keep_fx[FXS_N];
+#endif
     if (is_drum(t))
         return;
     if (keep_arp)
@@ -559,6 +564,13 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
     }
 #endif
     sound_fade_begin(t);                              /* Tugboat: what sounds fades out with its own values */
+#if TUGBOAT_SYNTH
+    if (t == &trk[0] && e->npresets) {
+        fx_hold = 1;                                  /* (the audio side does not take them half set) */
+        fxs_take(keep_fx);
+        fxs_put(0);                                   /* (26.1: the effects are the sound's: a factory one's below) */
+    }
+#endif
     panic_req |= (uint8_t)(1u << trk_index(t));       /* MONO/POLY may change: release what sounds */
     t->user = 0;
     if (t == TSEL)
@@ -601,6 +613,12 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
         arp_snd[trk_index(t) % NTRK] = (uint8_t)(keep_arp ? 0 : t->p[P_AMODE]);   /* (1.0) whose arp it is now */
     }
 #if TUGBOAT_SYNTH
+    if (t == &trk[0])
+    {
+        fx_adopt();                                  /* (26.1: DRIVE, CHOR .. into the slots) */
+        if (song.g[G_FXKEEP])                        /* KEEP: as they were */
+            fxs_put(keep_fx);
+    }
     mseq_init(t);                                    /* (0.8) the MOD SEQ: the shapes to start from */
 #endif
     fm6_track_loaded(t);                             /* FM6: the preset's patch (its PTCH) */
@@ -1001,7 +1019,7 @@ UI_SMALL static int br_match(uint32_t n, uint32_t nf)         /* entry n of the 
     if (br_eng == BR_ALL)
         return 1;
     n = n >= nf ? preset_at(n, &k) : 0xFFu;
-    return n != 0xFFu && (n == NENGINES ? n : eng_base(n)) == br_eng;   /* (26.1: every TYPE of the engine) */
+    return n == br_eng;
 }
 /* the filtered list: how many, and where the sound now is in it (*pos; when it is not in it: 0) */
 UI_SMALL static uint32_t br_count(uint32_t *pos)
@@ -1059,7 +1077,7 @@ UI_SMALL static int br_engine_has(uint32_t e)                  /* the list holds
     uint32_t total, n, k, b[FAV_N], nf = fav_list(b);
     preset_pos(&total);
     for (n = nf; n < total; n++)
-        if ((k = preset_at(n, &k)) == e || (k < NENGINES && eng_base(k) == e))
+        if (preset_at(n, &k) == e)
             return 1;
     return 0;
 }
@@ -1116,7 +1134,140 @@ UI_SMALL static void preset_kind_jump(int32_t s)
     ui_message(preset_kind(n));
 }
 
-/* HOME: what KNOB k edits: the engine's four main parameters; on the drum track
+#if TUGBOAT_SYNTH
+/* 26.1: what HOME's KNOB 1..4 turn is yours, engine by engine: turn a value on its page, then hold HOME and turn the knob
+ * it should be on (ui_input.c home_assign), or from the editor (editor_home.c). Kept with the settings (project.c).
+ * m[engine][knob]: 0 the engine's own, 1..127 a parameter of the sound + 1, 128.. a global */
+#define HOME_MAGIC 0x314D4F48u                        /* "HOM1" */
+#define HOME_NE 32u                                   /* (room for more engines: the record's length stays) */
+typedef struct {
+    uint32_t magic;
+    uint8_t m[HOME_NE][4];
+    uint32_t crc;
+} home_cfg_t;
+_Static_assert(NENGINES <= HOME_NE && P_COUNT <= 127, "HOME's knobs in a byte each");
+static home_cfg_t home_cfg;
+UI_SMALL static int home_can(uint32_t v)                /* a value a knob can turn without harm? */
+{
+    if (v >= 128u) {                                  /* the effects, the tempo, the master */
+        static const uint8_t G[] = {G_BPM, G_SWING, G_TUNE, G_FXLAY, G_FXFB, G_FX1S, G_FX2S, G_FX3S, G_FX4S, G_EQLOW, G_EQMID, G_EQHIGH, G_COMP, G_DUST,
+                                    G_FILT};
+        uint32_t i = v - 128u - G_FX1T;
+        if (i < 5u * FX_SLOTS)                        /* a slot's MIX and values, as far as its effect has them */
+            return i % 5u == 1u || (i % 5u && song.g[G_FXT(i / 5u)] != FT_OFF && gdesc(v - 128u));
+        for (i = 0; i < NELEM(G); i++)
+            if (G[i] == v - 128u)
+                return 1;
+        return 0;
+    }
+    if (v && v <= P_COUNT && v - 1u != P_MUTE) {
+        const param_desc_t *d = track_desc(TSEL, v - 1u);   /* (E1..E8: as this engine has them) */
+        return d && d->label && d->label[0] != '-' && d->max > d->min;
+    }
+    return 0;
+}
+UI_SMALL static uint32_t home_eng(void) { return TSEL->eng_req % NENGINES; }
+UI_SMALL static uint32_t home_own(uint32_t k) { return ENGINES[home_eng()]->macro[k & 3u] + 1u; }
+UI_SMALL static uint32_t home_at(uint32_t k)            /* what KNOB k + 1 turns now */
+{
+    uint32_t v = home_cfg.m[home_eng()][k & 3u];
+    return home_can(v) ? v : home_own(k);
+}
+UI_SMALL static int home_put(uint32_t k, uint32_t v)    /* v 0: the engine's own */
+{
+    if (v && !home_can(v))
+        return 0;
+    home_cfg.m[home_eng()][k & 3u] = (uint8_t)(v == home_own(k) ? 0u : v);
+    settings_later = 1;
+    ui.force = 1;
+    return 1;
+}
+#endif
+
+#if TUGBOAT_SYNTH
+/* 26.1: HOME's groups. SELECT steps the four knobs through what the sound is made of: HOME's own four, then the engine's
+ * eight (the organ: its nine drawbars, a knob each), the envelope, the effects. HG_BAR + i: drawbar i (no value of its own:
+ * bar_v) */
+#define HG_BAR 240u
+#define HG_MAX 6u
+static int16_t bar_v[4];
+static int home_col_bar(const int16_t *vp) { return vp >= bar_v && vp < bar_v + 4; }
+UI_SMALL static uint32_t home_groups(uint32_t want, uint8_t id[4], const char **name)   /* how many; id, name: of want */
+{
+    static const uint8_t T[2][4] = {{P_ATK + 1, P_DEC + 1, P_SUS + 1, P_REL + 1}, {128 + G_FX1M, 128 + G_FX2M, 128 + G_FX3M, 128 + G_FX4M}};
+    static const uint8_t BAR[3][4] = {{HG_BAR, HG_BAR + 1, HG_BAR + 2, HG_BAR + 3}, {HG_BAR + 4, HG_BAR + 5, HG_BAR + 6, HG_BAR + 7},
+                                      {HG_BAR + 8, P_E4 + 1, P_E5 + 1, P_E7 + 1}};
+    const engine_t *e = ENGINES[home_eng()];
+    uint32_t n = 0, g, k, organ = e == ENGINES[7] && str_eq(e->name, "WHEEL") && !mod_missing(7u);
+    for (g = 0; g < HG_MAX; g++) {
+        uint8_t v[4];
+        const char *nm = g ? 0 : "HOME";
+        uint32_t some = 0, own = g != 0;
+        for (k = 0; k < 4u; k++) {
+            v[k] = (uint8_t)(g == 0 ? home_at(k) : g > 3u ? T[g - 4u][k] : organ ? BAR[g - 1u][k] : g < 3u ? P_E0 + (g - 1u) * 4u + k + 1u : 0u);
+            if (v[k] < HG_BAR && !home_can(v[k]))
+                v[k] = 0;
+            some |= v[k];
+            own &= !v[k] || v[k] == home_at(k);
+        }
+        if (!some || own)                             /* (nothing, or just what HOME has) */
+            continue;
+        if (g)
+            nm = g == 4u ? "ENV" : g == 5u ? "FX" : organ ? "BARS" : e->page_title[g - 1u];
+        if (n++ == want) {
+            for (k = 0; k < 4u; k++)
+                id[k] = v[k];
+            *name = nm;
+        }
+    }
+    return n;
+}
+UI_SMALL static uint32_t home_group(void) { return hg_eng == home_eng() ? hg_n : 0u; }
+UI_SMALL static int home_bars(void)                   /* the group shown: the first of its drawbars + 1, 0 none */
+{
+    uint8_t id[4] = {0};
+    const char *nm;
+    uint32_t g = home_group();
+    if (!g || is_drum(TSEL))
+        return 0;
+    home_groups(g, id, &nm);
+    return id[0] >= HG_BAR ? (int)(id[0] - HG_BAR) + 1 : 0;
+}
+UI_SMALL static int home_walk(int32_t s)
+{
+    uint8_t id[4];
+    const char *nm;
+    uint32_t n;
+    if (!ui.home || is_drum(TSEL))
+        return 0;
+    n = home_groups(255u, id, &nm);
+    hg_n = (uint8_t)clamp((int32_t)home_group() + (s > 0 ? 1 : -1), 0, (int32_t)n - 1);
+    hg_eng = (uint8_t)home_eng();
+    ui.hot_t = 0;
+    ui.force = 1;
+    return 1;
+}
+UI_SMALL static void bar_put(uint32_t i, int32_t v)     /* one drawbar: all nine become the sound's own (DRW_OWN) */
+{
+    int32_t b[9];
+    uint32_t e, k;
+    for (k = 0; k < 9u; k++)
+        b[k] = drw_level(TSEL->p, k);
+    b[i % 9u] = clamp(v, 0, 8);
+    for (e = 0; e < 4u; e++) {
+        int32_t r = 0;
+        for (k = DRW_CNT[e]; k-- > 0u;)
+            r = r * 9 + b[DRW_AT[e] + k];
+        TSEL->p[P_E0 + e] = (int16_t)(DRW_OWN + r);
+    }
+}
+#else
+#define home_bars() 0
+#define home_walk(s) 0
+#define home_col_bar(vp) 0
+#define bar_put(i, v) ((void)0)
+#endif
+/* HOME: what KNOB k edits: the engine's four main parameters, or what you put there; on the drum track
  * LEVEL and REV (GLO > DRUMS), PAN and LEN */
 UI_SMALL static const param_desc_t *home_param(uint32_t k, int16_t **vp)
 {
@@ -1131,7 +1282,44 @@ UI_SMALL static const param_desc_t *home_param(uint32_t k, int16_t **vp)
         *vp = &TSEL->p[id];
         return &TP[id];
     }
+#if TUGBOAT_SYNTH
+    {
+        static const char *const FEET[9] = {"16'", "5 1/3", "8'", "4'", "2 2/3", "2'", "1 3/5", "1 1/3", "1'"};
+        static param_desc_t bd[4], none;
+        uint8_t v[4] = {0};
+        const char *nm;
+        uint32_t g = home_group();
+        id = home_at(k);
+        if (g) {
+            home_groups(g, v, &nm);
+            id = v[k & 3u];
+        }
+        if (id >= HG_BAR) {
+            param_desc_t *d = &bd[k & 3u];
+            d->label = FEET[(id - HG_BAR) % 9u];
+            d->fmt = F_INT;
+            d->max = 8;
+            bar_v[k & 3u] = (int16_t)drw_level(TSEL->p, id - HG_BAR);
+            *vp = &bar_v[k & 3u];
+            return d;
+        }
+        if (!id) {                                    /* (an empty column) */
+            none.label = "";
+            bar_v[k & 3u] = 0;
+            *vp = &bar_v[k & 3u];
+            return &none;
+        }
+    }
+    if (id >= 128u) {
+        uint32_t j = id - 128u - G_FX1T;
+        const param_desc_t *d = j < 5u * FX_SLOTS && j % 5u == 1u ? fx_mix_desc(j / 5u) : gdesc(id - 128u);
+        *vp = &song.g[id - 128u];
+        return d ? d : &GP[id - 128u];
+    }
+    id--;
+#else
     id = ENGINES[TSEL->eng_req % NENGINES]->macro[k & 3u];
+#endif
     *vp = &TSEL->p[id];
     return track_desc(TSEL, id);
 }

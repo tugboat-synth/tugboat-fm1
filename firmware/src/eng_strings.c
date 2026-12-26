@@ -7,15 +7,18 @@
  * and the fast ~6 Hz shimmer of the three BBD lines), the depth ENS, the speed RATE. Then a 12 dB low-pass.
  * EDIT 1  16'  8'  4'  ENS        EDIT 2  CUT  RATE  SHP  RES
  * Voice state: ph[0..2] the three taps (16' phase), s[0..1] the SVF. Part state: the ensemble LFOs (strings_block). */
+#ifndef STR_LFO                                  /* (../modules/strings.c: in the part's arena) */
 static uint32_t str_lfo[NPART][2];               /* the ensemble's slow and fast LFO, per part (strings_block) */
+#define STR_LFO(t) (str_lfo[(uint32_t)((t) - trk) % NPART])
+#endif
 
 static void strings_block(track_t *t)
 {
-    uint32_t part = (uint32_t)(t - trk) % NPART;
+    uint32_t *lfo = STR_LFO(t);
     int32_t rate = t->p[P_E5];                       /* x 0.25 .. x 2 */
     uint32_t k = 8192u + (uint32_t)rate * 448u;      /* Q15 */
-    str_lfo[part][0] += (uint32_t)(((uint64_t)(58000u * CTL) * k) >> 15);      /* ~0.6 Hz at RATE 50 */
-    str_lfo[part][1] += (uint32_t)(((uint64_t)(584000u * CTL) * k) >> 15);     /* ~6 Hz */
+    lfo[0] += (uint32_t)(((uint64_t)(58000u * CTL) * k) >> 15);      /* ~0.6 Hz at RATE 50 */
+    lfo[1] += (uint32_t)(((uint64_t)(584000u * CTL) * k) >> 15);     /* ~6 Hz */
 }
 
 static void strings_note_on(track_t *t, voice_t *v)
@@ -29,25 +32,11 @@ static void strings_note_on(track_t *t, voice_t *v)
     }
 }
 
-/* a register added to acc at level g: a saw, towards a square with SHP (x Q15: 0 saw .. 32767 square) */
-static void str_reg(int32_t *y, uint32_t n, uint32_t ph, uint32_t inc, int32_t x, int32_t g)
-{
-    int32_t *end = y + n, a;
-    if (!g)
-        return;
-    if (!x) {
-        HY_RUNS(HY_NEAR(ph, inc), ph, *y += mulq15(hy_saw(ph, inc), g), *y += mulq15((int32_t)(ph >> 16) - 32768, g))
-        return;
-    }
-    HY_RUNS(HY_NEAR(ph, inc) || HY_NEAR(ph + 0x80000000u, inc), ph | 0x80000000u, *y += mulq15(hy_sawsq(ph, inc, x), g),
-            (a = (int32_t)(ph >> 16) - 32768, *y += mulq15(a + mulq15((a < 0 ? -16384 : 16384) - a, x), g)))
-}
-
 static void strings_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
     int32_t acc[CTL];                                /* (0.7: on the stack: two cores) */
-    uint32_t part = (uint32_t)(t - trk) % NPART, i, k;
+    uint32_t *lfo = STR_LFO(t), i, k;
     int32_t g16 = p[P_E0] * 34, g8 = p[P_E1] * 34, g4 = p[P_E2] * 34;  /* Q15 / 7.5 (three taps, three
                                                                          * registers: headroom for chords) */
     int32_t ens = p[P_E3], shp = p[P_E6] * 258;
@@ -58,7 +47,7 @@ static void strings_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         acc[i] = 0;
     for (k = 0; k < 3u; k++) {
         /* the tap's pitch: the slow and the fast LFO, 120 degrees on; up to ~+-14 cents and ~+-4 cents at ENS 127 */
-        int32_t s1 = osc_sine(str_lfo[part][0] + k * 0x55555555u), s2 = osc_sine(str_lfo[part][1] + k * 0x55555555u);
+        int32_t s1 = osc_sine(lfo[0] + k * 0x55555555u), s2 = osc_sine(lfo[1] + k * 0x55555555u);
         int32_t dq = ((s1 * 14 + s2 * 4) >> 4) * ens;                   /* cents x 127 x 2048 */
         int32_t fq = dq * 38 / 260096;                                  /* the pitch factor - 1, Q16 (~38 a cent) */
         uint32_t inc = inc16 + (uint32_t)(((int64_t)(int32_t)inc16 * fq) >> 16), ph = v->ph[k];
@@ -109,6 +98,7 @@ static void strings_spread(track_t *t, voice_t *v, uint32_t r)
     v->ph[2] += r >> 1;
 }
 
+#define STRINGS_MORE MODF_TWO_CORES, 0, strings_spread, 0
 static const engine_t ENG_STRINGS = {
     "STRINGS", {"REG", "TONE"},
     {

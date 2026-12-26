@@ -130,6 +130,7 @@ static void vps_spread(track_t *t, voice_t *v, uint32_t r)
     v->ph[2] += r >> 1;
 }
 
+#define VPS_MORE MODF_TWO_CORES, 0, vps_spread, 0
 static const engine_t ENG_VPS = {
     "VPS", {"VECTOR", "TONE"},
     {

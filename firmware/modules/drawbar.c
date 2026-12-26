@@ -9,5 +9,5 @@
 #include "mod_trim.h"
 static const int8_t TRIM[] = TRIM_7;
 _Static_assert(sizeof TRIM == NELEM(DRAWBAR_PRESETS), "a trim per preset");
-const mod_engine_t mod_desc_drawbar = {&ENG_DRAWBAR, MODF_TWO_CORES, 0, 0, TRIM, 0};
+const mod_engine_t mod_desc_drawbar = {&ENG_DRAWBAR, {DRAWBAR_MORE}, TRIM, 0};
 MODULE(MODK_ENGINE, 7, sizeof(drw_trk_t) + NVOICE * sizeof(drw_vc_t), 1, "WHEEL", mod_desc_drawbar)

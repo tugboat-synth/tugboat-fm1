@@ -28,15 +28,6 @@ static void acid_note_on(track_t *t, voice_t *v)
     v->s[5] = acc ? 32767 : 0;
 }
 
-/* a per-block decay factor (Q16) from a time index (DECAY_K: per sample, to -60 dB in 5 ms .. 4 s) */
-static int32_t acid_block_k(uint32_t idx)
-{
-    uint32_t k = DECAY_K[idx & 127u], i;
-    for (i = 0; i < CTL_LOG2; i++)                   /* k^32: five squarings */
-        k = (k * k) >> 16;
-    return (int32_t)k;
-}
-
 static void acid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
@@ -103,6 +94,7 @@ static const preset_t ACID_PRESETS[] = {
      XP(P_GLMODE + 1, 1, P_GLIDE + 1, 30, P_MWDST + 1, MD_VIB)},
 };
 
+#define ACID_MORE MODF_TWO_CORES, 0, 0, 0
 static const engine_t ENG_ACID = {
     "ACID", {"VCF", "ENV"},
     {

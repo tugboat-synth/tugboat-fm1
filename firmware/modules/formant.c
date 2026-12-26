@@ -15,5 +15,5 @@ static int32_t *fmt_noise(const track_t *t)     /* the xorshift is never 0 once 
 #include "mod_trim.h"
 static const int8_t TRIM[] = TRIM_5;
 _Static_assert(sizeof TRIM == NELEM(FORMANT_PRESETS), "a trim per preset");
-const mod_engine_t mod_desc_formant = {&ENG_FORMANT, 0, 0, 0, TRIM, 0};
+const mod_engine_t mod_desc_formant = {&ENG_FORMANT, {FORMANT_MORE}, TRIM, 0};
 MODULE(MODK_ENGINE, 5, 4, 1, "VOICE", mod_desc_formant)

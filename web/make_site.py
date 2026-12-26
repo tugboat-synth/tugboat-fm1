@@ -152,6 +152,7 @@ def main(pkg, version, out):
         raise SystemExit("build/gen/wavetables.bin is not what the package holds: build again")
     (ed / "wavetables.bin").write_bytes(waves)
     modules(ed / "modules")
+    shutil.copy(HERE / "flasher.js", ed / "flasher.js")        # (the desktop app only: the page loads it there)
     ed_html = (HERE / "editor.html").read_text(encoding="utf-8")
     for mark in ("/*LIB*/", "/*META*/null", "<!--BANNER-->", "/*FM1-MODEL*/", "/*FM1-PLAY*/", 'download="tugboat-editor.html"'):
         if ed_html.count(mark) != 1:
@@ -168,7 +169,7 @@ def main(pkg, version, out):
         if mboot.exists():
             shutil.copy(mboot, ed / "mboot.wasm")
         else:
-            online = online.replace("renderPanels(); bootPanel(); }", "renderPanels(); }")
+            online = online.replace("/*BOOT*/bootPanel();", "")
         online = online.replace("/*FM1-MODEL*/", model).replace("/*FM1-PLAY*/", (HERE / "play" / "play_page.js").read_text(encoding="utf-8"))
     (ed / "index.html").write_text(online.replace('download="tugboat-editor.html"', dl), encoding="utf-8")
     (ed / "tugboat-editor.html").write_text(offline_editor(ed_html.replace("<!--BANNER-->", "")), encoding="utf-8")

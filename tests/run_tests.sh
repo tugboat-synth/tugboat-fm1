@@ -152,6 +152,10 @@ $SYN -o "$OUT/loop_store_test" tests/loop_store_test.c -lm
 run "the loop kept over a power-off: silence, power cuts, wear, old and damaged data, cleared stays cleared" "$OUT/loop_store_test"
 $SYN -o "$OUT/theme_test" tests/theme_test.c -lm
 run "the screen's colours from the editor: shown, kept, readable, an older firmware's settings" "$OUT/theme_test"
+$SYN -o "$OUT/home_test" tests/home_test.c -lm
+run "HOME's knobs put where you want them: by hand, from the editor, kept, in a backup" "$OUT/home_test"
+$SYN -o "$OUT/bt_editor_test" tests/bt_editor_test.c -lm
+run "Bluetooth from the editor: PAIR, OFF, only over the cable" "$OUT/bt_editor_test"
 $SYN -o "$OUT/tugboat_ui_test" tests/tugboat_ui_test.c -lm
 run "Tugboat synth: HOME, presets, keys, pages, one track, MIDI omni, no drums / song" "$OUT/tugboat_ui_test" "$OUT/tugboat"
 $SYN -o "$OUT/live_midi_test" tests/live_midi_test.c -lm
@@ -202,10 +206,10 @@ fi
 $SYN -o "$OUT/fmx_test" tests/fmx_test.c -lm
 mkdir -p build/fmx_demo
 run "Tugboat 0.6 FMX: presets in tune, waves, PM / FM / RING, routing, 40 templates, PEG, bank (FMX and DX7 slots), DX7 converted" "$OUT/fmx_test" build/fmx_demo
-$SYN -o "$OUT/route_test" tests/route_test.c -lm
-run "Tugboat 26.1: the matrix on the effects, NEXT, FX PATH (ORDER, CHAIN): heard, bounded, no crack, kept, older stores" "$OUT/route_test"
-if $SYN_UB -o "$OUT/route_ub" tests/route_test.c -lm 2>/dev/null; then
-    run "  the same under ASan + UBSan" "$OUT/route_ub"
+$SYN -o "$OUT/fx_slots_test" tests/fx_slots_test.c -lm
+run "Tugboat 26.1: the four effects: every type in every slot, ten layouts, loops, no crack; the matrix on them, NEXT; older sounds, stores" "$OUT/fx_slots_test"
+if $SYN_UB -o "$OUT/fx_slots_ub" tests/fx_slots_test.c -lm 2>/dev/null; then
+    run "  the same under ASan + UBSan" "$OUT/fx_slots_ub"
 fi
 $SYN -o "$OUT/noise_clock_test" tests/noise_clock_test.c -lm
 run "NOISE LFSR: the clock follows the keys past the sample rate (NZ ARCADE, tugboat-fm1 #10)" "$OUT/noise_clock_test"
@@ -236,9 +240,9 @@ run "Tugboat 0.6 FMX on the FM-1: its pages on FMX only, OP / ROUTE / templates 
 mkdir -p "$OUT/hist_ui"
 $SYN -o "$OUT/hist_ui_test" tests/hist_ui_test.c -lm -lpthread
 run "Tugboat 0.7 on the FM-1: UNDO (steps, back, forward), COMPARE, EDITED, a sound loaded, RANDOM by section and FMX's operators, FAV, KBD HOLD, 15 arp modes, the arp kept" "$OUT/hist_ui_test" "$OUT/hist_ui"
-mkdir -p "$OUT/type_ui"
-$SYN -o "$OUT/type_ui_test" tests/type_ui_test.c -lm -lpthread
-run "Tugboat 26.1 on the FM-1: ENGINE (ENG, TYPE): every engine once, every sound to every type and back, the DX7 patch into FMX, levels" "$OUT/type_ui_test" "$OUT/type_ui"
+mkdir -p "$OUT/eng_list"
+$SYN -o "$OUT/eng_list_test" tests/eng_list_test.c -lm -lpthread
+run "Tugboat 26.1 on the FM-1: ENGINE, every synth in one list with its icon and name; FX > KEEP" "$OUT/eng_list_test" "$OUT/eng_list"
 $SYN -o "$OUT/split_test" tests/split_test.c -lm -lpthread
 run "Tugboat 0.7, the voices on both cores: every preset, the same output with and without the split (one core, inline)" "$OUT/split_test"
 run "Tugboat 0.7, the voices on both cores: core 1 as a thread (CORES=2)" env CORES=2 "$OUT/split_test"
@@ -376,11 +380,11 @@ if [ -z "$SKIP_CPU_VALGRIND" ] && command -v valgrind >/dev/null 2>&1; then expo
 run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
 # SLICE (tests/slice_test.c) needs a FELUCCA_SLICE=1 build; the engine is not built by default
 
-# modules (docs/modules.md): damaged ones refused, VPS as a module = the built-in VPS; with
+# modules (docs/modules.md): damaged ones refused, an engine as a module = the built-in one; with
 # the pi32v2 LLVM and ~/.pi32v2-isa also the pi32v2 modules in the simulator (1 to 2 minutes; both compilers: run it alone)
 settle
 if [ -z "$HOST_ONLY" ]; then MODT="--only llvm"; else MODT=--host; fi
-run "modules: format, damaged ones, VPS, DRAWBAR and FORMANT as modules sample for sample, the insert RING" python3 tests/module_test.py $MODT
+run "modules: format, damaged ones, 15 engines as modules sample for sample, the inserts" python3 tests/module_test.py $MODT
 # their installation (firmware/src/editor_mod.c): every command, the power cut at every write; then the editor's own code with
 # the FM-1's own module files against the firmware as WebAssembly
 $SYN -o "$OUT/module_editor_test" tests/module_editor_test.c -lm

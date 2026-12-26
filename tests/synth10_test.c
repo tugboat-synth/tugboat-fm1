@@ -682,8 +682,8 @@ static void t_pages(void)
 {
     ok(has_page("VOICE 2", P_SPREAD) && has_page("LFO 3", P_L3RATE) && has_page("LFO 3", P_L3MODE) &&
        has_page("ENV 2", P_E2LOOP) && has_page("MACROS", P_MAC1) && has_page("MACROS", P_MAC4) &&
-       has_page("DELAY", G_DMODE),
-       "PAGES: VOICE 2 (SPREAD), LFO 3, MACROS; ALGORITHM: ENV 2 LOOP, DELAY MODE");
+       has_page("FX 1", G_FX1T),
+       "PAGES: VOICE 2 (SPREAD), LFO 3, MACROS; ALGORITHM: ENV 2 LOOP, FX 1's effect");
     ok(!strcmp(TP[P_MAC1].label, "BRITE") && !strcmp(TP[P_MAC4].label, "SPACE") && !strcmp(GP[G_DMODE].label, "MODE") &&
        !strcmp(TP[P_SPREAD].label, "WIDTH"), "PAGES: the names (BRITE .. SPACE, SPRED, MODE)");
 }

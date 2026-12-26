@@ -43,6 +43,17 @@ Steps 2 and 3 and notes from a Mac: done on one FM-1 (2026-12-22). Do these last
 8. Save a sound while connected: the link holds.
 9. **BT DEVICES**, OCT+: ALL FORGOTTEN, the link ends. The device cannot come back without PAIR (remove it on the computer or phone too).
 
+10. In the web editor over the cable: Settings → **Pair a new device**. With Bluetooth OFF the FM-1 restarts, the page connects
+    again by itself and PAIR counts down. Over Bluetooth the page offers no such button.
+
+## HOME's knobs
+
+1. FX → REVERB, turn SIZE. Hold **HOME**, turn KNOB 3 two steps right: "KNOB 3: SIZE". Let go: still on the page. On HOME, KNOB 3 turns it.
+2. Another engine: its own four. Back: as you put them. The same after power off and on.
+3. Hold **HOME**, turn KNOB 3 left: the engine's own. **HOME** held alone still opens the map.
+
+`tools/bench.py home` does this over USB, on a build with `FELUCCA_BENCH=1`.
+
 ## CPU load and both cores
 
 The FM-1 must be connected by USB, otherwise the CPU box shows the USB state.

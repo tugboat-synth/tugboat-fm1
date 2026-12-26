@@ -1,6 +1,7 @@
-/* The demo's FM-1: the 3D model (web/fm1_model.js) played by the firmware itself (play_worker.js, fm1.wasm). Put into the
- * editor by web/make_site.py. makePlay() -> { access: a Web MIDI access with this FM-1, show(where, big) }, or throws. */
-async function makePlay(cv, say) {
+/* The editor's simulator: the 3D model (web/fm1_model.js) played by the firmware itself (play_worker.js, fm1.wasm). Put into the
+ * editor by web/make_site.py. makePlay(its canvas, say(the control pointed at), where the keyboard's letters go) -> { access: a Web MIDI access with
+ * this FM-1, run(on), size(big), .. }, or throws. */
+async function makePlay(cv, say, keysAt) {
   const r = await fetch("fm1.wasm");
   if (!r.ok) throw new Error("no fm1.wasm");
   const wasm = await r.arrayBuffer(), w = new Worker("play_worker.js");
@@ -44,14 +45,14 @@ async function makePlay(cv, say) {
   const F2 = document.createElement("canvas"); F2.width = F2.height = 240;
   F2.className = "fm1lcd"; F2.setAttribute("aria-hidden", "true"); cv.after(F2);   /* on a phone also shown under the FM-1, big enough to read */
   const g2 = F2.getContext("2d"), img = g2.createImageData(240, 240), rgba = new Uint32Array(img.data.buffer);
-  let big = false, raf = 0, view = { rx: 30, rz: 0, x: 450, y: 268 }, W = 0, H = 0, k = 1, D = 1;
+  let big = false, live = false, raf = 0, view = { rx: 30, rz: 0, x: 450, y: 268 }, W = 0, H = 0, k = 1, D = 1;
   function size() {
     const box = cv.parentElement.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
     if (!box.width) return;
-    W = box.width; H = big ? Math.max(Math.min(300, W * .64), Math.min(W * .62, innerHeight - 330)) : W * .62;
+    W = cv.parentElement.clientWidth; H = big ? Math.max(Math.min(300, W * .64), Math.min(W * .62, innerHeight - 170)) : W * .62;
     cv.style.height = H + "px"; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     view.rx = big ? 26 : 0; k = Math.min(W / (big ? 985 : 940), H / (big ? 575 : 570)); D = Math.max(W, 400) * 3.4;
-    kick();
+    kick(); labels();
   }
   function tick() {
     raf = 0; if (!fm1 || !W || !cv.isConnected) return;
@@ -106,6 +107,13 @@ async function makePlay(cv, say) {
     return null;
   }
 
+  /* on a control, or on the silicone between two: not the case */
+  function over(e) {
+    if (hit(e)) return true;
+    const b = cv.getBoundingClientRect(), [x, y] = onPlane(e.clientX - b.left, e.clientY - b.top, 6);
+    return [...L.buttons.map((q) => q.slice(1)), ...L.keys].some(([cx, cy, w_, h_]) => Math.abs(x - cx) <= w_ / 2 + 14 && Math.abs(y - cy) <= h_ / 2 + 14);
+  }
+
   /* ---- playing it ---- */
   const bit = (n) => 1 << fm1.BTN_N.indexOf(n);
   const sendButtons = () => { w.postMessage({ buttons: (st.buttons | st.held) >>> 0 }); kick(); };
@@ -118,8 +126,8 @@ async function makePlay(cv, say) {
   const downs = new Map();                            /* pointer -> what it holds */
   const tell = (h) => say(h ? h.knob || h.button || "KEYS" : null);
   cv.addEventListener("pointerdown", (e) => {
-    if (!big || e.button) return;
-    sound(); const h = hit(e); if (!h) return;
+    if (e.button) return;
+    cv.focus({ preventScroll: true }); sound(); const h = hit(e); if (!h) return;
     e.preventDefault(); cv.setPointerCapture(e.pointerId); tell(h);
     if (h.at) fm1.touch(h.button || "K" + h.key, ...h.at);            /* the silicone gives where the finger is */
     if (h.button) {
@@ -130,9 +138,8 @@ async function makePlay(cv, say) {
     downs.set(e.pointerId, { ...h, y: e.clientY, x: e.clientX, acc: 0 });
   });
   cv.addEventListener("pointermove", (e) => {
-    if (!big) return;
     const p = downs.get(e.pointerId);
-    if (!p) { const h = hit(e); cv.style.cursor = !h ? "" : h.knob ? "ns-resize" : "pointer"; if (e.pointerType === "mouse" && h) tell(h); return; }
+    if (!p) { const h = hit(e); cv.style.cursor = !h ? big ? "" : "grab" : h.knob ? "ns-resize" : "pointer"; if (e.pointerType === "mouse" && h) tell(h); return; }
     if (p.knob) { p.acc += (p.y - e.clientY + e.clientX - p.x) / 7; p.y = e.clientY; p.x = e.clientX; const n = Math.trunc(p.acc); p.acc -= n; turn(p.knob, n); }
     else if (p.key !== undefined) { const h = hit(e); if (h && h.key !== undefined) { fm1.touch("K" + h.key, ...h.at); kick(); } if (h && h.key !== undefined && h.key !== p.key) { st.keys = st.keys & ~(1 << p.key) | 1 << h.key; p.key = h.key; sendKeys(); } }   /* a slide over the keys */
   });
@@ -143,18 +150,61 @@ async function makePlay(cv, say) {
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
   let wheel = 0;
   cv.addEventListener("wheel", (e) => {
-    if (!big) return;
     const h = hit(e); if (!h || !h.knob) return;
     e.preventDefault(); wheel -= e.deltaMode || Math.abs(e.deltaY) >= 50 ? Math.sign(e.deltaY) : e.deltaY / 40;   /* a mouse's notch: one step; a trackpad: by the way it went */
     const n = Math.trunc(wheel); wheel -= n; turn(h.knob, n);
   }, { passive: false });
   /* the computer's keys: the row A.. the white keys from F3, the row above it the black ones */
   const PC = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyR: 5, KeyF: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16, BracketLeft: 17, Quote: 18 };
+  /* its buttons: 1 .. 0 as they come, Z X the octaves; Space, Enter and the arrows only while nothing else on the page has the focus */
+  const PB = { Digit1: "FX", Digit2: "SEL", Digit3: "ENV", Digit4: "LFO", Digit5: "EDIT", Digit6: "GLO", Digit7: "HOME", Digit8: "SAVE", Digit9: "ARP", Digit0: "SEQ", KeyZ: "OCT\u2212", KeyX: "OCT+", Space: "PLAY/STOP", Enter: "REC" };
+  const KNOBS = ["KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "SELECT", "ALGORITHM", "PRESETS", "MASTER"];
+  let knob = 0;
   const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !/^(range|checkbox)$/.test(e.target.type) || e.target.isContentEditable;
-  addEventListener("keydown", (e) => { const n = PC[e.code]; if (n === undefined || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return; sound(); fm1.touch("K" + n); st.keys |= 1 << n; sendKeys(); });
-  addEventListener("keyup", (e) => { const n = PC[e.code]; if (n === undefined || !(st.keys >> n & 1)) return; st.keys &= ~(1 << n); sendKeys(); });
-  addEventListener("blur", () => { st.keys = st.buttons = 0; downs.clear(); sendKeys(); sendButtons(); });
-  addEventListener("pointerdown", () => { if (ctx) sound(); });
-  new ResizeObserver(size).observe(document.documentElement);
-  return { access, power, press(n) { st.demo = n ? bit(n) : 0; if (n) fm1.touch(n); kick(); }, flash: () => w.postMessage({ flash: true }), onBoot(f) { bootSays = f; }, show(where, b) { big = b; where.prepend(cv); cv.style.cursor = b ? "" : "pointer"; size(); } };
+  const free = () => document.activeElement === cv || document.activeElement === document.body || !document.activeElement;
+  addEventListener("keydown", (e) => {
+    if (!live || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    const n = PC[e.code], b = PB[e.code], a = /^Arrow(Up|Down|Left|Right)$/.exec(e.code);
+    if ((a || e.code === "Space" || e.code === "Enter") && !free()) return;
+    if (n === undefined && !b && !a) return;
+    e.preventDefault(); sound();
+    if (a) {
+      if (a[1] === "Left" || a[1] === "Right") { knob = (knob + (a[1] === "Right" ? 1 : KNOBS.length - 1)) % KNOBS.length; labels(); }
+      else turn(KNOBS[knob], a[1] === "Up" ? 1 : -1);
+      say(KNOBS[knob]);
+    } else if (e.repeat) return;
+    else if (b) { fm1.touch(b); st.buttons |= bit(b); sendButtons(); say(b); }
+    else { fm1.touch("K" + n); st.keys |= 1 << n; sendKeys(); }
+  });
+  addEventListener("keyup", (e) => {
+    const n = PC[e.code], b = PB[e.code];
+    if (b && st.buttons & bit(b)) { st.buttons &= ~bit(b); sendButtons(); }
+    if (n !== undefined && st.keys >> n & 1) { st.keys &= ~(1 << n); sendKeys(); }
+  });
+  /* the keyboard's letters, on the controls they are for */
+  function labels() {
+    if (!keysAt || keysAt.hidden || !W) return;
+    const a = view.rx * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), out = [];
+    const put = (text, x, y, z, now) => {                 /* (onPlane, the other way) */
+      const X = (x - view.x) * k, Y = -(y - view.y) * k, Z = z * k, d = D + s * Y - c * Z, i = document.createElement("kbd");
+      i.textContent = text; i.classList.toggle("now", !!now);
+      i.style.left = W / 2 + D * X / d + "px"; i.style.top = H / 2 - D * (Y * c + s * Z) / d + "px"; out.push(i);
+    };
+    const cap = (code) => ({ Space: big ? "Space" : "\u2423", Enter: big ? "Enter" : "\u21B5", Semicolon: ";", BracketLeft: "[", Quote: "'" })[code] || code.replace(/^(Key|Digit)/, "");
+    for (const [code, n] of Object.entries(PB)) { const q = L.buttons.find((x) => x[0] === n); if (q) put(cap(code), q[1], q[2] + q[4] * .52, 11); }
+    for (const [code, n] of Object.entries(PC)) { const q = L.keys[KEYN.indexOf(n)]; if (q) put(cap(code), q[0], q[1] + q[3] * .4, 11); }
+    const q = L.knobs.find((x) => x[0] === KNOBS[knob]); if (q) put("\u2191\u2193", q[1], q[2], fm1.KH, true);
+    keysAt.replaceChildren(...out);
+  }
+  const letGo = () => { st.keys = st.buttons = st.held = 0; downs.clear(); sendKeys(); sendButtons(); };
+  addEventListener("blur", letGo);
+  addEventListener("pointerdown", () => { if (ctx && live) sound(); });
+  new ResizeObserver(() => requestAnimationFrame(() => { if (cv.parentElement.clientWidth !== W) size(); })).observe(cv.parentElement); addEventListener("resize", size);
+  return { access, power, press(n) { st.demo = n ? bit(n) : 0; if (n) fm1.touch(n); kick(); }, flash: () => w.postMessage({ flash: true }), onBoot(f) { bootSays = f; }, over, labels,
+    size(b) { big = b; size(); },
+    run(on) {                                          /* off: it stands still, silent, and goes on from there */
+      live = on; if (!on) letGo(); w.postMessage({ pause: !on });
+      if (!on) { if (ctx) ctx.suspend(); } else if (ctx || navigator.userActivation && navigator.userActivation.isActive) sound();
+      kick();
+    } };
 }

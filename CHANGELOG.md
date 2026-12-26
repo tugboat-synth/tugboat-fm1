@@ -21,18 +21,46 @@ knobs and presses its keys. Its screens and lights are recorded from the firmwar
 control map is the same FM-1 from above: point at a control and it does its thing. Every engine has an icon of what it
 is. Colours and the logo come from one place (`assets/brand`) for the pages and the device.
 
-**The editor's Sound page is two racks.** The synth rack holds the engine and what shapes it, the effects rack holds the effects in the
-order the sound runs through them. DRIVE, INSERT and FILTER can be dragged to another place, and every effect has a switch
-that remembers its amount. Values are knobs in fours, as on the FM-1; a list is a knob with stops, and a click on its value opens it. Envelopes, filters and the joystick of VECTOR are drawn: drag
-them. The matrix shows only the routes in use.
+**Four effects, ten layouts.** Each sound has four effect slots. Any slot takes any effect: drive, clippers, fuzz, crusher, filter, phaser,
+flanger, choruses, delays, reverbs, or one you added as a module. There is one delay, one reverb, one chorus and one JUNO chorus at a time.
+A layout says how the four are wired: one after another, side by side, in pairs, or in a loop that feeds back. Each effect has its own mode and
+its own MIX: INSERT sends the sound through it, SEND adds it to the sound, BYPASS turns it off. The effects are saved with the sound. To
+keep them while you change synths, turn on KEEP (FX, page FX MORE). Sounds you have come over by themselves. (User presets saved with this
+version look empty to an older one.)
 
-**Every engine and effect looks like the gear it comes from.** In the editor each engine has its own panel: a silver bass box
+**One list of synths, with their full names.** The FM-1 (EDIT, page ENGINE) and the editor show the same 23 synths, each with its icon:
+Hybrid analog, Six-operator FM, Tonewheel organ and so on. The groups with a TYPE are gone.
+
+**Choose which synths are on the FM-1.** 15 of the synths and two extra effects (a ring modulator and a filter that talks) are modules now: the
+editor's Synth and Effects pages add and remove them. Eight synths are always there. The FM-1 restarts when they change. After an update the
+editor puts the same ones back by itself, made for the new version: connect the FM-1 to the editor once. Until then only the eight play.
+
+**The editor is laid out like the FM-1.** Its pages carry the names of the buttons: Synth (EDIT), Envelopes (ENV), Modulation (LFO), Scale and
+chords (SEL), Arpeggiator (ARP), Effects (FX), Settings (GLO), Backup (SAVE). HOME's four knobs are at the top of every page. The sound
+is in the title bar: step through the presets there, search all synths, or open your own sounds. Your own wavetables are under the Wavetable synth.
+Sets of effects can be saved and loaded apart from the sounds. Values are knobs in fours, as on the FM-1; envelopes, filters and the joystick
+of the Vector synth are drawn: drag them.
+
+**A desktop app.** The editor as an app, with the flasher inside: a backup of the whole flash, restoring it, and installing firmware when the
+FM-1 does not start (`tools/app.sh`).
+
+**HOME goes deeper: turn SELECT.** The four knobs step through what the sound is made of: HOME's own four, the engine's others, the envelope, the
+effects. An organ has its drawbars there, a knob each. SELECT, ALGORITHM and PRESETS now do the same everywhere: the next four values, the
+type, the sound. The tempo is on SELECT while any button is held.
+
+**The simulator is part of the editor.** One press on any page, and an FM-1 with the real firmware floats in a corner: play it,
+edit it, drag it to another corner, double-click to enlarge it. The computer's keyboard works all of it: keys, buttons and knobs.
+
+**HOME's four knobs are yours.** Put any value on them, for each engine. On the FM-1: turn the value, then hold HOME and turn the
+knob it should be on. In the editor: drag its name onto the knob. A macro takes values the same way there. Kept over power-off, and in a backup.
+
+**Bluetooth pairing from the editor.** Settings → Pair a new device. Over the cable only.
+
+**Every engine looks like the gear it comes from.** In the editor each engine has its own panel: a silver bass box
 for ACID, sliders and chorus buttons for JUNO, wood and round knobs for ANALOG, a handheld with a working pad for LOFI, a
-mouth that says the vowel for VOICE, an oscilloscope for VPS and TERRAIN, a joystick for VECTOR. DRIVE, INSERT and FILTER
-are pedals on a board, each with a footswitch and a light; INSERT changes colour with its type. DELAY is a tape echo, REVERB a
-studio unit with a red display, the master has a needle. The FM-1 draws the same on its EDIT and FX pages: knobs with a scale,
-sliders where the real thing has them, and pictures that move with the values. Pedals, knobs and pictures keep their size and
-shape at every window width.
+mouth that says the vowel for VOICE, an oscilloscope for VPS and TERRAIN, a joystick for VECTOR. The FM-1 draws the same on
+its EDIT pages: knobs with a scale, sliders where the real thing has them, and pictures that move with the values. Knobs and
+pictures keep their size and shape at every window width.
 
 **The patches of HYBRID, FMX and FM6 are racks too.** Knobs, drawn envelopes and one operator at a time instead of tables of
 numbers. In FMX and FM6 the algorithm is drawn: click an operator to edit it. Every change plays at once: no more Read, Send and
@@ -43,11 +71,7 @@ Live. The steps of the mod sequencer are painted right in its unit, LAYER sits b
 of a held button the keys are numbered 1 to 16, as in the guide. Files saved with the old names still load.
 
 **Real drawbars.** WHEEL has nine drawbars in the editor, each 0 to 8 by itself. A sound, a loop and a backup keep them; on the FM-1
-they show as OWN, and turning REG goes back to the ready-made ones.
-
-**Modules: add an effect.** The editor's Modules tab adds effects to the FM-1 beside the built-in ones and removes them again. The first
-two are RING, a ring modulator, and VOWEL, a filter that talks. After a restart they are types of the INSERT. This is new and experimental:
-a module belongs to one version of the firmware, so after an update it has to be added again.
+they are on HOME (turn SELECT), and turning REG goes back to the ready-made ones.
 
 **Learn to rescue an FM-1, in the browser.** The demo's Play page has short lessons: the steps for a real FM-1, done by the
 one on the page. It runs the real code of Tugboat's own bootloader (a separate project) on a
@@ -69,10 +93,7 @@ and ChoralRoot, where it runs on real FM-1s; in Tugboat it is tried on one FM-1 
 4 ms sooner on average, and more evenly. FMX, HYBRID, MACRO, PHYS, the string machine, JUNO, the supersaws, the
 organ and the start of a chord take less work, with the same sound. LATE in GLO → SYSTEM no longer counts the moments Tugboat saves in silence.
 
-**Your effects, in your order.** FX → FX PATH: ORDER puts DRIVE, INSERT and FILTER in any of their six orders, and is kept
-with the sound. CHAIN runs the shared effects into each other (chorus into delay, delay into reverb, reverb into delay
-and so on) instead of side by side. The page draws the path. The matrix now reaches the effects too: drive, the insert,
-the filter, the three sends, the delay's feedback and colour, the reverb's size and damping, the chorus depth. It also
+**The matrix reaches further.** It moves the effects too: each slot's MIX and first two values, and the feedback of a loop. It also
 reaches the attack, decay and release and the rates of LFO 1 and LFO 3. NEXT lets one slot control how much the next one
 does, so the wheel can bring in a vibrato. Sounds you have play as before. The FILTER no longer clicks as its knob
 passes the middle.

@@ -166,14 +166,14 @@ int main(int argc, char **argv)
         ok(t->engine == ENGI_VECTOR, "VECTOR: loaded and playing");
     }
     {   /* the INSERT's JUNO chorus types */
-        go_page("INSERT");
-        t->p[P_ITYPE] = IT_JUNO1;
+        go_page("FX 1");
+        fx_set_type(0, FT_JUNO1);
         ui.force = 1;
         frame();
         ppm("mseq-insert-juno");
         ok(!strcmp(N_ITYPE[IT_JUNO12], "JUN12") && !strcmp(ins_desc(IT_JUNO1, 0)->label, "WIDTH"),
            "INSERT: JUNO1 JUNO2 JUN12, their A B C: WIDTH TONE NOISE");
-        t->p[P_ITYPE] = 0;
+        fxs_put(0);
     }
     {   /* 0.9: TUNING (GLO), VINTAGE (VOICE 2), the filter MODELs (FILTER), TURNG's labels (SPICE) */
         set_engine_of(t, 0);
@@ -202,7 +202,7 @@ int main(int argc, char **argv)
         ok(t->p[P_FMODEL] == FM_HP, "FILTER MODL: up to HP");
         knob(3, -10);
         ok(t->p[P_FMODEL] == FM_SVF, "FILTER MODL: down to SVF");
-        {   /* 26.1: KNOB 1 is the cutoff on every engine: its own (what CC 74 turns), else the track FILTER; KNOB 2 its RES */
+        {   /* 26.1: KNOB 1 is the engine's own cutoff (what CC 74 turns; one without: none, FILTER is an effect), KNOB 2 its RES */
             uint32_t e, e0 = t->eng_req, pr0 = t->preset, bad = 0;
             for (e = 0; e < NENGINES; e++) {
                 int16_t *vp = 0, *cc = 0;
@@ -210,13 +210,17 @@ int main(int argc, char **argv)
                 set_engine_of(t, e); apply_preset_to(t, 0); frames(3);
                 go_page("FILTER");
                 d = page_desc(cur_page(), 0, &vp);
-                bad += !d || !vp || cc_target(t, 74, &cc) != d || cc != vp;
-                *vp = d->min; frames(2); knob(0, 1); bad += *vp <= d->min;
+                if (d) {
+                    bad += !vp || cc_target(t, 74, &cc) != d || cc != vp;
+                    *vp = d->min; frames(2); knob(0, 1); bad += *vp <= d->min;
+                } else {
+                    bad += cc74_slot(ENGINES[e]) < 8u;
+                }
                 d = page_desc(cur_page(), 1, &vp);
                 bad += (d != 0) != (cc_target(t, 71, &cc) != 0) || (d && cc != vp);
                 if (e == ENGI_FMX || e == 0u || e == 7u) { ui.force = 1; frame(); ppm(e == 0u ? "filter-analog" : e == 7u ? "filter-organ" : "filter-fmx"); }
             }
-            ok(!bad, "FX > FILTER: KNOB 1 the cutoff, KNOB 2 the resonance, on every engine as CC 74 and 71");
+            ok(!bad, "FX > FILTER: KNOB 1 the cutoff, KNOB 2 the resonance, of every engine that has them, as CC 74 and 71");
             set_engine_of(t, e0); apply_preset_to(t, pr0); frames(3);
         }
         t->p[P_AMODE] = AM_TURING;

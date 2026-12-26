@@ -3,7 +3,7 @@
  * module files. The flash image lies where the FM-1's CPU sees its flash, and pointers have 32 bits, so every address in a
  * module means the same as on the FM-1. The modules' code is for another CPU: found and checked, never run. */
 #define FELUCCA_MODULES 1
-#define MOD_LEFT 160u                                /* (VOICE and WHEEL left out: their numbers are free) */
+#define MOD_LEFT MOD_LEFT_RACK                       /* (all that can leave left out: their numbers are free) */
 #define NOR_AT 0x01FFC000u
 #define MOD_ADDR(p) ((uint32_t)(uintptr_t)(p))
 #define MOD_PTR(a) ((const void *)(uintptr_t)(a))
@@ -19,6 +19,7 @@ void play_restart(void)                                /* a power-on: the tables
 }
 void play_start(void)
 {
+    mod_off();                                         /* (harness_init blanks the flash they lie in) */
     harness_init();
     memset(nor + FM_MODULES, 0xFF, FM_MODULES_END - FM_MODULES);
     memcpy(nor + FM_MODULES, "TUGL\2\0\0\0", 8);

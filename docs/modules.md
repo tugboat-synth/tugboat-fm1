@@ -1,8 +1,10 @@
 # Modules: engines and effects as plug-ins
 
-**State: experimental, on by default since 26.1-beta8** (`FELUCCA_MODULES=0 ./build.sh`: without). All engines are still built in;
-modules come on top. `MOD_LEFT=160 ./build.sh` leaves VOICE and WHEEL out, for testing them as modules. Built: finding, checking and running modules,
-installing and removing them from the editor's Modules tab, the inserts RING and VOWEL, and WHEEL (`drawbar.c`) and VOICE (`formant.c`) as modules. It runs on
+**State: experimental, on by default since 26.1-beta8** (`FELUCCA_MODULES=0 ./build.sh`: without). Since
+26.1-beta11 the 15 engines that exist as modules are left out of the program (`MOD_LEFT_RACK` in `core.h`); `MOD_LEFT=0 ./build.sh` keeps them in, another
+number: a bit per engine. `./build.sh` builds the modules too, as they fit only the firmware they were built with. The editor puts them on
+the FM-1 when it connects and finds none, or older ones (`modSync` in `web/editor.html`). Built: finding, checking and running modules, installing and removing them from the
+editor's Modules tab, a restart from the editor, those 15 engines and the inserts RING and VOWEL. It runs on
 an FM-1 (2026-12-26): WHEEL, VOICE and RING were added from the editor and, after a restart, both engines played from flash.
 What is still open: [Not proven on hardware](#not-proven-on-hardware).
 
@@ -11,7 +13,8 @@ What is still open: [Not proven on hardware](#not-proven-on-hardware).
 | `firmware/src/module.h` | the ABI: the head, what a module gets and gives |
 | `firmware/src/module.c` | the base's side: scan, checks, registration |
 | `firmware/src/editor_mod.c` | the SysEx commands: list, install, remove, read, wipe |
-| `firmware/modules/` | `module_sdk.h`, the engines `drawbar.c`, `formant.c` and `vps.c` (VPS once more, for testing), `ring.c` (a ring modulator insert), `vowel.c` (a talking filter insert) |
+| `firmware/src/eng_common.c` | what several engines share; the base and the modules compile the same source |
+| `firmware/modules/` | `module_sdk.h`, a file for each of the 15 engines (it includes `src/eng_*.c`), `ring.c` (a ring modulator insert), `vowel.c` (a talking filter insert) |
 | `tools/build_module.py` | builds `build/modules/NAME.tbm` and `catalog.json`, the editor's list; `place()` moves a module to another address |
 | `web/editor.html` | the Modules tab; `MOD` is the protocol side with the relocation |
 | `tests/module_*` | the tests; part of `tests/run_tests.sh` |
@@ -50,17 +53,18 @@ addresses and checks them against a third link. It refuses a module with writabl
 ## The ABI
 
 **A module gets** `mod_host_t` at the fixed address 0x02000200: a version, a size, the shared tables (SINE, TANH, SVF_G,
-PITCH_OCT, LEVEL, LFO, envelopes) and `arena()`. Entries are only ever added at the end. Small DSP helpers are compiled into
-each module (`dsp.c`), so a call never crosses the border inside the sample loop.
+PITCH_OCT, LEVEL, LFO, envelopes), `arena()` and `rng()`. Entries are only ever added at the end. Small DSP helpers are compiled into
+each module (`dsp.c`, `eng_common.c`), so a call never crosses the border inside the sample loop.
 
 **An engine gives back** `mod_engine_t`: the `engine_t` every built-in engine has, plus what the base today knows about
-engines by name: may it render on both cores, which state a retrigger keeps, UNISON's start phases, preset levels.
+engines by name: may it render on both cores, which state a retrigger keeps, UNISON's start phases, how many voices
+(`eng_more_t`, the same entry a built-in engine has in `ENG_MORE[]`), and the preset levels.
 
 **An effect gives back** `mod_fx_t`: a name, three parameters A B C, how long it rings on, and `run()`.
 
 | kind | in | out | where |
 |---|---|---|---|
-| insert | the part, mono | in place | after DIST, as the INSERT types today |
+| insert | the part, mono | in place | in any of the four effect slots |
 | send | the send bus, mono | added to left and right | next to chorus, delay, reverb |
 | stereo | left and right | in place | the master, after the sends |
 
@@ -80,10 +84,20 @@ modulation in a small block of its own, or every new common parameter would end 
 | UI, sequencer and arp | one way to play every engine |
 | one engine (ANALOG, 3.6 KB) and DIST | a unit without modules, or with modules off, still plays |
 
-Everything else can leave, one at a time. WHEEL and VOICE can: with `MOD_LEFT` they are not in the base
-(`core.h`) and keep their numbers 7 and 5. The organ's picture and its
-drawbar levels stay in the base. The default build has both built in, as before. HYBRID, FMX, FM6
-and WAVE last: they have their own pages, patch banks and editor commands in the base. WAVE also needs 64 KB of RAM.
+15 engines can leave, each with its bit in `MOD_LEFT`: DIGITAL, PHASE, LOFI, VOICE, TRIO, WHEEL, PHYS, NOISE, ACID, STRINGS,
+MACRO, VPS, TERRAIN, JUNO, VECTOR. They keep their numbers. The organ's picture and drawbar levels and the JUNO chorus stay in
+the base. The other eight stay built in for now:
+
+| engine | what holds it in the base |
+|---|---|
+| ANALOG | stays: a unit without modules still plays |
+| FM6, FMX | the DX7 and FMX patch banks, their editor commands and pages, TYPE; WSEQ plays FMX's waves |
+| HYBRID | its patches: storage, editor commands, the sequencer, the matrix in `voice.c`, TYPE |
+| WAVE | the wavetables' storage and editor commands, 65 KB of RAM |
+| WSEQ | needs FMX's waves (26 KB), or the base must keep them and hand them out |
+| SAMPLE, GRAIN | the samples (25 KB) are the drums' too, user samples, editor commands |
+
+The built-in INSERT types stay as well: as modules the eight would take about 5.9 KB of the area and save 2.1 KB in the base.
 
 **Default rack (not built):** what the firmware has today. A package should bring the base and that rack, so nobody loses a sound on an
 update. Until it does, the default build keeps every engine built in.
@@ -119,20 +133,35 @@ the base.
 | JUNO chorus | 0.9 KB | 1.6 KB |
 | master EQ and compressor | 1.5 KB | small |
 
-| as a module | LLVM | JieLi |
+| as a module, bytes | LLVM | JieLi |
 |---|---|---|
-| DRAWBAR | 3192 B | 3232 B |
-| FORMANT | 4100 B | 3704 B |
-| VPS | 2124 B | 2220 B |
-| RING | 396 B | 440 B |
-| VOWEL | 740 B | |
+| VECTOR | 27052 | 27464 |
+| TERRAIN | 18400 | 18396 |
+| PHYS | 14792 | 11636 |
+| MACRO | 9040 | 8664 |
+| TRIO | 5004 | 4816 |
+| DIGITAL | 3804 | 3800 |
+| VOICE | 4104 | 3708 |
+| JUNO | 3324 | 3648 |
+| NOISE | 3624 | 3592 |
+| WHEEL | 3344 | 3368 |
+| LOFI | 3216 | 3216 |
+| STRINGS | 2760 | 2896 |
+| ACID | 2668 | 2748 |
+| PHASE | 2864 | 2612 |
+| VPS | 2128 | 2224 |
+| VOWEL | 740 | 780 |
+| RING | 396 | 440 |
+| **all 17, in whole pages** | **109312** | **106240** |
 
-The program with modules on and those two left out, against one without modules LLVM **+1180 B flash, −1992 B RAM**, JieLi +456 B and
-−1952 B. That is the loader of modules and the commands, less DRAWBAR and FORMANT. The 20 KB window for modules in RAM is reserved in SRAM that is free today.
+| the program, bytes | LLVM | JieLi |
+|---|---|---|
+| every engine built in | 505400 | 513576 |
+| `MOD_LEFT=rack` | 412880 | 425560 |
 
-**How many fit:** 124 KB are usable (the first sector holds the package's mark). The 18 engines other than FMX, SAMPLE,
-VECTOR, TERRAIN and HYBRID need about 77 KB as modules. That leaves about 47 KB: for FMX, or VECTOR and TERRAIN, or SAMPLE
-and HYBRID. All 23 need about 195 KB and do not fit today.
+The 20 KB window for modules in RAM is reserved in SRAM that is free today.
+
+**How many fit:** 126976 bytes are usable (the first sector holds the package's mark), so all 17 fit with 17 KB to spare.
 
 **Growing:** when engines leave the program (434 KB now, about 250 KB without any), MODULES can start lower. Its upper end
 stays, so installed modules stay where they are. The border is also the one between encrypted and plain flash. It is
@@ -155,6 +184,7 @@ The commands (`firmware/src/editor_mod.c`; bytes and result codes in [editor-pro
 | 114 | `MOD_DEL` | sets the state to 0 |
 | 115 | `MOD_GET` | reads a module back |
 | 116 | `MOD_WIPE` | erases one sector, for TIDY |
+| 98 | `RESTART` | saves the sound and restarts the FM-1 once nothing sounds, so that changes take effect |
 
 **Limits of a write.** Only 0x94000 to 0xB3000: never the area's first sector, which holds the package's mark. `MOD_DATA`
 takes only the pages `MOD_BEGIN` chose, in order, and only blank ones. The power may go at any write: what is unfinished never
@@ -187,12 +217,12 @@ project, and say so for any other file. It does: its list comes with the website
 
 ## Identity
 
-A module's number is what sounds store: the engine byte, or the INSERT's TYPE. A number belongs to one engine for good.
+A module's number is what sounds store: the engine byte, or the effect's number (a slot's TYPE is 10 more). A number belongs to one engine for good.
 Today's engines keep 0 to 22 when they become modules, and the inserts 0 to 11. New ones get the next free number, listed
 here; a number is never used again. Order, place and time of installing do not matter. A base that has a number built
 in refuses a module with it.
 
-Taken: insert 12 RING, 13 VOWEL. Engine 23 to 26 are free; 23 is VPS once more in the tests, which the editor does not offer.
+Taken: insert 12 RING, 13 VOWEL. Engine 23 to 26 are free.
 
 A sound whose module is missing is silent and shows **NO MODULE**. It keeps all its values, so it is back when the module
 is. The Modules tab names the missing module of the current sound. The FM-1's browser and the editor's engine list leave out
@@ -203,7 +233,7 @@ engines that are not installed.
 | who | may use | checked |
 |---|---|---|
 | engine, each voice | `voice_t.ph[]` and `.s[]` | by the layout hash |
-| engine, each part | the arena, 8592 B, shared by all engines | `ram` in the head, at install and at start |
+| engine, each part | the arena, 8600 B, shared by all engines | `ram` in the head, at install and at start |
 | insert | 512 B a part | the same |
 | send, stereo (design) | a buffer the base owns, chosen by size; one large effect at a time in each place | the same |
 
@@ -235,16 +265,16 @@ tests/module_web_test.py                      # the editor's code against the fi
 ```
 
 - `module_test.py`: damaged files (every single bit flipped, every cut-off length, wrong fields with right CRCs, random
-  flash). VPS, DRAWBAR and FORMANT as modules against the built-in engines: the same samples, on the host. The pi32v2 modules
-  of both compilers in the simulator, run in place, at another page and from RAM: the host's samples.
+  flash). Every engine module against the built-in engine, all presets, POLY, UNISON and SPREAD: the same samples, on the host.
+  Seven of the pi32v2 modules, of both compilers, in the simulator, run in place, at another page and from RAM: the host's samples.
 - `module_editor_test.c`: every command. The power cut at every write, wrong sizes, order and offsets, a full area, two of a
   number, and that no byte outside the area changes. Also under ASan and UBSan; the protocol's fuzzer runs with modules on too.
 - `module_web_test.py`: the editor's own code installs, replaces, removes and tidies the FM-1's own module files in the
   firmware's code, compiled to WebAssembly with the flash at the FM-1's address. A TIDY is cut at each of its writes.
 - `web/test_web.mjs`: the tab's code against the simulated FM-1.
 
-**Not the same as built in**, by design: the base clears the arena when the engine changes, so a module's rotor and tone
-wheels start again there. With VOICE on both parts, each part has its own noise.
+**Not the same as built in**, by design: the base clears the arena when the engine changes, so WHEEL's rotor and tone
+wheels, STRINGS' ensemble and MACRO's swarm start again there. With VOICE on both parts, each part has its own noise.
 
 ## Not proven on hardware
 

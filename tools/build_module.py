@@ -15,6 +15,7 @@ import re
 import struct
 import sys
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import build
@@ -22,7 +23,7 @@ import build
 SRC = build.SRC
 MODS = SRC / "firmware" / "modules"
 OUT = SRC / "build" / "modules"
-TESTING = {"vps"}                     # (VPS once more, for the tests: the editor does not offer it)
+TESTING = set()                         # (modules only for the tests: the editor does not offer them)
 MOD_BASE = 0x02090000                   # the area's second sector (module.c MOD_FIRST) at its XIP address
 HEAD = struct.Struct("<IHBBIIIIIII12sHHIII")
 FIELDS = ("magic", "abi", "kind", "id", "layout", "need", "size", "link", "desc", "ram", "version", "name", "nrel", "pad",
@@ -169,7 +170,11 @@ def main():
             raise SystemExit(f"build_module: {n}?")
         make(n)
     if not a.names:
-        catalog(sorted(f.stem for f in MODS.glob("*.c")))
+        names = sorted(f.stem for f in MODS.glob("*.c"))
+        catalog(names)
+        with ThreadPoolExecutor(6) as ex:                       # (their code, for tests/target_budget.py)
+            dis = ex.map(lambda n: build.tc("common/bin/objdump", "-d", OUT / f"{n}.{MOD_BASE:x}.elf"), names)
+        (OUT / "modules.dis").write_text("\n".join(dis))
     return 0
 
 

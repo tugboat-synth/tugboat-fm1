@@ -96,7 +96,7 @@ UI_SMALL static void frame_foot(uint32_t n, uint32_t at, const char *prev, const
     else if (e->npresets)
         str_cpy(nm, preset_name(TSEL->eng_req, TSEL->preset), sizeof nm);
     if (ui.home && ui.layer == LY_PLAY)                 /* (HOME has the sound's name large: its engine here) */
-        str_cpy(nm, e->name, sizeof nm);
+        str_cpy(nm, engine_title(e->name), sizeof nm);
     if (TSEL->p[P_AMODE])
         str_cpy(fl, TSEL->p[P_AHOLD] ? "ARP H " : "ARP ", sizeof fl);
     else if (TSEL->p[P_AHOLD])
@@ -550,6 +550,10 @@ UI_SMALL static void graph_organ(void)
     for (i = 0; i < 9; i++) {
         int32_t v = drw_level(TSEL->p, (uint32_t)i), x = 5 + i * 26, y = 6 + v * 7, g = i < 2 ? 1 : i < 4 ? 2 : 3;
         uint16_t c = turned == g || turned == 0 ? C_WHITE : TE_COL[0];
+        if (ui.home) {                                 /* HOME's group: its four bright, the one turned white */
+            int32_t k = i + 1 - home_bars();
+            c = k < 0 || k > 3 ? TE_MID[0] : k == turned ? C_WHITE : TE_COL[0];
+        }
         char b[2] = {(char)('0' + v), 0};
         cv_rect(x + 5, 6, 10, y - 6, TE_DIM[0]);
         for (j = 1; j < v; j++)

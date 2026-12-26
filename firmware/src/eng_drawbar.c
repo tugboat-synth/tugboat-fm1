@@ -36,7 +36,7 @@
 #define DRW_FOLD 584366000u      /* ~6 kHz as a phase increment: partials above fold down an octave */
 #define DRW_XOVER 77915000u      /* ~800 Hz: below the low rotor, above the high rotor */
 
-#if !(MOD_LEFT & (1u << 7))      /* (as a module: only the registrations stay here, for the organ's picture, ui_frame.c) */
+#if !ENG_OUT(7)      /* (as a module: only the registrations stay here, for the organ's picture, ui_frame.c) */
 /* drawbar level 0..8 -> Q15, 3 dB a step */
 static const uint16_t DRW_LV[9] = {0, 2920, 4125, 5827, 8231, 11627, 16423, 23198, 32767};
 
@@ -62,7 +62,7 @@ static const char DRW_REG[16][DRW_NP + 1] = {
     "858000000", /* BASS   for the left hand */
     "888888888", /* FULL   everything */
 };
-#if !(MOD_LEFT & (1u << 7))
+#if !ENG_OUT(7)
 static const char *const N_DRW_PERC[] = {"OFF", "2ND", "3RD", "2SOFT", "3SOFT", "2SLOW", "3SLOW"};
 static const char *const N_DRW_ROTR[] = {"OFF", "SLOW", "FAST"};
 
@@ -159,7 +159,7 @@ static int32_t drw_level(const int16_t *p, uint32_t k)
     return clamp(d, 0, 8);
 }
 
-#if !(MOD_LEFT & (1u << 7))
+#if !ENG_OUT(7)
 /* once per block, before the voices: bar gains, percussion, click, drive, the rotors */
 static void drawbar_block(track_t *t)
 {
@@ -323,6 +323,7 @@ static const preset_t DRAWBAR_PRESETS[] = {
 #endif
 };
 
+#define DRAWBAR_MORE MODF_TWO_CORES, 0, 0, 0                   /* (26.1: a voice's partials are its own, drw_t is only read) */
 static const engine_t ENG_DRAWBAR = {
     "WHEEL", {"BARS", "TONE"},
     {

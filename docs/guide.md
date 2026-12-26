@@ -10,7 +10,9 @@ original firmware. The [website](https://tugboat-synth.github.io/tugboat-fm1/#co
 | Pick a sound | Turn **PRESETS** |
 | Jump to pads, basses, leads… | On **HOME**, turn **ALGORITHM** |
 | Change the type of what you see (filter model, delay mode, arp mode…) | On its page, turn **ALGORITHM** |
-| Change the sound quickly | On the main screen (**HOME**), the four knobs play its key controls |
+| Change the sound quickly | On the main screen (**HOME**), the four knobs play its key controls. **SELECT** puts the next four on them: the engine's others (the organ: its drawbars, a knob each), the envelope, the effects |
+| Change the tempo | Hold any button (**GLO**, say) and turn **SELECT** |
+| Put any value on a HOME knob | Turn the value on its page. Then hold **HOME** and turn the knob it should be on to the right. To the left: the engine's own again |
 | Open a menu | Tap its button (FX, EDIT, ENV, LFO, SEL, ARP, SEQ, GLO, SAVE) |
 | Next page of a menu | Tap the same button again, or turn **SELECT** |
 | Go straight to a page | Hold the button and press a white key: the screen shows them |
@@ -27,7 +29,7 @@ What you play is saved automatically and comes back after a power cycle.
 
 | Control | Tap / turn | Hold |
 | --- | --- | --- |
-| **SELECT** | Next / previous page; on HOME: the tempo | |
+| **SELECT** | Next / previous page; on HOME: the next four values | With any button held: the tempo |
 | **ALGORITHM** | The type of what the page shows; on HOME: another kind of sound | |
 | **PRESETS** | The next sound, from any page | |
 | **KNOB 1–4** | The four values on the screen | |
@@ -55,7 +57,7 @@ Hold **HOME** for the map: all of this on the FM-1's own screen. Press a button 
 <!--MENU MAP-->
 | Button | Tap: its pages, in order | Held + a white key |
 | --- | --- | --- |
-| **FX** | FX › FILTER › INSERT › DELAY › REVERB › CHORUS › EQ+COMP › FX PATH | 1 FX, 2 FILTER, 3 INSERT, 4 DELAY, 5 REVERB, 6 CHORUS, 7 EQ+COMP, 8 FX PATH |
+| **FX** | FX › FX 1 › FX 2 › FX 3 › FX 4 › FX MODE › FX MORE › FILTER › EQ+COMP | 1 FX, 2 FX 1, 3 FX 2, 4 FX 3, 5 FX 4, 6 FX MODE, 7 FX MORE, 8 FILTER, 9 EQ+COMP |
 | **SEL** | SEL › SEL 2 | Any key is the root. |
 | **ENV** | ENV › ENV DEST › ENV 2 | 1 ENV, 2 ENV DEST, 3 ENV 2 |
 | **LFO** | LFO › LFO DEST › MOD › LFO 2 › LFO 3 › MATRIX › MOD SEQ › MOD SEQ 2 | 1 LFO, 2 LFO DEST, 3 MOD, 4 LFO 2, 5 LFO 3, 6 MATRIX, 7 MOD SEQ, 8 MOD SEQ 2 |
@@ -96,7 +98,7 @@ It works like a loop pedal. It keeps the notes, not the sound: change the sound 
 
 Three oscillators (saw, pulse, triangle, sine, morph, supersaw, FM, sync, fold, noise), two filters in series, parallel
 or split, two extra envelopes and LFOs per voice, and a 16-slot matrix. On the FM-1, EDIT gives CUT, RES, FENV, the
-patch, and four macros M1–M4. Everything else is in the editor's **Sound** tab, live while you play.
+patch, and four macros M1–M4. Everything else is in the editor's **Synth** page, live while you play.
 
 ## MIDI
 
@@ -106,7 +108,7 @@ bend range and local control. The full list: [midi.md](midi.md).
 
 **Bluetooth** (new, tried on one FM-1 with a Mac): hold GLO, press white key 10 (BT+MPE) → BLUETOOTH ON. The FM-1
 restarts by itself once nothing plays (your sound and loop are kept) and comes back to this page with its name, TUGBOAT and four
-digits, and **PAIR** open for one minute: connect to it now. For another new device later, turn KNOB 3 right to **PAIR** again. Say yes when the device asks to pair. After that it connects at any time, without PAIR:
+digits, and **PAIR** open for one minute: connect to it now. For another new device later, turn KNOB 3 right to **PAIR** again, or press **Pair a new device** in the web editor's Settings. Say yes when the device asks to pair. After that it connects at any time, without PAIR:
 
 - **Mac**: Audio MIDI Setup → Window → Show MIDI Studio → Bluetooth → Connect.
 - **iPhone, iPad**: in the music app's own Bluetooth MIDI list, not in Settings.
@@ -119,22 +121,51 @@ there, then use PAIR again. One device at a time. FACTORY RESET makes the FM-1 f
 ## The editor
 
 [Open it](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/) in Chrome or Edge, press **Connect**. Tabs:
-Sound (every parameter, HYBRID and FMX patches, DX7 banks, MOD SEQ), Library, Wavetables, Backup,
-Modules, Settings (also the screen's colours: the five themes, and CUSTOM, your own).
+Synth, Envelopes, Modulation, Scale and chords, Arpeggiator, Effects, Settings (also the screen's colours: the five themes, and CUSTOM,
+your own), Backup, Modules. The small label on a tab is the FM-1's button for the same thing.
 
-**Sound** is two racks. First the synth: its engine first, as the kind of instrument it comes from (WHEEL with nine drawbars to drag, VECTOR
-with its joystick, JUNO with sliders), then macros,
-envelopes, LFOs, matrix and voice. Below it, the effects in the order the sound runs through them: DRIVE, INSERT and FILTER are pedals; drag them, or use the arrows, to
-change the order, and press the footswitch to turn one off. The switch of an effect remembers its amount. Turn a knob by dragging it up or down, with Shift for small steps; a double
-click puts it back. HYBRID, FMX and FM6 have their whole patch below the racks: every change plays at once. Store it (FMX, FM6) or export it to
-keep it.
+**The sound** is in the title bar: ‹ and › step through the presets, a click on the name opens them. Type to search all synths. **My sounds** are
+your own: kept on this computer, or in the FM-1's user slots.
 
-**Settings** also has the tuning and the colours of the screen.
+**Synth**: pick one, then play its panel, made after the instrument it comes from (the Tonewheel organ with nine drawbars to drag, Vector with
+its joystick, Juno with sliders). Hybrid analog, Free-routed FM and Six-operator FM have their whole patch below: every change plays at once.
+Store it or export it to keep it. The Wavetable synth has your own wavetables at the bottom. Drag a unit by its name to put it where you want it;
+this browser remembers.
 
-**Modules** adds effects to the FM-1, RING and VOWEL so far, and removes them. They work after the next power-on, as types of the
-INSERT. After a firmware update add them again.
+**Add or remove synths** (on the Synth page) chooses which are on the FM-1. Eight are always there. Nothing changes until **Apply**; the FM-1 then
+restarts. The effects page has the same for the two extra effects. After a firmware update the editor puts yours back, made for the new
+version, when you connect.
 
-No FM-1? [Play it in your browser](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/?mock=1#fm1): the real firmware on a 3D FM-1, with sound, and the editor connected to it.
+**Effects**: a sound has four effects. This page says what goes where:
+
+- **Layout** is how the four are wired: one after another, side by side, in pairs, or with a loop. The drawing below shows it with your
+  effects. Drag one onto another and the two change places.
+- Each of the four has a list to pick the effect from, its knobs, its own MIX and its own mode. **Insert**: the sound goes through it.
+  **Send**: the sound stays as it is and the effect is added. **Bypass**: off. There is one delay, one reverb, one chorus and one
+  JUNO chorus; the list says where it is used already.
+- The two loops send the sound round again: FDBK is how much. They can sing, but not run away.
+- **Effect sets** are effects apart from a sound: a few to start from, and your own (**Save as**), kept in this browser.
+- **Keep when the synth changes** leaves the effects as they are when you pick another sound or synth.
+
+The effects are saved with the sound. Only the master, at the bottom, is for all sounds. On the FM-1 the same is under **FX**: ALGORITHM
+picks the layout on the first page, and the effect on FX 1 to FX 4. An empty slot comes on when you turn up its MIX.
+
+Turn a knob by dragging it up or down, with Shift for small steps; a double click puts it back.
+
+**HOME**: the bar at the top has the four knobs of the FM-1's main screen. Drag the name of any value onto one, or press
+**Map** and click the value. Every engine has its own four; ↺ brings back the ones it came with. A **macro** works the same way
+and can move several values: each becomes a route in the matrix.
+
+**Settings** also has Bluetooth (**Pair a new device**, over the cable), the tuning and the colours of the screen.
+
+**Modules** shows what is stored on the FM-1, and installs module files from other people. Those are programs: only from someone you trust.
+
+**Simulator**: no FM-1 at hand? Press **Simulator** at the top, on any page
+([or here](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/?mock=1#fm1)). The real firmware runs on a small FM-1 in a
+corner of the page, with sound, and the editor edits it. Drag it by its case or screen to another corner; double-click there to
+enlarge it. From the keyboard: A to ' and the row
+above are the keys, 1 to 0 the buttons FX to SEQ (hold one, as on the FM-1), Z and X the octaves, Space plays, Enter records,
+the arrows choose and turn a knob. **Keys** shows them on the FM-1. What you change on it is gone when you close the page: save sounds to My sounds.
 
 ## More voices
 
@@ -156,7 +187,7 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold GLO, press w
   calibration stay. Back up first in the editor's Backup tab.
 - **A crash screen (FELUCCA CRASH)**: it stays 10 seconds. Take a photo and
   [report it](https://github.com/tugboat-synth/tugboat-fm1/issues).
-- **Crackle or noise**: tell us the sound, whether it stops with the reverb at 0 (FX → FX: REV), and what GLO → SYSTEM
+- **Crackle or noise**: tell us the sound, whether it stops with the effects off (FX → FX MODE: all four BYPASS), and what GLO → SYSTEM
   shows (LATE climbing means the CPU is overloaded).
 
 ## Going back

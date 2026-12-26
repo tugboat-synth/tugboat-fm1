@@ -34,7 +34,7 @@
 #define PROJ_NG 32u                            /* the globals of formats 4 and 5 (G_COUNT until 2.4). SLOOP 2.5's
                                                 * G_DRDLY rides in the byte after sel (0 in older projects: off),
                                                 * so the format and its size do not change */
-_Static_assert(G_DRDLY == PROJ_NG && G_COUNT == PROJ_NG + 1u + (TUGBOAT_SYNTH ? 2u : 0u),
+_Static_assert(G_DRDLY == PROJ_NG && G_COUNT == PROJ_NG + 1u + (TUGBOAT_SYNTH ? 1u + FXS_N + FX_SLOTS : 0u),
                "the globals a project holds, then G_DRDLY (Tugboat 1.0: then G_DMODE, with the 1.0 values)");
 /* the parameters a track holds: P_COUNT of SLOOP 2.4 / 2.5 (P_E0 was 53). Tugboat 0.4 added PROJ_NX before P_E0
  * (LFO 2, ENV 2, the matrix: core.h); the synth never uses tracks 3 and 4, so tracks 1 and 2's are kept in track 3's
@@ -595,14 +595,17 @@ typedef struct {
     int8_t m[PROJ_X10_CK + 1u];                      /* as in track 3's nudges */
     uint8_t rsv[3];
     uint32_t chk;                                    /* proj_hash of the bytes before */
-    /* 26.1, after it (an older version reads the 72 bytes before): both sounds' MX_NEW bytes (core.h), G_FXRT */
+    /* 26.1, after it (an older version reads the 72 bytes before): both sounds' MX_NEW bytes (core.h), 0 (a beta's CHAIN) */
     uint8_t e[2u * MX_NEW + 1u], ersv;
     uint32_t echk;                                   /* proj_hash of everything before */
+    uint8_t w[FXS_N + 1u];                           /* 26.1-beta10, after it: the effects (params.c fxs_take), KEEP */
+    uint32_t wchk;                                   /* proj_hash of everything before */
 } proj_x10_t;
+#define PROJ_X10_V2 ((uint32_t)__builtin_offsetof(proj_x10_t, w))
 #define PROJ_X10_V1 ((uint32_t)__builtin_offsetof(proj_x10_t, e))
 #define PROJ_X10_N 7u                                /* 0..3 the slots, 4 any other (the backup's snapshot), 5 the
                                                       * autosave, 6 the loop song mode put aside (proj_x10_at) */
-_Static_assert(PROJ_X10_V1 == 72u && sizeof(proj_x10_t) == 104u, "the 1.0 block beside a project");
+_Static_assert(PROJ_X10_V1 == 72u && PROJ_X10_V2 == 104u && sizeof(proj_x10_t) == 132u, "the 1.0 block beside a project");
 /* (in .pool, zeroed at boot: .noinit, which keeps proj_slot over a warm reset, has not 504 B left. So a live section
  * stored while playing and not yet written to flash comes back from a warm reset without its block: with steps on
  * track 3, its 1.0 values at their defaults) */
@@ -619,27 +622,31 @@ UI_SMALL static void proj_x10_seal(proj_x10_t *x, uint32_t sum)
     x->rsv[0] = x->rsv[1] = x->rsv[2] = 0;
     x->chk = proj_hash(x, PROJ_X10_V1 - 4u);
     x->ersv = 0;
-    x->echk = proj_hash(x, sizeof *x - 4u);
+    x->echk = proj_hash(x, PROJ_X10_V2 - 4u);
+    x->wchk = proj_hash(x, sizeof *x - 4u);
 }
 UI_SMALL static void proj_new_fill(uint8_t *e)
 {
     mx_new_put(e, trk[0].p);
     mx_new_put(e + MX_NEW, trk[1].p);
-    e[2u * MX_NEW] = (uint8_t)song.g[G_FXRT];
+    e[2u * MX_NEW] = 0;
 }
-UI_SMALL static void proj_new_set(const uint8_t *e)    /* into the working sounds; 0: a project from before 26.1 */
+UI_SMALL static void proj_new_set(const uint8_t *e, const uint8_t *w)   /* into the working sounds; 0: a project from before 26.1 */
 {
     trk[0].p[P_FXORD] = trk[1].p[P_FXORD] = FO_DIF;
-    song.g[G_FXRT] = FR_PARA;
+    fxs_put(w);                                         /* (0: none; proj_apply takes the old ones over) */
     if (!e)
         return;
     mx_new_get(e, trk[0].p);
     mx_new_get(e + MX_NEW, trk[1].p);
-    song.g[G_FXRT] = e[2u * MX_NEW] < FR_N ? e[2u * MX_NEW] : FR_PARA;
 }
 UI_SMALL static const uint8_t *proj_new_in(const proj_x10_t *x)
 {
-    return proj_x10_valid(x) && x->echk == proj_hash(x, sizeof *x - 4u) ? x->e : 0;
+    return proj_x10_valid(x) && x->echk == proj_hash(x, PROJ_X10_V2 - 4u) ? x->e : 0;
+}
+UI_SMALL static const uint8_t *proj_fx_in(const proj_x10_t *x)
+{
+    return proj_new_in(x) && x->wchk == proj_hash(x, sizeof *x - 4u) ? x->w : 0;
 }
 UI_SMALL static const int8_t *proj_x10_of(const project_t *p)   /* p's 1.0 block: in track 3's nudges, else beside it, else 0 */
 {
@@ -706,6 +713,8 @@ UI_SMALL static void proj_capture(project_t *p)        /* what is playing now, a
         proj_x10_t *x = &proj_x10s[proj_x10_at(p)];
         proj_x10_fill(x->m);
         proj_new_fill(x->e);
+        fxs_take(x->w);
+        x->w[FXS_N] = (uint8_t)song.g[G_FXKEEP];
         proj_x10_seal(x, p->sum);
     }
 #endif
@@ -719,6 +728,7 @@ UI_SMALL static void proj_apply(const project_t *p, int all)
     uint32_t i, k;
 #if TUGBOAT_SYNTH
     const int8_t *xm = proj_x10_of(p);                  /* (1.0's values: track 3's nudges, or beside the project) */
+    fx_hold = 1;                                        /* (fx_adopt below) */
 #endif
     for (i = 0; i < PROJ_NG; i++)
         if (all ? i != G_SLOT && i != G_LOAD && i != G_SAVE && i != G_SYNC && i != G_MIDI && i != G_ROUTE :
@@ -770,10 +780,14 @@ UI_SMALL static void proj_apply(const project_t *p, int all)
             memset(t->micro, 0, sizeof t->micro);       /* (1.0's values, not nudges) */
         if (k == 2u) {                                  /* (26.1: tracks 1 and 2 are in) */
             const proj_x10_t *x = &proj_x10s[proj_x10_at(p)];
-            proj_new_set(p->rsv[0] == TUGBOAT_PROJ_MARK && x->sum == p->sum ? proj_new_in(x) : 0);
+            int ours = p->rsv[0] == TUGBOAT_PROJ_MARK && x->sum == p->sum;
+            proj_new_set(ours ? proj_new_in(x) : 0, ours ? proj_fx_in(x) : 0);
+            song.g[G_FXKEEP] = ours && proj_fx_in(x) ? x->w[FXS_N] & 1 : 0;
         }
         if (k == 2u && all)
             song.g[G_DMODE] = xm ? (int16_t)clamp((uint8_t)xm[PROJ_X10_DM], GP[G_DMODE].min, GP[G_DMODE].max) : GP[G_DMODE].def;
+        if (k == 2u)
+            fx_adopt();                                 /* (26.1: DRIVE, the INSERT, the sends of before: slots) */
 #endif
         for (i = 0; i < NSTEP / 4u; i++) {              /* the conditions: 3 means normal (0) */
             uint32_t b = s->fill[i], j;
@@ -933,7 +947,7 @@ UI_SMALL static uint32_t proj_sig(const project_t *p)
 #if TUGBOAT_SYNTH
     const proj_x10_t *x = &proj_x10s[proj_x10_at(p)];
     if (proj_x10_valid(x) && x->sum == p->sum)
-        return p->sum ^ x->chk ^ x->echk;
+        return p->sum ^ x->chk ^ x->echk ^ x->wchk;
 #endif
     return p->sum;
 }
@@ -952,7 +966,7 @@ UI_SMALL static int proj_st_save(uint32_t obj, const project_t *p)
 }
 #if TUGBOAT_SYNTH
 static uint32_t proj_restored_sum;                  /* the working project a backup restored last (object 0): its sum */
-UI_SMALL static void proj_x10_set(const int8_t *m, const uint8_t *e)   /* a 1.0 block's values into the working sounds (backup object 14) */
+UI_SMALL static void proj_x10_set(const int8_t *m, const uint8_t *e, const uint8_t *w)   /* a 1.0 block's values into the working sounds (backup object 14) */
 {
     uint32_t k, i;
     fm1_irq_off();
@@ -961,8 +975,16 @@ UI_SMALL static void proj_x10_set(const int8_t *m, const uint8_t *e)   /* a 1.0 
             trk[k].p[P_SPREAD + i] = (int16_t)clamp((uint8_t)m[1u + PROJ_X10 * k + i] + TP[P_SPREAD + i].min,
                                                     TP[P_SPREAD + i].min, TP[P_SPREAD + i].max);
     song.g[G_DMODE] = (int16_t)clamp((uint8_t)m[PROJ_X10_DM], GP[G_DMODE].min, GP[G_DMODE].max);
-    if (e)
-        proj_new_set(e);
+    if (e) {
+        uint8_t b[FXS_N + 1u];
+        int k0 = fx_find(2u);
+        fxs_take(b);                                    /* (the project before it brought the effects of an older version) */
+        b[FXS_N] = 0;
+        proj_new_set(e, w ? w : b);
+        song.g[G_FXKEEP] = (w ? w[FXS_N] : 0) & 1;
+        if (!w && k0 >= 0)
+            song.g[G_FXT(k0)] = (int16_t)(FT_DELAY + song.g[G_DMODE]);
+    }
     fm1_irq_on();
 }
 #endif
@@ -1080,6 +1102,20 @@ typedef struct {
 _Static_assert(sizeof(clip_side_t) == 44u && sizeof(side2_t) <= ST_SIDE_MAX, "the side record");
 static side2_t side_out, side_saved;
 static bt_cfg_t bt_out, bt_saved;                    /* Bluetooth's part (panel.c bt_cfg), the settings object's tail */
+#if TUGBOAT_SYNTH
+static home_cfg_t home_saved;                        /* .. then HOME's knobs (ui.c); a version before reads its part only */
+static struct {
+    bt_cfg_t bt;
+    home_cfg_t home;
+} tail_out;
+UI_SMALL static void home_fill(home_cfg_t *h)
+{
+    *h = home_cfg;
+    h->magic = HOME_MAGIC;
+    h->crc = st_crc32(h, sizeof *h - 4u);
+}
+UI_SMALL static int home_valid(const home_cfg_t *h) { return h->magic == HOME_MAGIC && h->crc == st_crc32(h, sizeof *h - 4u); }
+#endif
 _Static_assert(sizeof(bt_cfg_t) == 44u, "the Bluetooth record");
 UI_SMALL static void bt_fill(bt_cfg_t *b)
 {
@@ -1282,6 +1318,11 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
                     bt_out.crc == st_crc32(&bt_out, sizeof bt_out - 4u))
                     bt_cfg = bt_out;
                 bt_fill(&bt_saved);
+#if TUGBOAT_SYNTH
+                if (st_tail_load(OBJ_SETTINGS, &tail_out, sizeof tail_out) == 0 && home_valid(&tail_out.home))
+                    home_cfg = tail_out.home;
+                home_fill(&home_saved);
+#endif
             }
         } else if (n == (int)(8u + sizeof(panel_t)) && p.magic == 0x50455231u) {   /* "PER1": palette, panel */
             const uint32_t *w = (const uint32_t *)&p;
@@ -1329,7 +1370,7 @@ UI_SMALL static int project_used(uint32_t slot) { return proj_ok(&proj_slot[slot
 #define SET_TAIL_MAX 64u
 static uint8_t set_tail[SET_TAIL_MAX];
 static uint32_t set_tail_n;
-_Static_assert(sizeof(persist_t) + sizeof(dsu_bank_t) + SET_TAIL_MAX + sizeof(bt_cfg_t) <= ST_PAYLOAD_MAX, "the settings object");
+_Static_assert(sizeof(persist_t) + sizeof(dsu_bank_t) + SET_TAIL_MAX + sizeof tail_out <= ST_PAYLOAD_MAX, "the settings object");
 UI_SMALL static int settings_write(const persist_t *p)
 {
     int rc;
@@ -1339,14 +1380,24 @@ UI_SMALL static int settings_write(const persist_t *p)
     st_side = &side_out;
     st_side_len = sizeof side_out;
     bt_fill(&bt_out);
+#if TUGBOAT_SYNTH
+    tail_out.bt = bt_out;
+    home_fill(&tail_out.home);
+    st_tail = &tail_out;
+    st_tail_len = sizeof tail_out;
+#else
     st_tail = &bt_out;
     st_tail_len = sizeof bt_out;
+#endif
     rc = st_save3(OBJ_SETTINGS, p, sizeof *p, &dsu, sizeof dsu, set_tail, set_tail_n);
     st_side = st_tail = 0;
     if (rc)
         return -1;
     side_saved = side_out;
     bt_saved = bt_out;
+#if TUGBOAT_SYNTH
+    home_saved = tail_out.home;
+#endif
     dsu_dirty = 0;
     return 0;
 }
@@ -1392,7 +1443,13 @@ UI_SMALL static void settings_save(void)
     persist_fill(&p);
     side_fill(&side_out);
     bt_fill(&bt_out);
+#if TUGBOAT_SYNTH
+    home_fill(&tail_out.home);
+#endif
     if (!memcmp(&p, &persist_saved, sizeof p) && !memcmp(&side_out, &side_saved, sizeof side_out) &&
+#if TUGBOAT_SYNTH
+        !memcmp(&tail_out.home, &home_saved, sizeof home_saved) &&
+#endif
         !memcmp(&bt_out, &bt_saved, sizeof bt_out))
         return;                                    /* unchanged: no erase cycle (0.7: the side record too) */
     if (settings_write(&p) == 0)

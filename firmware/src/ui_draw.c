@@ -15,11 +15,6 @@ UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENG
     for (e = 0; e < NENGINES; e++)
         if (s == ENGINES[e]->name)
             return 1;
-#if TUGBOAT_SYNTH
-    for (e = 0; e < 4u * NELEM(ENG_GROUPS); e++)     /* (26.1: a group's name, a TYPE) */
-        if (s == ENG_GROUPS[e / 4u].name || s == ENG_GROUPS[e / 4u].type[e % 4u])
-            return 1;
-#endif
     return 0;
 }
 
@@ -459,7 +454,14 @@ UI_SMALL static uint32_t graph_signature(void)
         for (i = 0; i < 4u; i++)
             h = str_hash(str_hash(str_hash(h ^ ui.big_c[i] * 31u, ui.big_v[i]), ui.big_l[i]), ui.big_u[i]);
     if (ui.home)
+    {
+#if TUGBOAT_SYNTH
+        if (home_bars())                              /* (the drawbars: when one moves) */
+            return h ^ ((uint32_t)t->p[P_E0] * 3u + (uint32_t)t->p[P_E1] * 1009u + (uint32_t)t->p[P_E2] * 65537u + (uint32_t)t->p[P_E3] * 999983u) ^
+                   ((uint32_t)home_bars() << 28);
+#endif
         return h ^ (ui.frame / 2u);                  /* scope: redraw every other frame */
+    }
     h ^= (uint32_t)pg->graph * 131u + TSEL->eng_req + song.sel * 7777u;
     for (i = 0; i < P_COUNT; i++)
         h = (h ^ (uint32_t)t->p[i]) * 16777619u;
@@ -497,6 +499,32 @@ UI_SMALL static uint32_t graph_signature(void)
     return h;
 }
 /* preset browser: the list by kind (ui.c BANK), the current one in white */
+#if TUGBOAT_SYNTH
+/* EDIT > ENGINE: the synths, the one playing in the middle: its icon and whole name */
+UI_SMALL static void graph_engines(void)
+{
+    uint8_t l[NENGINES];
+    uint32_t i, n = 0, at = 0;
+    int32_t row;
+    for (i = 0; i < NENGINES; i++)
+        if (eng_listed(ENG_ORDER[i], TSEL->eng_req)) {
+            if (ENG_ORDER[i] == TSEL->eng_req)
+                at = n;
+            l[n++] = ENG_ORDER[i];
+        }
+    for (row = -3; row <= 3; row++) {
+        int32_t y = 4 + (row + 3) * 17, e = (int32_t)at + row;
+        const char *nm;
+        if (e < 0 || e >= (int32_t)n)
+            continue;
+        nm = ENGINES[l[e]]->name;
+        if (!row)
+            cv_rr(0, y, 240, 17, C_LINE);
+        cv_icon(6, y + 2, engine_icon(nm), row ? C_GRAY : C_HI);
+        cv_text(26, y, &FONT_S, engine_title(nm), row ? C_GRAY : C_WHITE);
+    }
+}
+#endif
 UI_SMALL static void graph_browse(void)
 {
     uint32_t total, cur = preset_pos(&total), e, k, pos, cnt = br_count(&pos), first = cur;
@@ -827,8 +855,12 @@ UI_SMALL static void draw_graph(void)
     cv_begin(240, H_GRAPH, C_BLACK);
     cv_oy = G_OY;
     if (ui.home && TUGBOAT_SYNTH) {
-        cv_oy = 0;
-        graph_sea();
+        if (home_bars()) {
+            graph_organ();
+        } else {
+            cv_oy = 0;
+            graph_sea();
+        }
     } else if (ui.home) {
         graph_scope(c);
     } else if (drum_note) {                          /* a page the drum track has no use for */
@@ -882,6 +914,10 @@ UI_SMALL static void draw_graph(void)
             graph_user();
             break;
 #if TUGBOAT_SYNTH
+        case GR_ENGS:
+            cv_oy = 0;
+            graph_engines();
+            break;
         case GR_LOOP:
             cv_oy = 0;
             graph_loop();
@@ -922,7 +958,7 @@ UI_SMALL static void draw_graph(void)
         }
     }
 #if TUGBOAT_SYNTH                                       /* (26.1) the value turned last: always there, always in its place */
-    if (!ui.home && pg->graph != GR_BROWSE && pg->graph != GR_SLOTS && pg->graph != GR_USER && pg->graph != GR_ROLL && pg->graph != GR_LOOP) {
+    if (!ui.home && pg->graph != GR_BROWSE && pg->graph != GR_SLOTS && pg->graph != GR_USER && pg->graph != GR_ROLL && pg->graph != GR_LOOP && pg->graph != GR_ENGS) {
         cv_oy = 0;
         readout();
         if (pg->graph == GR_ADSR && pg->alg)
@@ -1043,8 +1079,12 @@ UI_SMALL static void draw_columns(void)
         for (c = 0; c < 4u; c++) {
             int16_t *vp;
             const param_desc_t *d = home_param(c, &vp);
+            if (!d->label[0]) {
+                draw_column(c, "", "", "", C_HI, -1, ICON_AUTO);
+                continue;
+            }
             param_format(d, *vp, val, &unit);
-            draw_column(c, d->label, val, unit, VAL(c), RATIO(d, *vp), param_icon(d, *vp));
+            draw_column(c, d->label, val, unit, VAL(c), RATIO(d, *vp), TUGBOAT_SYNTH && home_col_bar(vp) ? ICON_NONE : param_icon(d, *vp));
         }
         return;
     }
@@ -1210,6 +1250,9 @@ static uint8_t vis_on, vis_shown_last, vis_name_t;   /* the visualiser (ui_vis.c
 #endif
 UI_SMALL static void ui_draw(void)
 {
+#if TUGBOAT_SYNTH
+    fx_wake();
+#endif
     ui.frame++;
     if (!ui.home && page_hidden(ui.page)) {            /* (0.6: the sound left FMX on one of its pages) */
         ui.page = (uint8_t)page_first(PAGES[ui.page].fam);
@@ -1320,8 +1363,12 @@ UI_SMALL static void ui_draw(void)
         draw_frame();
     felucca_dbg.stage = 3;
 #if TUGBOAT_SYNTH
-    if (ui.home)
-        frame_head("", "HOME");
+    if (ui.home) {
+        uint8_t id[4];
+        const char *nm = "HOME";
+        home_groups(home_group(), id, &nm);
+        frame_head("", nm);                           /* (26.1: the knobs' group, SELECT) */
+    }
     else
         frame_head(FAM_NAME[cur_page()->fam % FAM_COUNT], page_name(cur_page()));
 #else
@@ -1334,11 +1381,17 @@ UI_SMALL static void ui_draw(void)
     ui_timers();
     felucca_dbg.stage = 6;
 #if TUGBOAT_SYNTH
-    {
+    if (ui.home) {
+        uint8_t id[4];
+        const char *a = "", *b = "";
+        uint32_t at = home_group(), n = home_groups(at + 1u, id, &b);
+        if (at)
+            home_groups(at - 1u, id, &a);
+        frame_foot(n, at, a, b, "");
+    } else {
         uint8_t idx[24];
-        uint32_t at = 0, n = ui.home ? 0u : fam_pages(cur_page()->fam, idx, NELEM(idx), &at);
-        frame_foot(n, at, at && at < n ? page_name(&PAGES[idx[at - 1u]]) : "", at + 1u < n ? page_name(&PAGES[idx[at + 1u]]) : "",
-                   ui.home ? "HOLD A BUTTON, PICK A KEY" : "");
+        uint32_t at = 0, n = fam_pages(cur_page()->fam, idx, NELEM(idx), &at);
+        frame_foot(n, at, at && at < n ? page_name(&PAGES[idx[at - 1u]]) : "", at + 1u < n ? page_name(&PAGES[idx[at + 1u]]) : "", "");
     }
 #else
     draw_foot();

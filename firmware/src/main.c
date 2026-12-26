@@ -408,6 +408,14 @@ static void fm1_main(void)
             ui_message("SAVE ERROR");
         }
 #endif
+#if FELUCCA_MODULES && FELUCCA_OTA
+        if (mod_restart_due(!song.playing && !transport_req && !rec_wait && audio_quiet())) {   /* the editor's RESTART */
+            persist_flush_now();                        /* the sound and the loop as they are */
+            settings_save();
+            bootguard_clear(&bootguard);                /* asked for: not a failed boot */
+            FRESET_REBOOT();
+        }
+#endif
         felucca_dbg.stage = 8;
         autosave_tick();                                /* the working project into flash, when quiet */
 #if FELUCCA_FLASH && TUGBOAT_SYNTH

@@ -24,6 +24,7 @@ int main(void)
     host_tracks_init();
     set_engine_of(&trk[0], ENGI_FMX);                    /* (the one engine with pages of its own) */
     apply_preset_to(&trk[0], 0);
+    fx_set_type(0, FT_DRIVE), fx_set_type(1, FT_CHORUS), fx_set_type(2, FT_DELAY), fx_set_type(3, FT_ROOM);   /* (the FX pages with the usual four) */
     trk[0].engine = trk[0].eng_req;
     printf("[");
     for (b = 1; b < 10u; b++) {

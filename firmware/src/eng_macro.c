@@ -33,8 +33,11 @@ static const uint16_t MAC_VOWEL[8][3] = {{16527, 18602, 22775}, {14869, 21313, 2
 static const uint8_t MAC_WORD[8][6] = {   /* count, vowels */
     {2, VA, VI}, {2, VA, VU}, {2, VO, VI}, {2, VU, VA}, {3, VW, VA, VU}, {3, VY, VE, VA}, {5, VA, VE, VI, VO, VU},
     {4, VM, VA, VM, VA}};
+#ifndef MAC_T                                    /* (../modules/macro.c: in the part's arena) */
 static uint32_t mac_t[NPART];                    /* blocks played, per part (macro_block): the swarm's drift */
-static void macro_block(track_t *t) { mac_t[(uint32_t)(t - trk) % NPART]++; }
+#define MAC_T(t) mac_t[(uint32_t)((t) - trk) % NPART]
+#endif
+static void macro_block(track_t *t) { MAC_T(t)++; }
 
 static void macro_note_on(track_t *t, voice_t *v)
 {
@@ -97,10 +100,10 @@ static void mac_chord(voice_t *v, int32_t *acc, uint32_t n, uint32_t inc, int32_
     }
 }
 
-static void mac_swarm(voice_t *v, int32_t *acc, uint32_t n, uint32_t inc, uint32_t part, int32_t harm, int32_t timb,
+static void mac_swarm(voice_t *v, int32_t *acc, uint32_t n, uint32_t inc, uint32_t t, int32_t harm, int32_t timb,
                       int32_t morph)
 {
-    uint32_t j, i, t = mac_t[part];
+    uint32_t j, i;
     int32_t x = morph * 258;
     for (j = 0; j < 8u; j++) {
         /* spread: (2j - 7) / 7 of up to 100 cents; drift: a slow sine of its own (0.1 .. 0.5 Hz), TIMB deep */
@@ -194,7 +197,7 @@ static void macro_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 {
     const int16_t *p = t->p;
     int32_t acc[CTL];                                /* (0.7: on the stack: two cores) */
-    uint32_t model = (uint32_t)p[P_E0] % 4u, part = (uint32_t)(t - trk) % NPART, i;
+    uint32_t model = (uint32_t)p[P_E0] % 4u, i;
     int32_t env = v->s[7], lpg = p[P_E7] * 258, shut, gain, cut;
     if (n > CTL)
         return;
@@ -206,7 +209,7 @@ static void macro_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         acc[i] = 0;
     switch (model) {
     case 0: mac_chord(v, acc, n, m->inc, p[P_E1], p[P_E2], p[P_E3]); break;
-    case 1: mac_swarm(v, acc, n, m->inc, part, p[P_E1], p[P_E2], p[P_E3]); break;
+    case 1: mac_swarm(v, acc, n, m->inc, MAC_T(t), p[P_E1], p[P_E2], p[P_E3]); break;
     case 2: mac_additive(v, acc, n, m->inc, p[P_E1], p[P_E2], p[P_E3]); break;
     default: mac_speech(v, acc, n, m->inc, p[P_E1], p[P_E2], p[P_E3]); break;
     }
@@ -256,6 +259,7 @@ static const preset_t MACRO_PRESETS[] = {
     {"OI LEAD", {3, 24, 70, 90, 127, 0, 0, 0}, {5, 90, 110, 40}, 0, 1, FX(0, 0, 24, 30), XP(P_GLIDE + 1, 30)},
 };
 
+#define MACRO_MORE MODF_TWO_CORES, 0, macro_spread, 0
 static const engine_t ENG_MACRO = {
     "MACRO", {"MODEL", "LPG"},
     {

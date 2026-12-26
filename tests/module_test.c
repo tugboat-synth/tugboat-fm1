@@ -3,7 +3,7 @@
  * simulator (tests/module_test.py builds and runs both). The synth is simrender.c's.
  *   host:  module_test format FILE.tbm    the checks against damaged modules, and damaged descriptions
  *          module_test render E PI MODE BLOCKS    a phrase's hash; the modules are linked in (MOD_NATIVE). With MOD_LEFT=0
- *          it is the reference: VOICE and WHEEL built in, as in the default firmware
+ *          it is the reference: every engine built in, as in the default firmware
  *   pi32v2: the modules lie in the simulated flash as built; mt_boot loads them as the FM-1 does */
 #define FELUCCA_MODULES 1
 #include <stdint.h>
@@ -79,7 +79,13 @@ static const void *mt_ptr(uint32_t a)
 {
     return a - MT_FLASH < sizeof mt_flash ? mt_flash + (a - MT_FLASH) : mod_ram + (a - MT_RAM);
 }
-extern const mod_engine_t mod_desc_vps, mod_desc_drawbar, mod_desc_formant;
+extern const mod_engine_t mod_desc_digital, mod_desc_phase, mod_desc_lofi, mod_desc_formant, mod_desc_trio, mod_desc_drawbar,
+    mod_desc_phys, mod_desc_noise, mod_desc_acid, mod_desc_strings, mod_desc_macro, mod_desc_vps, mod_desc_terrain, mod_desc_juno,
+    mod_desc_vector;
+static const mod_engine_t *const DESC[NENGINES] = {
+    [1] = &mod_desc_digital, &mod_desc_phase, &mod_desc_lofi, [5] = &mod_desc_formant, &mod_desc_trio, &mod_desc_drawbar,
+    [10] = &mod_desc_phys, &mod_desc_noise, [14] = &mod_desc_acid, &mod_desc_strings, &mod_desc_macro, &mod_desc_vps,
+    &mod_desc_terrain, [21] = &mod_desc_juno, &mod_desc_vector};
 extern const mod_fx_t mod_desc_ring, mod_desc_vowel;
 
 static uint32_t cases, fails;
@@ -152,7 +158,7 @@ static int format_test(const char *path)
     FIELD("needs a newer base", h->need += 4u, MOD_EABI);
     FIELD("no kind", h->kind = 0, MOD_EKIND);
     FIELD("a send (not in this base)", h->kind = MODK_SEND, MOD_EKIND);
-    FIELD("a built-in engine's number", h->id = 17, MOD_EID);
+    FIELD("a built-in engine's number", h->id = 12, MOD_EID);
     FIELD("a number past the table", h->id = NENGINES, MOD_EID);
     FIELD("linked elsewhere in flash", h->link += 0x100u, MOD_ELINK);
     FIELD("linked into the synth's RAM", h->link = 0x01C08000u, MOD_ELINK);
@@ -195,16 +201,25 @@ static int format_test(const char *path)
     expect("and after it is gone, none", TP[P_ITYPE].names[MOD_FX_FIRST + 1][0] == '-', 1);
     mod_lo = 0, mod_hi = 0xFFFFFFFFu;
     expect("VOWEL's description", mod_fx_ok(&mod_desc_vowel), 1);
-    expect("DRAWBAR's description", mod_engine_ok(&mod_desc_drawbar), 1);
-    expect("FORMANT's description", mod_engine_ok(&mod_desc_formant), 1);
-    expect("VOICE and WHEEL are not in the base", ENGINES[5] == &ENG_NONE && ENGINES[7] == &ENG_NONE, 1);
+    for (i = 0; i < NENGINES; i++) {
+        expect("an engine that can leave has a module", DESC[i] != 0, MOD_LEFT_RACK >> i & 1u);
+        if (DESC[i]) {
+            expect("its description", mod_engine_ok(DESC[i]), 1);
+            expect("it is not in the base", ENGINES[i] == &ENG_NONE, 1);
+        }
+    }
+    expect("VPS registers", mod_register(MODK_ENGINE, ENGI_VPS, &mod_desc_vps, 0, 0xFFFFFFFFu), MOD_OK);
+    expect("in the list: VPS, which is there, and not PHASE", eng_listed(ENGI_VPS, 0) && !eng_listed(2, 0), 1);
+    expect("but the one playing is, even so", eng_listed(2, 2), 1);
+    mod_off();
+    mod_lo = 0, mod_hi = 0xFFFFFFFFu;
 #define BAD(what, set) do { mod_engine_t d = mod_desc_vps; engine_t e = *d.eng; d.eng = &e; set; \
         expect(what, mod_engine_ok(&d), 0); } while (0)
     {
         static const char LONG[] = "A NAME THAT IS TOO LONG";
         static const mod_page_t PG = {"BARS", MODW_BARS, MODKEY_PICK, 6, 3, 0}, PG2 = {"BARS", MODW_N, 0, 0, 8, 0};
         static const mod_ui_t U = {&PG, 1}, U2 = {&PG2, 1}, U3 = {&PG, 9};
-        preset_t p = VPS_PRESETS[0];
+        preset_t p = mod_desc_vps.eng->presets[0];
         BAD("no render", e.render = 0; mod_lo = 1);
         mod_lo = 0;
         BAD("an odd code address", e.render = (void (*)(track_t *, voice_t *, int32_t *, uint32_t, const vmod_t *))((uintptr_t)e.render + 1u));
@@ -253,7 +268,7 @@ int main(int argc, char **argv)
         return 2;
     i = (uint32_t)atoi(argv[2]);
     if (mod_place(i) &&                             /* (as linked by the host: nothing to check the addresses against) */
-        mod_register(MODK_ENGINE, i, i == 5u ? &mod_desc_formant : i == 7u ? &mod_desc_drawbar : &mod_desc_vps, 0, 0xFFFFFFFFu) != MOD_OK)
+        mod_register(MODK_ENGINE, i, DESC[i], 0, 0xFFFFFFFFu) != MOD_OK)
         return 3;
     if ((atoi(argv[4]) & 2) && !getenv("NO_RING") && mod_register(MODK_INSERT, MOD_FX_FIRST, &mod_desc_ring, 0, 0xFFFFFFFFu) != MOD_OK)
         return 3;

@@ -496,7 +496,8 @@ UI_SMALL static void map_input(uint32_t pressed)
 UI_SMALL static void map_draw(void)
 {
     static const char *const NAME[MAP_N] = {"HOME", "FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "SAVE", "ARP", "SEQ", "KNOBS", "SETTINGS"};
-    static const char *const T_HOME[] = {"TAP    HOME", "AGAIN  THE BIG SCOPE", "HOLD   THIS MAP", "", "TAPPED WITH A BUTTON", "HELD: ITS KEYS STAY", 0};
+    static const char *const T_HOME[] = {"TAP    HOME", "AGAIN  THE BIG SCOPE", "HOLD   THIS MAP", "SELECT THE NEXT FOUR", "TAPPED WITH A BUTTON", "HELD: ITS KEYS STAY", "",
+                                         "TURN A VALUE, THEN", "HELD + KNOB 1-4:", "IT IS ON THAT KNOB", "TURN LEFT: UNDONE", 0};
     static const char *const T_KNOBS[] = {"SELECT     THE PAGE", "ALGORITHM  ITS TYPE", "PRESETS    THE SOUND", "KNOB 1-4   THE FOUR", "           ON TOP", "", "ANY BUTTON HELD:", "OCT-  UNDO", "OCT+  REDO", 0};
     static const char *const T_SET[] = {"SCREEN  LIGHTS", "AUDIO   USB", "BLUETOOTH  MPE", "CALIBRATION  RESET", "", "OR GLO + KEY 7-11", 0};
     static const char *const T_SEQ[] = {"REC    PLAY, THEN REC:", "       IT LOOPS", "REC    LAYER ON TOP", "REC    HELD: CLEAR", "PLAY   START  STOP", "", "SEQ + OCT-  LAYER OFF", "SEQ + OCT+  BACK ON", 0};
@@ -545,6 +546,11 @@ UI_SMALL static void map_draw(void)
         cv_blit(0, 21 + i * 99u);
     }
     cv_begin(240, 21, C_BLACK);
-    cv_text(4, 3, &FONT_S, "PRESS A BUTTON  OCT+ OPEN", C_DIM);
+    if (home_last) {                                    /* (ui_input.c home_assign: what a knob would take now) */
+        cv_text(4, 3, &FONT_S, "KNOB 1-4 TAKES", C_DIM);
+        cv_text(4 + text_w(&FONT_S, "KNOB 1-4 TAKES") + 8, 3, &FONT_S, home_name(home_last), C_HI);
+    } else {
+        cv_text(4, 3, &FONT_S, "PRESS A BUTTON  OCT+ OPEN", C_DIM);
+    }
     cv_blit(0, 219);
 }

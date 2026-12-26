@@ -106,6 +106,10 @@ static void host_preset_req(track_t *t, uint32_t e, uint32_t pi)
     uint32_t i;
     t->eng_req = (uint8_t)e;
     t->preset = (uint8_t)(pi % ENGINES[e]->npresets);
+#if TUGBOAT_SYNTH
+    if (t == &trk[0])
+        fxs_put(0);                               /* (26.1: the effects are the sound's) */
+#endif
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = p->e[i];
     t->p[P_ATK] = p->env[0];
@@ -130,6 +134,33 @@ static void host_preset(track_t *t, uint32_t e, uint32_t pi)
     host_preset_req(t, e, pi);
     t->engine = (uint8_t)e;
 }
+
+#if TUGBOAT_SYNTH
+/* the chorus, the delay and the reverb of the slots alone, side by side, from the project's old values (G_CRATE .. G_RTYPE):
+ * an input each, their wets together (the tests of the effects themselves) */
+static uint32_t delay_samples(void)
+{
+    uint32_t s = dly_samples((uint32_t)song.g[G_DTIME]);
+    return s < 16u ? 16u : s >= DLY_SPAN - 4u ? DLY_SPAN - 4u : s;
+}
+static void fx_buses(const int32_t *ci, const int32_t *di, const int32_t *ri, int32_t *l, int32_t *r, uint32_t n)
+{
+    static int plate = -1;
+    int32_t a[CTL], b[CTL];
+    uint32_t i;
+    int p = song.g[G_RTYPE] >= RT_PLATE;
+    if (p != plate)
+        pl.ready = 0, memset(rev_line, 0, sizeof rev_line), memset(rev_ap, 0, sizeof rev_ap), memset(fx.line_lp, 0, sizeof fx.line_lp);
+    plate = p;
+    bus_chorus(ci, l, r, n, song.g[G_CRATE], song.g[G_CDEPTH], 0);
+    bus_delay(di, a, b, n, (uint32_t)song.g[G_DMODE], (uint32_t)song.g[G_DTIME], song.g[G_DFDBK], song.g[G_DCOLOR], 0);
+    for (i = 0; i < n; i++)
+        l[i] += mulq15(a[i], song.g[G_DMIX] * 258), r[i] += mulq15(b[i], song.g[G_DMIX] * 258);
+    bus_reverb(ri, a, b, n, (uint32_t)song.g[G_RTYPE], song.g[G_RSIZE], song.g[G_RDAMP], song.g[G_RPRE]);
+    for (i = 0; i < n; i++)
+        l[i] += a[i], r[i] += b[i];
+}
+#endif
 
 /* the sequencer clock as the harness sees it: the step of t at the clock (as the next block plays it),
  * *q100: how far into it, in % of its (swung) length */

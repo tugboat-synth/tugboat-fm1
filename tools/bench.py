@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """Tests on a real FM-1 over USB MIDI (macOS), with a test build: FELUCCA_BENCH=1 ./build.sh (firmware/src/editor_bench.c).
-Usage: tools/bench.py state | loop | bluetooth | plainexec N | restart    (docs/hardware-tests.md)
+Usage: tools/bench.py state | loop | home | bluetooth | plainexec N | restart    (docs/hardware-tests.md)
 The MIDI part is tugboat-flasher's: ../tugboat-flasher, or $TUGBOAT_FLASHER_DIR."""
 import os
 import sys
@@ -201,12 +201,45 @@ def bluetooth(b, r):
             r.check("OFF is kept", not b.state()["bt"])
 
 
+def home(b, r):
+    """HOME's knobs: a value turned on a page put on KNOB 4 by hand, kept over a restart, the engine's own again"""
+    def knobs():
+        a = b.ask(0, cmd=106)
+        return [tuple(a[3 + 4 * k:5 + 4 * k]) for k in range(4)], [tuple(a[5 + 4 * k:7 + 4 * k]) for k in range(4)]
+    was, own = knobs()
+    b.press("FX")
+    b.turn("K2", 1)
+    b.turn("K2", -1)                                    # (its value is as it was; it is the one turned last)
+    menu = b.state()["menu"]
+    b.hold("HOME")
+    b.turn("K4", 1)
+    r.check("HOME + KNOB 4, one step: nothing yet", knobs()[0] == was)
+    b.turn("K4", 1)
+    time.sleep(1.0)
+    r.check("two steps: no map while HOME is held", b.state()["menu"] == menu)
+    b.hold()
+    now = knobs()[0]
+    r.check("the value is on KNOB 4, the others stay", now[3] not in (was[3], own[3]) and now[:3] == was[:3], now)
+    time.sleep(3)                                       # (written when quiet)
+    b.restart()
+    r.check("kept over a restart", knobs()[0] == now, knobs()[0])
+    b.hold("HOME")
+    b.turn("K4", -2)
+    b.hold()
+    r.check("to the left: the engine's own", knobs()[0][3] == own[3])
+    b.ask(1, 3, *was[3], cmd=106)
+    b.press("HOME")
+    r.check("as it was before", knobs()[0] == was)
+
+
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else "state"
     b, r = Bench(), Report()
     before = b.state()
     if what == "loop":
         loop(b, r)
+    elif what == "home":
+        home(b, r)
     elif what == "bluetooth":
         bluetooth(b, r)
     elif what == "restart":

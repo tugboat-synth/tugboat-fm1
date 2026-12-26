@@ -43,6 +43,7 @@ typedef struct {
     const uint32_t *lfo_inc, *env_lin;
     const uint16_t *env_exp, *decay_k;
     void *(*arena)(const track_t *t);   /* the part's state (mod_hdr_t.ram bytes or more), cleared when the engine changes */
+    uint32_t (*rng)(void);       /* a random number; not from a render on two cores */
 } mod_host_t;
 
 /* A module's own page, declared: the base draws it and handles knobs and keys (docs/modules.md). Checked, not drawn yet */
@@ -57,12 +58,9 @@ typedef struct {
 typedef struct { const mod_page_t *page; uint32_t npages; } mod_ui_t;
 
 /* What a module gives back */
-#define MODF_TWO_CORES 1u        /* render may run on both cores at once, for two voices */
 typedef struct {
     const engine_t *eng;
-    uint32_t flags;
-    uint32_t keep;               /* bits of voice_t.s[] a retrigger under a sounding voice leaves alone (voice.c voice_start) */
-    void (*spread)(track_t *t, voice_t *v, uint32_t r);   /* UNISON's start phases (voice.c unison_spread); 0: ph[0] += r */
+    eng_more_t more;             /* core.h */
     const int8_t *trim;          /* a level trim per preset, 1/2 dB; 0: none */
     const mod_ui_t *ui;          /* 0: the standard pages */
 } mod_engine_t;
@@ -91,5 +89,6 @@ typedef struct {
                  MOD_O(engine_t, render)), MOD_O(engine_t, macro)), MOD_O(engine_t, amp)), MOD_O(engine_t, done))
 #define MOD_LAY6 MOD_L(MOD_L(MOD_L(MOD_L(MOD_L(MOD_LAY5, sizeof(param_desc_t)), MOD_O(param_desc_t, names)), sizeof(preset_t)), \
                  MOD_O(preset_t, x)), MOD_O(track_t, p))
-#define MOD_LAYOUT MOD_L(MOD_L(MOD_L(MOD_L(MOD_LAY6, sizeof(mod_engine_t)), sizeof(mod_fx_t)), sizeof(mod_page_t)), F_SPLIT)
+#define MOD_LAY7 MOD_L(MOD_L(MOD_L(MOD_LAY6, MOD_O(track_t, v)), MOD_O(track_t, fm_eff)), NVOICE)
+#define MOD_LAYOUT MOD_L(MOD_L(MOD_L(MOD_L(MOD_LAY7, sizeof(mod_engine_t)), sizeof(mod_fx_t)), sizeof(mod_page_t)), F_SPLIT)
 #endif

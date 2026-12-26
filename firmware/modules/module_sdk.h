@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* For a module's source: the base's types, its tables through mod_host, the DSP blocks of dsp.c, and the head.
  * One .c file is one module (tools/build_module.py). No writable static data: the state is voice_t.ph / .s, the arena
- * (MODH->arena, engines) or st (effects). Of track_t a module may read p[] only; the rest is the base's. docs/modules.md */
+ * (MODH->arena, engines) or st (effects). Of track_t a module may read p[], fm_eff (fm_model) and
+ * where v[] lies; the rest is the base's. docs/modules.md */
 #include <stdint.h>
 #include <stddef.h>
 #define pitch_inc sdk_unused_pitch_inc          /* (the generated one brings its table along) */
@@ -35,15 +36,8 @@ static inline uint32_t pitch_inc(uint32_t p)    /* as felucca_tables.h */
     return MODH->pitch_oct[p + 192u * k - (2048u - 192u)] >> k;
 }
 #include "dsp.c"
-static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i) { return mulq15(mulq15(s, amp_at(m, i)), VOICE_FS); }
-static inline int32_t soft_knee(int32_t y, int32_t k)   /* (both as engines.c) */
-{
-    int32_t a = y < 0 ? -y : y;
-    if (a <= k)
-        return y;
-    a = k + (softclip((a - k) * 2) >> 1);
-    return y < 0 ? -a : a;
-}
+#include "eng_common.c"
+#define rng() (MODH->rng())
 
 #ifdef MOD_NATIVE
 #define MODULE(kind_, id_, ram_, version_, name_, desc_) \

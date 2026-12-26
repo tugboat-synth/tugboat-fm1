@@ -38,8 +38,20 @@ static uint32_t changed(char *what, size_t n)
     what[0] = 0;
 #define NOTE(...) do { size_t l = strlen(what); c++; if (l + 24u < n) snprintf(what + l, n - l, __VA_ARGS__); } while (0)
     for (i = 0; i < G_COUNT; i++)
-        if (s0.g[i] != s1.g[i])
+        if (s0.g[i] != s1.g[i]) {
+#if TUGBOAT_SYNTH
+            uint32_t j = (i - G_FX1T) % 5u;         /* 26.1: a sound brings its effects; an effect its values */
+            if (i >= G_FXLAY && i <= G_FX4S && (s0.eng[0] != s1.eng[0] || s0.preset[0] != s1.preset[0]))
+                continue;
+            if (i >= G_FX1T && i <= G_FX4S && s0.p[0][P_MAC4] != s1.p[0][P_MAC4])   /* (SPACE brings a reverb) */
+                continue;
+            if (i >= G_FX1S && i <= G_FX4S && s0.g[G_FXT(i - G_FX1S)] != s1.g[G_FXT(i - G_FX1S)])
+                continue;
+            if (i >= G_FX1T && i <= G_FX4C && j && s0.g[i - j] != s1.g[i - j])
+                continue;
+#endif
             NOTE(" g%u", i);
+        }
     for (k = 0; k < NTRK; k++) {
         if (s0.eng[k] != s1.eng[k] || s0.preset[k] != s1.preset[k]) {
             NOTE(" t%u sound", k);

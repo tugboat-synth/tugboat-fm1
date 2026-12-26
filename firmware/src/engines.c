@@ -6,15 +6,7 @@
  * engine at a time: on a switch the old engine fades out, its voices end, then the new one starts, voice.c
  * engine_block). The first engine to ask for it after another one gets it cleared, as at power-on. */
 static void *eng_arena_of(const track_t *t, uint32_t eng);
-static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i) { return mulq15(mulq15(s, amp_at(m, i)), VOICE_FS); }
-static inline int32_t soft_knee(int32_t y, int32_t k)   /* linear up to k, then only the peaks saturate */
-{
-    int32_t a = y < 0 ? -y : y;
-    if (a <= k)
-        return y;
-    a = k + (softclip((a - k) * 2) >> 1);
-    return y < 0 ? -a : a;
-}
+#include "eng_common.c"
 /* 0.7: the second core renders some of a part's voices (voice.c track_render) into vs_buf while this core renders the
  * others: an engine's scratch that is not on the stack is one per core, picked by C1_IX(out) (1: the second core's) */
 static int32_t vs_buf[CTL] __attribute__((aligned(8)));
@@ -24,56 +16,142 @@ static int32_t vs_tmp[2][CTL] __attribute__((aligned(8)));
 #else
 #define C1_IX(out) ((out) == vs_buf ? 1u : 0u)
 #endif
-/* (0.9) the filter MODEL the engines with a low-pass of their own play (dsp.c fmod_*): P_FMODEL after the short duck
- * a change of it brings (fx.c mix_part1: no click), SVF in the groovebox */
-static inline int32_t fm_model(const track_t *t)
-{
-#if TUGBOAT_SYNTH
-    return t->fm_eff ? t->fm_eff : clamp(t->p[P_FMODEL], FM_SVF, FM_LAST);
-#else
-    (void)t;
-    return FM_SVF;
-#endif
-}
 /* (pitch_inc: felucca_tables.h, SLOOP 2.5: from the top octave) */
-/* (after Tugboat 1.2) UNISON's start-phase spread (voice.c unison_spread): r (Q32: a turn of the note at pitch p16,
- * 1/16 semitone) in turns of an oscillator d16 (1/16 semitone) above it, the share of the same time; per note */
-static uint32_t uni_turns(uint32_t r, int32_t p16, int32_t d16)
-{
-    uint32_t b = pitch_inc((uint32_t)clamp(p16, 0, 2047));
-    return b ? (uint32_t)(((uint64_t)r * pitch_inc((uint32_t)clamp(p16 + d16, 0, 2047))) / b) : r;
-}
 
 #include "eng_analog.c"
+#if ENG_OUT(1)
+#define ENG_AT_1 ENG_NONE
+#define DIGITAL_MORE 0
+#else
 #include "eng_digital.c"
+#define ENG_AT_1 ENG_DIGITAL
+#endif
+#if ENG_OUT(2)
+#define ENG_AT_2 ENG_NONE
+#define PHASE_MORE 0
+#else
 #include "eng_phase.c"
+#define ENG_AT_2 ENG_PHASE
+#endif
+#if ENG_OUT(3)
+#define ENG_AT_3 ENG_NONE
+#define LOFI_MORE 0
+#else
 #include "eng_lofi.c"
+#define ENG_AT_3 ENG_LOFI
+#endif
 #include "eng_sample.c"
+#if ENG_OUT(5)
+#define ENG_AT_5 ENG_NONE
+#define FORMANT_MORE 0
+#else
 #include "eng_formant.c"
+#define ENG_AT_5 ENG_FORMANT
+#endif
+#if ENG_OUT(6)
+#define ENG_AT_6 ENG_NONE
+#define TRIO_MORE 0
+#else
 #include "eng_trio.c"
+#define ENG_AT_6 ENG_TRIO
+#endif
 #include "eng_drawbar.c"
+#if ENG_OUT(7)
+#define ENG_AT_7 ENG_NONE
+#define DRAWBAR_MORE 0
+#else
+#define ENG_AT_7 ENG_DRAWBAR
+#endif
 #include "eng_grain.c"
 #include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0); SLOOP 2.4 */
-#include "eng_phys.c"           /* PHYS: physical models, from Felucca 1.0 (DaisySP, Rings: MIT); SLOOP 2.5 */
-#include "eng_noise.c"          /* NOISE: from Felucca 1.0; SLOOP 2.5 */
+/* PHYS: physical models, from Felucca 1.0 (DaisySP, Rings: MIT); SLOOP 2.5 */
+#if ENG_OUT(10)
+#define ENG_AT_10 ENG_NONE
+#define PHYS_MORE 0
+#else
+#include "eng_phys.c"
+#define ENG_AT_10 ENG_PHYS
+#endif
+/* NOISE: from Felucca 1.0; SLOOP 2.5 */
+#if ENG_OUT(11)
+#define ENG_AT_11 ENG_NONE
+#define NOISE_MORE 0
+#else
+#include "eng_noise.c"
+#define ENG_AT_11 ENG_NOISE
+#endif
 #include "eng_hybrid.c"         /* HYBRID: the Tugboat voice (3 oscillators, 2 filters, the matrix) */
 #if TUGBOAT_SYNTH
 #include "eng_wave.c"           /* WAVE: wavetables (Tugboat 0.2) */
-#include "eng_acid.c"           /* ACID: a 303-style bass line */
-#include "eng_strings.c"        /* STRINGS: a string machine */
-#include "eng_macro.c"          /* MACRO: chords, swarm, additive, speech (after Plaits) */
-#include "eng_vps.c"            /* VPS: vector phaseshaping (Tugboat 0.5) */
-#include "eng_terrain.c"        /* TERRAIN: wave terrain, lite (Tugboat 0.5) */
+/* ACID: a 303-style bass line */
+#if ENG_OUT(14)
+#define ENG_AT_14 ENG_NONE
+#define ACID_MORE 0
+#else
+#include "eng_acid.c"
+#define ENG_AT_14 ENG_ACID
+#endif
+/* STRINGS: a string machine */
+#if ENG_OUT(15)
+#define ENG_AT_15 ENG_NONE
+#define STRINGS_MORE 0
+#else
+#include "eng_strings.c"
+#define ENG_AT_15 ENG_STRINGS
+#endif
+/* MACRO: chords, swarm, additive, speech (after Plaits) */
+#if ENG_OUT(16)
+#define ENG_AT_16 ENG_NONE
+#define MACRO_MORE 0
+#else
+#include "eng_macro.c"
+#define ENG_AT_16 ENG_MACRO
+#endif
+/* VPS: vector phaseshaping (Tugboat 0.5) */
+#if ENG_OUT(17)
+#define ENG_AT_17 ENG_NONE
+#define VPS_MORE 0
+#else
+#include "eng_vps.c"
+#define ENG_AT_17 ENG_VPS
+#endif
+/* TERRAIN: wave terrain, lite (Tugboat 0.5) */
+#if ENG_OUT(18)
+#define ENG_AT_18 ENG_NONE
+#define TERRAIN_MORE 0
+#else
+#include "eng_terrain.c"
+#define ENG_AT_18 ENG_TERRAIN
+#endif
 #include "eng_fmx.c"            /* FMX: six operators, waves, PM / FM / RING, any routing (Tugboat 0.6) */
 #include "eng_wseq.c"           /* WSEQ: wave sequencing (Tugboat 0.6) */
-#include "eng_juno.c"           /* JUNO: the Juno poly, its chorus in fx.c (Tugboat 0.8) */
-#include "eng_vector.c"         /* VECTOR: vector synthesis (Tugboat 0.8) */
+/* JUNO: the Juno poly, its chorus in fx.c (Tugboat 0.8) */
+#if ENG_OUT(21)
+#define ENG_AT_21 ENG_NONE
+#define JUNO_MORE 0
+#else
+#include "eng_juno.c"
+#define ENG_AT_21 ENG_JUNO
+#endif
+/* VECTOR: vector synthesis (Tugboat 0.8) */
+#if ENG_OUT(22)
+#define ENG_AT_22 ENG_NONE
+#define VECTOR_MORE 0
+#else
+#include "eng_vector.c"
+#define ENG_AT_22 ENG_VECTOR
+#endif
 #endif
 
 typedef union {
     gr_part_t grain;
     fm6_note_t fm6[FM6_POLY];
+#if !ENG_OUT(10)
     uint32_t phys[PHYS_ARENA / 4u];      /* eng_phys.c: two SYMP slots or three small ones */
+#endif
+#if FELUCCA_MODULES
+    uint32_t module[8600u / 4u];         /* what an engine module may ask for: PHYS needs the most */
+#endif
     hy_part_t hybrid;                    /* eng_hybrid.c: the voices */
 #if TUGBOAT_SYNTH
     fmx_part_t fmx;                      /* eng_fmx.c: the voices */
@@ -104,6 +182,7 @@ static void *eng_arena_of(const track_t *t, uint32_t eng)
 }
 #if FELUCCA_SLICE
 #include "eng_slice.c"
+static void slice_spread(track_t *t, voice_t *v, uint32_t r) { (void)t, (void)v, (void)r; }   /* (as played) */
 #endif
 
 #if FELUCCA_MODULES
@@ -121,48 +200,61 @@ static const engine_t ENG_NONE = {
     .note_on = none_note_on, .render = none_render, .fil_page = -1, .color = 0x8410, .macro = {P_E0, P_E1, P_E2, P_E3},
 };
 #define ENGINES_CONST
-#if MOD_LEFT & (1u << 5)
-#define ENG_AT_5 &ENG_NONE
-#endif
-#if MOD_LEFT & (1u << 7)
-#define ENG_AT_7 &ENG_NONE
-#endif
 #else
 #define ENGINES_CONST const
 #define mod_missing(e) 0
 #endif
-#ifndef ENG_AT_5
-#define ENG_AT_5 &ENG_FORMANT
-#endif
-#ifndef ENG_AT_7
-#define ENG_AT_7 &ENG_DRAWBAR
-#define ENG_IS_7(e) ((e) == &ENG_DRAWBAR)
-#else
-#define ENG_IS_7(e) 0            /* (a module: it says so itself) */
-#endif
-
-static const engine_t *ENGINES_CONST ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_DIGITAL, &ENG_PHASE, &ENG_LOFI, &ENG_SAMPLE,
-                                                    ENG_AT_5, &ENG_TRIO, ENG_AT_7, &ENG_GRAIN,
+static const engine_t *ENGINES_CONST ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_AT_1, &ENG_AT_2, &ENG_AT_3, &ENG_SAMPLE,
+                                                    &ENG_AT_5, &ENG_AT_6, &ENG_AT_7, &ENG_GRAIN,
                                                     &ENG_FM6,    /* 9 (ENGI_FM6): always; SLICE after it (core.h) */
-                                                    &ENG_PHYS, &ENG_NOISE, &ENG_HYBRID,
+                                                    &ENG_AT_10, &ENG_AT_11, &ENG_HYBRID,
 #if FELUCCA_SLICE
                                                     &ENG_SLICE,
 #endif
 #if TUGBOAT_SYNTH
                                                     &ENG_WAVE,   /* 13 (ENGI_WAVE) */
-                                                    &ENG_ACID, &ENG_STRINGS, &ENG_MACRO,   /* 14, 15, 16 */
-                                                    &ENG_VPS, &ENG_TERRAIN,                /* 17, 18 */
+                                                    &ENG_AT_14, &ENG_AT_15, &ENG_AT_16,   /* 14, 15, 16 */
+                                                    &ENG_AT_17, &ENG_AT_18,                /* 17, 18 */
                                                     &ENG_FMX, &ENG_WSEQ,                   /* 19, 20 */
-                                                    &ENG_JUNO, &ENG_VECTOR,                /* 21, 22 */
+                                                    &ENG_AT_21, &ENG_AT_22,                /* 21, 22 */
 #if FELUCCA_MODULES
                                                     &ENG_NONE, &ENG_NONE, &ENG_NONE, &ENG_NONE,   /* 23 .. (ENGI_MOD) */
 #endif
+#endif
+};
+/* what voice.c asks about each (core.h eng_more_t) */
+static const eng_more_t ENG_MORE[NENGINES] = {
+    [0] = {MODF_TWO_CORES, 0x03u, analog_spread, 0},    /* s[]: the filter */
+    [1] = {DIGITAL_MORE}, [2] = {PHASE_MORE}, [3] = {LOFI_MORE},
+    [4] = {0, 0, sample_spread, 0},
+    [5] = {FORMANT_MORE}, [6] = {TRIO_MORE}, [7] = {DRAWBAR_MORE},
+    [ENGI_FM6] = {MODF_TWO_CORES, 0, fm6_spread, 0},
+    [ENGI_PHYS] = {PHYS_MORE}, [ENGI_NOISE] = {NOISE_MORE},
+    [ENGI_HYBRID] = {MODF_TWO_CORES, 0, hybrid_spread, 0},
+#if FELUCCA_SLICE
+    [ENGI_SLICE] = {0, 0, slice_spread, 0},
+#endif
+#if TUGBOAT_SYNTH
+    [ENGI_WAVE] = {MODF_TWO_CORES, 0, wave_spread, 0},
+    [ENGI_ACID] = {ACID_MORE}, [ENGI_STRINGS] = {STRINGS_MORE}, [ENGI_MACRO] = {MACRO_MORE}, [ENGI_VPS] = {VPS_MORE},
+    [ENGI_TERRAIN] = {TERRAIN_MORE},
+    [ENGI_FMX] = {MODF_TWO_CORES, 0, fmx_spread, 0},
+    [ENGI_WSEQ] = {MODF_TWO_CORES, 0, wseq_spread, 0},
+    [ENGI_JUNO] = {JUNO_MORE}, [ENGI_VECTOR] = {VECTOR_MORE},
 #endif
 };
 #if FELUCCA_MODULES
 _Static_assert(ENGI_MOD == 23u && MOD_ENG_N == 4u, "ENGINES[]: a place per module number");
 #include "module.c"
 #endif
+static const eng_more_t *eng_more(uint32_t e)
+{
+#if FELUCCA_MODULES
+    if (mod_eng[e])
+        return &mod_eng[e]->more;
+#endif
+    return &ENG_MORE[e];
+}
 #if TUGBOAT_SYNTH
 _Static_assert(ENGI_WAVE == 13u && ENGI_ACID == 14u && ENGI_STRINGS == 15u && ENGI_MACRO == 16u && ENGI_VPS == 17u &&
                ENGI_TERRAIN == 18u && ENGI_FMX == 19u && ENGI_WSEQ == 20u && ENGI_JUNO == 21u && ENGI_VECTOR == 22u,
@@ -207,4 +299,4 @@ static int16_t preset_trim(uint32_t e, uint32_t pi)
 #endif
     return e < PT_ENGINES && pi < PT_MAX ? PRESET_TRIM[e][pi] : 0;
 }
-#include "eng_group.c"          /* 26.1: ANALOG, FM, PHASE, WAVE: engines of one kind as one, with a TYPE */
+#include "eng_list.c"           /* 26.1: the synths as the FM-1 and the editor list them */

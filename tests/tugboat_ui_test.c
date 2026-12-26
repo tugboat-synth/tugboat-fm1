@@ -154,16 +154,17 @@ int main(int argc, char **argv)
         encs[panel.enc[EN_ALGO]] = 1; frames(2);
         check(preset_pos(&total) == p0, "on the ENV page (it has no type) ALGORITHM does nothing");
         {   /* 26.1: ALGORITHM is the type of what the page shows; PRESETS the next sound from any page, OCT- its undo */
-            int16_t v = TSEL->p[P_FMODEL], d = song.g[G_DMODE];
+            int16_t v = TSEL->p[P_FMODEL], d = FT_DELAY;
             uint32_t pg;
             to_page(FAM_FX, "FILTER");
             encs[panel.enc[EN_ALGO]] = 1; frames(2);
             ok = TSEL->p[P_FMODEL] == v + 1 && preset_pos(&total) == p0;
-            to_page(FAM_FX, "DELAY");
+            fx_set_type(2, FT_DELAY);
+            to_page(FAM_FX, "FX 3");
             encs[panel.enc[EN_ALGO]] = 1; frames(2);
-            ok &= song.g[G_DMODE] == d + 1;
-            song.g[G_DMODE] = d; TSEL->p[P_FMODEL] = v;
-            check(ok, "ALGORITHM: FX > FILTER its model, FX > DELAY its mode; the sound stays");
+            ok &= song.g[G_FX3T] == d + 1;
+            fxs_put(0); TSEL->p[P_FMODEL] = v;
+            check(ok, "ALGORITHM: FX > FILTER its model, FX 3 its effect; the sound stays");
             frames(60);
             to_page(FAM_ENV, "ENV"); pg = ui.page;
             encs[panel.enc[EN_PRESET]] = 1; frames(3);
@@ -239,7 +240,7 @@ int main(int argc, char **argv)
         for (e = 0; e < NENGINES; e++)
             for (p = 0; p < ENGINES[e]->npresets; p++, n++) {
                 set_engine_of(TSEL, e); apply_preset_to(TSEL, p);
-                wet += TSEL->p[P_DLY] != 0 || TSEL->p[P_REV] != 0;
+                wet += fx_find(2u) >= 0 || fx_find(3u) >= 0;
             }
         set_engine_of(TSEL, ENGI_HYBRID); apply_preset_to(TSEL, 0); frames(3);
         check(n > 300u && !wet, "every factory sound loads with DLY 0 and REV 0 (dry by default)");
@@ -252,17 +253,17 @@ int main(int argc, char **argv)
         check(cur_page()->graph == GR_BROWSE && br_eng == BR_ALL, "SAVE: the PRESETS page, the filter on ALL");
         encs[panel.enc[EN_K2]] = 1; frames(2);
         e = br_eng;
-        ok = e < NENGINES && eng_base(TSEL->eng_req) == e && user_of(TSEL) >= UP_SLOTS;
+        ok = e < NENGINES && TSEL->eng_req == e && user_of(TSEL) >= UP_SLOTS;
         c = br_count(&pos);
         for (n = 0; n < c + 2u; n++) {                /* KNOB 1 round the engine's sounds (and once more) */
             uint32_t p = preset_pos(&total);
-            ok &= eng_base(TSEL->eng_req) == e;
+            ok &= TSEL->eng_req == e;
             seen += p != prev;
             prev = p;
             encs[panel.enc[EN_K1]] = 1; frames(1);
         }
         encs[panel.enc[EN_PRESET]] = -1; frames(1);
-        ok &= eng_base(TSEL->eng_req) == e;
+        ok &= TSEL->eng_req == e;
         ui.force = 1; frame(); ppm("tugboat-presets-filter");
         check(ok && c >= 2u && seen >= c, "PRESETS page: KNOB 2 filters by engine (the first one with sounds); KNOB 1 and PRESETS go through its sounds only");
         for (k = 0; k < NENGINES + 2u && br_eng != BR_ALL; k++) {
@@ -524,7 +525,7 @@ int main(int argc, char **argv)
     /* 26.1: every button held makes the white keys its menu: nothing plays, a key's page stays when let go */
     {
         static const struct { uint32_t b, fam, key; const char *n, *page; } B[] = {
-            {B_FX, FAM_FX, 3, "FX", "DELAY"}, {B_ENV, FAM_ENV, 2, "ENV", "ENV 2"}, {B_LFO, FAM_LFO, 5, "LFO", "MATRIX"},
+            {B_FX, FAM_FX, 3, "FX", "FX 3"}, {B_ENV, FAM_ENV, 2, "ENV", "ENV 2"}, {B_LFO, FAM_LFO, 5, "LFO", "MATRIX"},
             {B_EDIT, FAM_EDIT, 2, "EDIT", "ENGINE"}, {B_GLO, FAM_GLO, 1, "GLO", "MASTER"}};
         char what[96];
         transport_req = 2; frames(30);
@@ -553,12 +554,12 @@ int main(int argc, char **argv)
         /* the knobs are the button's first page's; HOME is back when let go */
         go_home(); frames(20);
         {
-            int16_t v = TSEL->p[P_REV];
+            int16_t v = song.g[G_FX4M];
             press(B_FX); frames(24);
             encs[panel.enc[EN_K4]] = v > 60 ? -3 : 3; frames(2);
             release(B_FX); frames(2);
-            check(TSEL->p[P_REV] != v && ui.home, "FX held + KNOB 4: the reverb send; let go: HOME again");
-            TSEL->p[P_REV] = v;
+            check(song.g[G_FX4M] != v && ui.home, "FX held + KNOB 4: the fourth effect; let go: HOME again");
+            fxs_put(0);
         }
         /* GLO + key 7: the settings; OCT- closes them where they were opened */
         to_page(FAM_ENV, "ENV"); frames(20);
@@ -706,8 +707,7 @@ int main(int argc, char **argv)
                     mute++;
             }
         check(!duck && !mute, "no DUCK, ROLL or MUTE on any page");
-        check(page_named("REVERB") && page_named("CHORUS") && !strcmp(GP[G_RTYPE].label, "TYPE") &&
-              !strcmp(GP[G_RPRE].label, "PRE"), "REVERB (TYPE SIZE DAMP PRE) and CHORUS pages");
+        check(page_named("FX 1") && page_named("FX 4") && page_named("FX MODE") && !page_named("REVERB"), "FX, FX 1 .. FX 4, FX MODE: the effects' pages");
         check(!strcmp(TP[P_FMODEL].label, "MODEL") && page_named("FILTER"), "FILTER page: the filter MODEL (ANALOG's ladder)");
     }
     {   /* every page of every button, walked: no SONG / DRUMS / TRACKS screen on the way */

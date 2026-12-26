@@ -2,7 +2,7 @@
 // Runs the firmware (fm1.wasm, web/play/play.c) for the editor's demo: takes the controls and SysEx, gives the screen,
 // the lights, SysEx and the sound. The audio thread asks for sound over its own port, a UI pass (22 blocks) at a time;
 // while it does not (no click yet, so no sound allowed), a timer keeps the FM-1 going.
-let x = null, audio = null, asked = 0, id = 0, lastLights = "", lastScreen = null;
+let x = null, paused = false, audio = null, asked = 0, id = 0, lastLights = "", lastScreen = null;
 const todo = [];                                   // button and key changes, one a pass: a short tap is not lost
 const mem = () => x.memory.buffer;
 
@@ -54,12 +54,13 @@ onmessage = async ({ data: m }) => {
     for (const i of WebAssembly.Module.imports(mod)) env[i.name] = Math[i.name];
     x = (await WebAssembly.instantiate(mod, { env })).exports;
     x.play_init();
-    setInterval(() => { if (performance.now() - asked > 150) pass(false); }, 16);
+    setInterval(() => { if (!paused && performance.now() - asked > 150) pass(false); }, 16);
     postMessage({ ready: true });
   } else if (m.audio) {
     audio = m.audio;
     audio.onmessage = () => { asked = performance.now(); if (x) pass(true); };
   } else if (!x) return;
+  else if (m.pause !== undefined) { if (m.pause) for (let i = 0; i < 3; i++) pass(false); paused = m.pause; }   /* (what was let go is taken first) */
   else if (m.bootwasm) {
     try { importScripts("play_boot.js"); const b = makeBoot(new WebAssembly.Module(m.bootwasm)); b.prepare(m.image); b.image = m.image; boot = b; postMessage({ bootReady: true }); }
     catch (e) { postMessage({ bootReady: false, error: String(e) }); }

@@ -192,6 +192,8 @@ static void digital_spread(track_t *t, voice_t *v, uint32_t r)
     v->s[7] = (int32_t)((uint32_t)v->s[7] + (uint32_t)(((uint64_t)r * RATIO_Q8[p[P_E3] % 15]) >> 8));
 }
 
+#define DIGITAL_MORE MODF_TWO_CORES, 0xE8u, digital_spread, 0   /* s[]: op 4's phase, its feedback, the index gliding on (0.9); the
+                                                             * modulator envelope restarts */
 static const engine_t ENG_DIGITAL = {
     "DIGITAL", {"OPS", "MOD"},
     {

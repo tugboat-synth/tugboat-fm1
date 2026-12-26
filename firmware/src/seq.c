@@ -3434,6 +3434,18 @@ static const param_desc_t *__attribute__((noinline)) cc_target(track_t *t, uint3
         d = &TP[id];
         slot = &t->p[id];
     }
+#if TUGBOAT_SYNTH
+    if (t == &trk[0] && (id == P_REV || id == P_CHOR || id == P_DLY || id == P_TFLT)) {   /* 26.1: in a slot (params.c) */
+        int k = id == P_TFLT ? 0 : fx_find(id == P_CHOR ? 1u : id == P_DLY ? 2u : 3u);
+        if (id == P_TFLT)
+            for (; k < (int)FX_SLOTS && song.g[G_FXT(k)] != FT_FILTER; k++)
+                ;
+        if (k < 0 || k >= (int)FX_SLOTS)
+            return 0;
+        slot = &song.g[G_FXT(k) + (id == P_TFLT ? 2u : 1u)];
+        d = id == P_TFLT ? fx_desc(FT_FILTER, 0) : &GP[G_FXT(k) + 1u];
+    }
+#endif
     *slotp = slot;
     return d && d->max > d->min ? d : 0;
 }
@@ -3443,6 +3455,15 @@ static void midi_cc(track_t *t, uint32_t cc, uint32_t value)
     const param_desc_t *d;
     if (!part_ctl_cc(t, cc, value) && (d = cc_target(t, cc, &slot)) != 0)
         *slot = (int16_t)(d->min + ((int32_t)value * (d->max - d->min) + 63) / 127);
+#if TUGBOAT_SYNTH
+    else if (t == &trk[0] && value) {                  /* (an effect that is not there yet: into an empty slot) */
+        int k;
+        if (cc == 91u || cc == 93u || cc == 94u)
+            fx_send(cc == 93u ? 1u : cc == 94u ? 2u : 3u, (int32_t)value);
+        else if (cc == 74u && cc74_slot(ENGINES[t->eng_req % NENGINES]) >= 8u && (k = fx_place(FT_FILTER, 127)) >= 0)
+            song.g[G_FXT(k) + 2u] = (int16_t)(((int32_t)value * 127 + 63) / 127 - 64);
+    }
+#endif
 }
 #if TUGBOAT_SYNTH
 /* 1.0, GLO > MIDI 2 > SEND CC: a knob turned on the instrument's sound sends the CC that sets it (the map above, and
@@ -3455,7 +3476,7 @@ static void cc_out_knob(const int16_t *vp, int32_t old)
     uint32_t i, cc, q = 0xFFu, q0 = 0;
     int16_t *slot;
     const param_desc_t *d;
-    if (!midi_cc_out || vp < t->p || vp >= t->p + P_COUNT || *vp == old)
+    if (!midi_cc_out || !((vp >= t->p && vp < t->p + P_COUNT) || (vp >= &song.g[G_FX1T] && vp <= &song.g[G_FX4C])) || *vp == old)
         return;
     for (i = 0; i < NELEM(MIDI_CC_MAP) + 4u; i++) {
         if (i >= NELEM(MIDI_CC_MAP)) {                /* the macros: CC 16..19 (part_ctl_cc) */

@@ -405,7 +405,8 @@ static void t_project(void)
         a->p[P_E0 + k] = 0;
     proj_apply(&pj, 1);
     for (k = 0, same = 1; k < PROJ_NX; k++)
-        same &= a->p[PROJ_E0 + k] == xval(0, k) && b->p[PROJ_E0 + k] == xval(1, k);
+        same &= (PROJ_E0 + k >= P_ITYPE && PROJ_E0 + k <= P_IMIX) || PROJ_E0 + k == P_FXORD ||   /* (26.1: into the slots) */
+                (a->p[PROJ_E0 + k] == xval(0, k) && b->p[PROJ_E0 + k] == xval(1, k));
     for (k = 0; k < 8u; k++)
         e_ok &= a->p[P_E0 + k] == ea[k];
     ok(same && e_ok && a->lock[0].param == P_E0 + 4u && a->lock[0].val == 77 && a->lock[1].param == P_LD_FLT,

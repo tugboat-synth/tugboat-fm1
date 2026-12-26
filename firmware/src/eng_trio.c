@@ -396,6 +396,7 @@ static void trio_spread(track_t *t, voice_t *v, uint32_t r)
     v->ph[2] += uni_turns(r, v->pitch16, p[P_E2] * 16 - p[P_E3] * 16 / 100);
 }
 
+#define TRIO_MORE MODF_TWO_CORES, 0x13u, trio_spread, 0        /* s[]: the filter, the sample waiting for its step corrections */
 static const engine_t ENG_TRIO = {
     "TRIO", {"OSC", "TONE"},
     {

@@ -4,6 +4,8 @@
 # 26.1 (JieLi compiler, measured again; the limits before were SLOOP 2.0's): the compiler now puts the mix into
 # fm1_alnk0_irq (174 -> 12564 is the mix, not new work); sample +371 %, grain +38 %, analog +18 %, digital +15 % grew
 # over several releases and were not traced one by one.
+# 26.1-beta11: most synths are modules now, measured in their own files: drawbar_block (once a block, its source as before)
+# compiles to more there (102 -> 177); the mix in fm1_alnk0_irq got smaller (12564 -> 10176).
 analog_render 754
 digital_render 384
 phase_render 79
@@ -13,11 +15,11 @@ formant_render 314
 trio_render 341
 trio_pass 175
 drawbar_render 267
-drawbar_block 102
+drawbar_block 177
 grain_render 2388
 grain_block 144
 slicer_track 305
 fm6_op_run 72
 fm6_op_fb 26
 fm6_render 387
-fm1_alnk0_irq 12564
+fm1_alnk0_irq 10176

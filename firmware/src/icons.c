@@ -111,7 +111,7 @@ UI_SMALL static uint32_t param_icon(const param_desc_t *d, int32_t v)
         return ICON_LFO_WAVE;                 /* "WAVE" is also the oscillator wave */
     if (d == &TP[P_ARATE] || d == &TP[P_SLRATE])
         return ICON_DIVISION;                 /* arp / SLICER RATE is a note division, not Hz */
-    if (d->names == N_TRIO_MODE || d == &TP[P_SLPAT])
+    if ((d->names && d->names == ENGINES[6]->edit[4].names) || d == &TP[P_SLPAT])
         return ICON_CUTOFF;                   /* TRIO's MODE and the FILTER page's MODEL: the filter type */
 #if FELUCCA_SLICE
     if (d->names == N_SLC_DIV)
@@ -124,23 +124,51 @@ UI_SMALL static uint32_t param_icon(const param_desc_t *d, int32_t v)
     return icon_for_label(d->label);
 }
 
-/* engine name (ENGINES[]->name, or "DRUM") -> icon */
+/* the synths: the name ENGINES[] has -> its icon, and what the player reads (the editor: the same, from here:
+ * tools/gen_brand.py) */
+static const struct { const char *name; uint8_t icon; const char *title; } ENG_FACE[] = {
+    {"ANALOG", ICON_WAVE, "ANALOG"},
+    {"HYBRID", ICON_HYBRID, "HYBRID ANALOG"},
+    {"JUNO", ICON_CHORUS, "JUNO"},
+    {"TRIO", ICON_TRIO, "THREE OSCILLATORS"},
+    {"ACID", ICON_ACID, "ACID BASS"},
+    {"STRINGS", ICON_STRINGS, "STRING MACHINE"},
+    {"FM6", ICON_ALGORITHM, "SIX-OPERATOR FM"},
+    {"FMX", ICON_ORDER, "FREE-ROUTED FM"},
+    {"DIGITAL", ICON_RATIO, "FOUR-OPERATOR FM"},
+    {"PHASE", ICON_PHASE, "PHASE DISTORTION"},
+    {"WAVE", ICON_TABLE, "WAVETABLE"},
+    {"WSEQ", ICON_STEPS, "WAVE SEQUENCE"},
+    {"VECTOR", ICON_VECTOR, "VECTOR"},
+    {"VPS", ICON_W_SPLS, "VECTOR PHASE"},
+    {"TERRAIN", ICON_TERRAIN, "WAVE TERRAIN"},
+    {"MACRO", ICON_MACRO, "MACRO OSCILLATOR"},
+    {"WHEEL", ICON_DRAWBAR, "TONEWHEEL ORGAN"},
+    {"PHYS", ICON_PHYSICAL, "STRINGS AND BELLS"},
+    {"VOICE", ICON_MOUTH, "SINGING VOICE"},
+    {"SAMPLE", ICON_SAMPLE, "SAMPLED KEYS"},
+    {"GRAIN", ICON_GRAIN, "GRAIN CLOUD"},
+    {"NOISE", ICON_NOISE, "NOISE AND WIND"},
+    {"LOFI", ICON_CHIP, "GAME CONSOLE"},
+    {"SLICE", ICON_SLICE, "SLICED LOOPS"},
+    {"DRUM", ICON_DRUM, "DRUMS"},
+};
+UI_SMALL static uint32_t eng_face(const char *name)
+{
+    uint32_t i;
+    for (i = 0; i < NELEM(ENG_FACE) && !str_eq(name, ENG_FACE[i].name); i++)
+        ;
+    return i;
+}
 UI_SMALL static uint32_t engine_icon(const char *name)
 {
-    static const icon_map_t M[] = {
-        {"ANALOG", ICON_WAVE}, {"DIGITAL", ICON_ALGORITHM}, {"PHASE", ICON_PHASE}, {"LOFI", ICON_BITS},
-        {"SAMPLE", ICON_SAMPLE}, {"VOICE", ICON_MOUTH}, {"TRIO", ICON_TRIO}, {"WHEEL", ICON_DRAWBAR},
-        {"SLICE", ICON_SLICE}, {"GRAIN", ICON_GRAIN}, {"FM6", ICON_ALGORITHM}, {"FMX", ICON_ALGORITHM},
-        {"PHYS", ICON_PHYSICAL}, {"NOISE", ICON_NOISE}, {"HYBRID", ICON_HYBRID}, {"WAVE", ICON_TABLE}, {"ACID", ICON_ACID},
-        {"STRINGS", ICON_STRINGS}, {"MACRO", ICON_MACRO}, {"VPS", ICON_W_SPLS}, {"TERRAIN", ICON_TERRAIN},
-        {"WSEQ", ICON_STEPS}, {"JUNO", ICON_CHORUS}, {"VECTOR", ICON_VECTOR},
-        {"DRUM", ICON_DRUM},
-    };
-    uint32_t i;
-    for (i = 0; i < sizeof M / sizeof M[0]; i++)
-        if (str_eq(name, M[i].label))
-            return M[i].icon;
-    return ICON_GENERIC;
+    uint32_t i = eng_face(name);
+    return i < NELEM(ENG_FACE) ? ENG_FACE[i].icon : ICON_GENERIC;
+}
+UI_SMALL static const char *engine_title(const char *name)   /* (a module of somebody else's: its own name) */
+{
+    uint32_t i = eng_face(name);
+    return i < NELEM(ENG_FACE) ? ENG_FACE[i].title : name;
 }
 
 /* 2-bit icon, ink levels 1..3 = a third .. all of colour c (blended onto black, like cv_text) */
