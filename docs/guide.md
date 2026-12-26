@@ -124,7 +124,9 @@ there, then use PAIR again. One device at a time. FACTORY RESET makes the FM-1 f
 Synth, Envelopes, Modulation, Scale and chords, Arpeggiator, Effects, Settings (also the screen's colours: the five themes, and CUSTOM,
 your own), Backup, Modules. The small label on a tab is the FM-1's button for the same thing.
 
-**The sound** is in the title bar: ‹ and › step through the presets, a click on the name opens them. Type to search all synths. **My sounds** are
+**The sound** is in the title bar, on every page. A click on its name opens all sounds of all synths, yours too: by kind (bass, keys, pads...),
+synth or name, or type to search. ‹ and › step through that list as you left it. Next to it: undo, redo, compare with the sound as it was loaded, and under
+**…** randomize, two versions to morph between, and what changed. **My sounds** are
 your own: kept on this computer, or in the FM-1's user slots.
 
 **Synth**: pick one, then play its panel, made after the instrument it comes from (the Tonewheel organ with nine drawbars to drag, Vector with
@@ -162,8 +164,8 @@ and can move several values: each becomes a route in the matrix.
 
 **Simulator**: no FM-1 at hand? Press **Simulator** at the top, on any page
 ([or here](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/?mock=1#fm1)). The real firmware runs on a small FM-1 in a
-corner of the page, with sound, and the editor edits it. Drag it by its case or screen to another corner; double-click there to
-enlarge it. From the keyboard: A to ' and the row
+corner of the page, with sound, and the editor edits it. Drag it by its case or screen to another corner or to the
+foot of the sidebar; double-click there to enlarge it. It works in Safari too, also on an iPhone; a real FM-1 needs Chrome or Edge. From the keyboard: A to ' and the row
 above are the keys, 1 to 0 the buttons FX to SEQ (hold one, as on the FM-1), Z and X the octaves, Space plays, Enter records,
 the arrows choose and turn a knob. **Keys** shows them on the FM-1. What you change on it is gone when you close the page: save sounds to My sounds.
 

@@ -48,8 +48,11 @@ FM-1 does not start (`tools/app.sh`).
 effects. An organ has its drawbars there, a knob each. SELECT, ALGORITHM and PRESETS now do the same everywhere: the next four values, the
 type, the sound. The tempo is on SELECT while any button is held.
 
+**All sounds in one list.** The sound's name in the editor's title bar opens every sound of every synth, yours too, by kind, synth or name. ‹ and ›
+step through what the list shows. Undo, redo, compare, randomize and morph are next to it, on every page.
+
 **The simulator is part of the editor.** One press on any page, and an FM-1 with the real firmware floats in a corner: play it,
-edit it, drag it to another corner, double-click to enlarge it. The computer's keyboard works all of it: keys, buttons and knobs.
+edit it, drag it to another corner or into the sidebar, double-click to enlarge it. It works in Safari too, also on an iPhone, with sound. The computer's keyboard works all of it: keys, buttons and knobs.
 
 **HOME's four knobs are yours.** Put any value on them, for each engine. On the FM-1: turn the value, then hold HOME and turn the
 knob it should be on. In the editor: drag its name onto the knob. A macro takes values the same way there. Kept over power-off, and in a backup.

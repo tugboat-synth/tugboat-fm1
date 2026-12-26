@@ -210,6 +210,26 @@ const upScreen = (tx) => { gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.T
    Points go through deform(); the normals come from the deformed surface itself, so light and shadow follow the bend.
    uP0..: the pad's pressed keys: centre and half size; uP1: how far down, the corner radius, how soft (0..1), - ;
    uP2: where the finger is, from the centre. uPart: 0 rigid, 1 a mat, 2 a key (uKey: its place in the list) ---- */
+/* can the shadow map be read? A depth texture of .5 is asked, the usual way (the chip compares) and by hand: some browsers answer the first one
+   wrong, and all of the FM-1 would stand in the dark. Neither: no shadows */
+const SHADE = (() => {
+  const T = gl.TEXTURE_2D, d = gl.createTexture(), c = gl.createTexture(), f = gl.createFramebuffer(), out = new Uint8Array(4), p = gl.createProgram();
+  const set = (m) => { for (const k of ["TEXTURE_MIN_FILTER", "TEXTURE_MAG_FILTER"]) gl.texParameteri(T, gl[k], gl.NEAREST); if (m) { gl.texParameteri(T, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(T, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); } };
+  gl.bindTexture(T, c); gl.texStorage2D(T, 1, gl.RGBA8, 1, 1); set(false); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T, c, 0);
+  const both = [d, gl.createTexture()].map((x, i) => { gl.bindTexture(T, x); gl.texStorage2D(T, 1, gl.DEPTH_COMPONENT24, 1, 1); set(!i); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, T, x, 0); gl.clearBufferfv(gl.DEPTH, 0, [.5]); return x; });
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, T, null, 0);
+  for (const [k, s] of [[gl.VERTEX_SHADER, "void main() { gl_Position = vec4(0., 0., 0., 1.); gl_PointSize = 1.; }"],
+    [gl.FRAGMENT_SHADER, "precision highp float; precision highp sampler2DShadow; uniform sampler2DShadow a; uniform highp sampler2D b; out vec4 o; void main() { o = vec4(textureLod(a, vec3(.5, .5, .3), 0.), textureLod(a, vec3(.5, .5, .7), 0.), textureLod(b, vec2(.5), 0.).r, 1.); }"]]) {
+    const x = gl.createShader(k); gl.shaderSource(x, "#version 300 es\n" + s); gl.compileShader(x); gl.attachShader(p, x);
+  }
+  gl.linkProgram(p); gl.useProgram(p); gl.viewport(0, 0, 1, 1); gl.disable(gl.DEPTH_TEST);
+  both.forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(T, x); gl.uniform1i(gl.getUniformLocation(p, "ab"[i]), i); });
+  gl.drawArrays(gl.POINTS, 0, 1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  both.forEach((x, i) => { gl.activeTexture(gl.TEXTURE1 - i); gl.bindTexture(T, null); }); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  for (const x of [...both, c]) gl.deleteTexture(x); gl.deleteFramebuffer(f); gl.deleteProgram(p);
+  const how = out[0] > 250 && out[1] < 5 ? "textureLod(uSh, q, 0.)" : Math.abs(out[2] - 128) < 4 ? "step(q.z, textureLod(uDep, q.xy, 0.).r)" : "1.";
+  return `float shade(vec3 q) { return ${how}; }`;
+})();
 const NP = 8, DEFORM = `
 uniform int uPart, uKey, uNP; uniform vec4 uP0[${NP}], uP1[${NP}]; uniform vec2 uP2[${NP}]; uniform vec4 uPad; uniform float uPadR;
 float rbox(vec2 p, vec2 h, float r) { vec2 q = abs(p) - h + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
@@ -264,10 +284,11 @@ float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .005
 vec3 show(vec3 c) {   /* a soft shoulder that keeps the hue, sRGB, a dither against banding */
   float m = max(c.r, max(c.g, c.b)); if (m > .7) c *= (.7 + .3 * (1. - exp((.7 - m) / .3))) / m;
   return pow(max(c, 0.), vec3(1. / 2.2)) + (hash(gl_FragCoord.xy) - .5) / 255.; }
+${SHADE}
 float lit(vec3 q) {   /* the key light's soft shadow: 16 taps on a disc, turned per pixel */
   float a = hash(gl_FragCoord.xy) * 6.2832, sum = 0.;
   for (int i = 0; i < 16; i++) { float r = sqrt((float(i) + .5) / 16.) * .0052, t = a + float(i) * 2.39996;
-    sum += texture(uSh, vec3(q.xy + r * vec2(cos(t), sin(t)), q.z - .0012)); }
+    sum += shade(vec3(q.xy + r * vec2(cos(t), sin(t)), q.z - .0012)); }
   return sum / 16.; }
 /* ---- what things are made of. uKind: 0 glass and the rest, 1 silicone, 2 metal, 3 moulded plastic ---- */
 float ggx(vec3 N, vec3 V, vec3 L, float a) {   /* the highlight of a surface with roughness a (GGX, height-correlated shadowing) */
@@ -280,10 +301,10 @@ const vec3 REACH = vec3(11., 5.5, 1.5);   /* how far red, green and blue get in 
 vec3 soft(vec3 q, float nl, out vec3 through) {   /* light in silicone: its shadow's edge as each colour sees it, and what comes through from behind */
   float a = hash(gl_FragCoord.xy) * 6.2832; vec3 sum = vec3(0.), all = vec3(0.); through = vec3(0.);
   if (nl > .25) { float clear = 0.;   /* nothing in the light's way all around: done */
-    for (int i = 0; i < 8; i++) { float t = a + float(i) * .7854; clear += textureLod(uSh, vec3(q.xy + (i % 2 == 0 ? 9.8 : 5.) / 1090. * vec2(cos(t), sin(t)), q.z - .0012), 0.); }
+    for (int i = 0; i < 8; i++) { float t = a + float(i) * .7854; clear += shade(vec3(q.xy + (i % 2 == 0 ? 9.8 : 5.) / 1090. * vec2(cos(t), sin(t)), q.z - .0012)); }
     if (clear > 7.99) return vec3(1.); }
   for (int i = 0; i < 24; i++) { float d = sqrt((float(i) + .5) / 24.) * 9.5, t = a + float(i) * 2.39996; vec2 o2 = d * vec2(cos(t), sin(t));
-    vec3 w = exp(-d * d / (REACH * REACH + 14.)); sum += w * textureLod(uSh, vec3(q.xy + o2 / 1090., q.z - .0012), 0.); all += w;
+    vec3 w = exp(-d * d / (REACH * REACH + 14.)); sum += w * shade(vec3(q.xy + o2 / 1090., q.z - .0012)); all += w;
     if (i % 3 == 0) through += exp(-max((q.z - textureLod(uDep, q.xy + o2 * .45 / 1090., 0.).r) * 1120. - .6, 0.) / REACH) / 8.; }
   sum /= all; return max(sum, sum.bbb); }   /* (into the shade, not out of the light: the pad stays yellow) */
 vec3 room(vec3 r) {   /* what the surfaces mirror: a dark studio, a wide softbox above, a dim strip to the right */
@@ -325,7 +346,7 @@ void main() {
   }
   /* highlights as wide as the pixel sees the surface curve: thin edges stay calm */
   vec3 nx = dFdx(N), ny = dFdy(N); float var = min(.5 * (dot(nx, nx) + dot(ny, ny)), .5), n = uRough / (1. + uRough * var);
-  float nv = max(dot(N, V), 0.), d1 = max(dot(N, L1), 0.), d2 = pow(max(dot(N, L2) * .7 + .3, 0.), 2.), sh = uKind == 1 ? texture(uSh, vec3(vS.xy, vS.z - .0012)) : lit(vS);
+  float nv = max(dot(N, V), 0.), d1 = max(dot(N, L1), 0.), d2 = pow(max(dot(N, L2) * .7 + .3, 0.), 2.), sh = uKind == 1 ? shade(vec3(vS.xy, vS.z - .0012)) : lit(vS);
   float sink = mix(.62, 1., smoothstep(-94., -20., vO.z));                                    /* darker towards the table */
   vec3 amb = mix(vec3(.05, .05, .058), vec3(.24, .24, .26), .5 + .5 * N.y) * sink;
   vec3 c, warm = vec3(1., .975, .94) * 1.02, cold = vec3(.6, .66, .8) * .2 * sink;

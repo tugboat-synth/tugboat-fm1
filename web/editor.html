@@ -139,6 +139,8 @@
   /* ---- the simulator: the FM-1 itself, in a corner of the page; its buttons show when pointed at ---- */
   .sim { position: fixed; left: 0; top: 0; z-index: 60; width: min(270px, 52vw); transform: translate(var(--x, 0), var(--y, 0)); transition: transform .32s cubic-bezier(.2, 1.1, .4, 1); }
   .sim.drag { transition: none; } .sim.big { width: min(1000px, calc(100vw - 48px)); transition: none; } .simback { position: fixed; inset: 0; z-index: 59; background: rgb(0 0 0 / .92); } .simback[hidden] { display: none; }
+  .sim.docked:not(.big) { width: 184px; } .app-win .sim.docked:not(.big) { width: 194px; } .sim.docked:not(.big) .simbar { right: 0; left: 0; justify-content: center; } .sim.docked:not(.big) .simbar button { padding: 3px 8px; font-size: 11.5px; } .sim.docked:not(.big) .simbar span { display: none; } .sim.docked:not(.big) #fm1cv { filter: none; }
+  .side { scrollbar-width: none; } .app-win .simslot { bottom: -16px; } .simslot { position: sticky; bottom: -20px; flex: none; height: 152px; display: grid; place-items: center; background: var(--bg); color: var(--dim); font-size: 12.5px; border-radius: 10px; } .simslot[hidden], .simslot:not(.drop) span { display: none; } .simslot.drop { outline: 1px dashed var(--s3); outline-offset: -1px; } .simslot.drop.on { outline: 2px solid var(--trk); color: var(--fg); }
   .fm1stage { position: relative; } .fm1stage canvas:focus { outline: none; }
   .fm1stage #fm1cv { filter: drop-shadow(0 0 1px rgb(255 255 255 / .5)) drop-shadow(0 8px 18px rgb(0 0 0 / .65)); }
   .sim.big #fm1cv { filter: none; } .sim.big > .simbar { bottom: calc(100% - 34px); }
@@ -381,21 +383,28 @@
   .modsync { display: flex; align-items: center; gap: 14px; background: var(--trk); color: #000; font-weight: 600; border-radius: 10px; padding: 10px 16px; margin: 12px 0 0; } .modsync[hidden] { display: none; } .modsync progress { flex: 1; min-width: 80px; accent-color: #000; } .modsync button { background: #000; color: var(--fg); }
   /* the sound, in the title bar, and the sheet it opens */
   .snd { display: flex; align-items: center; gap: 2px; min-width: 0; margin: 0 auto; background: var(--s1); border-radius: 10px; padding: 2px; } .snd button { background: none; } .snd #prprev, .snd #prnext { width: 34px; padding: 0; font-size: 18px; flex: none; } .snd button:hover { background: var(--s2); }
-  #sndb { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 0 12px; } #sndb b, #sndb small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #sndb b { font-weight: 600; } #sndb small { color: var(--dim); font-size: 11px; font-weight: 500; line-height: 13px; } .sndn { display: grid; min-width: 118px; text-align: left; line-height: 17px; } #sndb .ei { width: 24px; height: 24px; color: var(--trk); } .sndv { width: 7px; height: 7px; flex: none; margin: -4px 2px 0 4px; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); } .nav .devcard { margin-left: 0; }
+  #sndb { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 0 12px; } #sndb b, #sndb small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #sndb b { font-weight: 600; } #sndb small { color: var(--dim); font-size: 11px; font-weight: 500; line-height: 13px; } .sndn { display: grid; min-width: 118px; text-align: left; line-height: 17px; } #sndb .ei { width: 24px; height: 24px; color: var(--trk); } .sndv { width: 7px; height: 7px; flex: none; margin: -4px 2px 0 4px; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); } .nav .devcard { margin-left: 0; } .nav .snd { margin-right: 0; } .nav .snd + .stools { margin: 0 auto 0 -14px; } .nav .stools[hidden] + .devcard { margin-left: auto; }
   .ei { width: 18px; height: 18px; flex: none; fill: currentColor; shape-rendering: crispEdges; }
   .sounds { position: fixed; top: 70px; left: 50%; translate: -50% 0; z-index: 50; width: min(1080px, calc(100vw - 24px)); max-height: calc(100vh - 90px); overflow: auto; background: var(--s1); border-radius: 14px; padding: 14px 18px 18px; box-shadow: 0 24px 70px rgb(0 0 0 / .75), 0 0 0 1px var(--s3); } .sounds[hidden] { display: none; } .app-win .sounds { top: 58px; }
-  .sounds > .bar { margin: 0 0 12px; } .sounds > .bar input { flex: 1; max-width: 340px; } #sndx { margin-left: auto; font-size: 20px; background: none; } #sndlist section + section { margin-top: 14px; } #sndlist h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; }
-  .pres { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; } .pres button { text-align: left; background: var(--s2); font-weight: 500; } .pres button:hover { background: var(--s3); } .pres button[aria-pressed="true"] { background: var(--trk); color: #000; font-weight: 650; }
-  .sounds #libsec > .card { background: none; padding: 0; } .sndhead { margin: 0 0 14px; } .sndhead #sndtools .bar { margin-top: 0; }
+  .sndtop { position: sticky; top: -14px; z-index: 2; background: var(--s1); margin: -14px -18px 0; padding: 14px 18px 1px; } .sndtop .bar { margin: 0 0 12px; } .sndtop input { flex: 1; min-width: 150px; max-width: 340px; }
+  @media (min-width: 861px) { #sounds { left: 232px; translate: none; width: min(1080px, calc(100vw - 256px)); } } .simon #sounds { padding-bottom: 170px; }
+  @media (max-width: 560px) { .sndtop input { order: 5; flex: 1 0 100%; max-width: none; } .sndtop #sndsort { order: 6; } .sndtop #sndeng { order: 7; flex: 1; min-width: 0; } } #sndx { margin-left: auto; font-size: 20px; background: none; } #sndlist section + section { margin-top: 14px; } #sndlist h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; }
+  .pres { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; } .pres button { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left; background: var(--s2); font-weight: 500; } .pres button:hover { background: var(--s3); } .pres button[aria-pressed="true"] { background: var(--trk); color: #000; font-weight: 650; }
+  .pres button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pres .ei { opacity: .7; } #sndlist h3 small { color: var(--dim); font-weight: 500; }
+  .chips[hidden] { display: none; } .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; } .chips button { flex: none; min-height: 30px; padding: 4px 13px; border-radius: 15px; background: var(--s2); color: var(--fg2); } .chips button[aria-pressed="true"] { background: var(--fg); color: #000; } @media (max-width: 560px) { .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -18px; } .pres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .sounds #libsec > .card { background: none; padding: 0; } .sndhead { margin: 0 0 14px; }
   .homebar + .modsync + .top, .top { padding-top: 18px; }
-  #sndlist + .bar { margin: 18px 0 0; } #sndtools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; } #sndtools #stmore[open] { flex: 1 0 100%; } #sndtools #stmore { margin: 0; }
+  #sndlist + .bar { margin: 18px 0 0; }
+  .stools { display: flex; gap: 2px; flex: none; } .stools[hidden] { display: none; } .stools button { position: relative; width: 34px; padding: 0; background: none; color: var(--fg2); } .stools button .ic { margin: 0; } .stools button:hover:not(:disabled), .stools button[aria-expanded="true"] { background: var(--s2); color: var(--fg); } .stools button[aria-pressed="true"] { background: var(--trk); color: #000; }
+  .stools .edited::after { content: ""; position: absolute; right: 4px; top: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--trk); }
+  .sounds.stmore { width: min(560px, calc(100vw - 24px)); } .stmore h3 { margin: 16px 0 8px; font-size: 14px; } .stmore > h3:first-of-type { margin-top: 0; } .stmore .stnarrow { display: none; } #stdiff td { font-variant-numeric: tabular-nums; }
   .arm { outline: 2px solid var(--trk); outline-offset: -2px; border-radius: 10px; } .dgval .hslot, .dgval .mac { outline: 1px dashed var(--trk); outline-offset: -1px; border-radius: 10px; }
   .mapping #groups [data-k] { cursor: copy; } .mapping #groups [data-k] * { cursor: copy !important; } .mapping #groups [data-k]:hover { outline: 2px solid var(--trk); outline-offset: 5px; border-radius: 8px; }
   #groups [data-k] .kl { cursor: grab; touch-action: none; } [data-home] > .kl::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--trk); margin-right: 4px; vertical-align: 1px; box-shadow: 0 0 0 1px rgb(0 0 0 / .4); }
   .mac { display: grid; justify-items: center; align-content: start; gap: 8px; padding: 8px 2px; min-width: 0; } .mcl { display: grid; gap: 4px; justify-items: center; } .mchip { display: inline-flex; align-items: center; background: var(--s3); border-radius: 11px; font-size: 11.5px; line-height: 22px; padding-left: 7px; white-space: nowrap; } .mchip button { min-height: 22px; padding: 0 5px; background: none; } .mcnote { font-size: 13px; margin: 10px 4px 0; }
   .mapsay { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 80; background: var(--fg); color: #000; border-radius: 22px; padding: 6px 8px 6px 18px; font-weight: 600; display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / .6); max-width: calc(100vw - 24px); } .mapsay[hidden] { display: none; }
   #btcard ol { margin: 10px 0; padding-left: 22px; } #btstate { font-weight: 600; }
-  #sndb { max-width: 250px; } .devcard button { flex: none; } @media (max-width: 1180px) { #version, .homebar > kbd { display: none; } } @media (max-width: 1020px) { .nav .back { display: none; } #simb { font-size: 0; } #simb svg { margin: 0; } } @media (max-width: 1140px) { .hslots { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (max-width: 860px) { .homebar { top: 64px; } #tabs kbd { margin-left: 8px; } .hbtn .map:nth-child(2) { display: none; } } @media (max-width: 760px) { .nav { flex-wrap: wrap; height: 108px; align-content: center; gap: 6px 10px; } .nav .devcard { margin-left: auto; } .nav .snd { order: 3; flex: 1 0 100%; box-sizing: border-box; } .snd #prprev, .snd #prnext { width: 44px; } #sndb { flex: 1; } .sndn { flex: 1; min-width: 0; } .homebar { top: 108px; } .sounds { top: 114px; max-height: calc(100vh - 130px); } #sndb { max-width: none; } .app-win .nav { height: 100px; padding: 0 14px; } .app-win .brand { margin-left: 78px; } .app-win .homebar { top: 100px; } .app-win .sounds { top: 106px; } } @media (max-width: 560px) { .hslot { padding: 5px 7px; gap: 5px; } .hslot .map { padding: 2px 7px; } .nav { gap: 8px; } .nav .back { display: none; } #connect { padding-left: 11px; padding-right: 11px; font-size: 13px; } #connect svg { display: none; } .nav .brand svg { width: 100px; } .rack .face .knob.enum:not(.sw) select { font-size: 11.5px !important; padding: 0 9px 0 0 !important; } .tile { padding: 5px 8px 6px; gap: 8px; font-size: 13px; } .tile small { display: none; } .tile > span { white-space: normal; } .dials .hslot .knob .kl { font-size: 11px; } .dials .hslot .knob .v { font-size: 12.5px; } .dials .hslot .knob .v small { font-size: 10px; margin-left: 2px; } .hslot .knob { gap: 0 7px; }   .modsync { flex-wrap: wrap; } }
+  #sndb { max-width: 250px; } .devcard button { flex: none; } @media (max-width: 1340px) { #version { display: none; } } @media (max-width: 1180px) { .homebar > kbd { display: none; } .nav { gap: 14px; } .nav .snd + .stools { margin-left: -8px; } } @media (max-width: 1000px) { .nav { padding: 0 16px; } .nav .brand svg { width: 116px; } } @media (max-width: 1080px) { .nav .back { display: none; } #simb { font-size: 0; display: inline-flex; align-items: center; } #simb[hidden] { display: none; } #simb svg { margin: 0; } } @media (max-width: 1140px) { .hslots { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (max-width: 860px) { .homebar { top: 64px; } #tabs kbd { margin-left: 8px; } .hbtn .map:nth-child(2) { display: none; } } @media (max-width: 860px) { .nav.nav { row-gap: 0; } .nav { flex-wrap: wrap; height: 108px; align-content: center; gap: 0 10px; } .nav .devcard { margin-left: auto; } .nav::after { content: ""; order: 2; flex: 1 0 100%; height: 6px; } .nav .snd { order: 3; flex: 1 1 0; box-sizing: border-box; } .nav .snd + .stools { order: 4; margin: 0; } .snd #prprev, .snd #prnext { width: 38px; } #sndb { flex: 1; } .sndn { flex: 1; min-width: 0; } .homebar { top: 108px; } .sounds { top: 114px; max-height: calc(100vh - 130px); } #sndb { max-width: none; } .app-win .nav { height: 100px; padding: 0 14px; } .app-win .brand { margin-left: 78px; } .app-win .homebar { top: 100px; } .app-win .sounds { top: 106px; } } @media (max-width: 560px) { #stredo, #stcmp { display: none; } .stmore .stnarrow { display: flex; } .stmore .stnarrow + h3 { margin-top: 16px; } .nav .snd + .stools { margin-right: -8px; } .stools button { width: 36px; } #sndb { padding: 0 6px; } .sndv { display: none; } .hslot { padding: 5px 7px; gap: 5px; } .hslot .map { padding: 2px 7px; } .nav { gap: 0 8px; } .nav .back { display: none; } #connect { padding-left: 11px; padding-right: 11px; font-size: 13px; } #connect svg { display: none; } .nav .brand svg { width: 100px; } .rack .face .knob.enum:not(.sw) select { font-size: 11.5px !important; padding: 0 9px 0 0 !important; } .tile { padding: 5px 8px 6px; gap: 8px; font-size: 13px; } .tile small { display: none; } .tile > span { white-space: normal; } .dials .hslot .knob .kl { font-size: 11px; } .dials .hslot .knob .v { font-size: 12.5px; } .dials .hslot .knob .v small { font-size: 10px; margin-left: 2px; } .hslot .knob { gap: 0 7px; }   .modsync { flex-wrap: wrap; } }
   /* the organ's drawbars: a slot, a rod, a cap with its number */
   .drawbars { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; background: var(--bg); border-radius: 10px; padding: 10px 10px 8px; margin: 0 0 14px; }
   .db { --cap: var(--fg); --ink: var(--bg); display: grid; gap: 6px; justify-items: center; cursor: ns-resize; touch-action: none; border-radius: 6px; user-select: none; -webkit-user-select: none; }
@@ -461,8 +470,7 @@
   .browser select { width: 100%; font-size: 14px; }
   .browser > .fld { flex: 1 1 180px; min-width: 0; align-content: start; } .browser > .fld:last-child { flex: 2 1 280px; }
   .stepper { display: flex; gap: 4px; } .stepper select { flex: 1; min-width: 0; font-weight: 600; } .stepper button { flex: none; width: 40px; font-size: 18px; padding: 0; }
-  #sndtools .bar { margin: 14px 0 0; } .barend { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
-  #stmore { margin-top: 12px; } #stmore summary { cursor: pointer; color: var(--fg2); }
+  .barend { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 
   /* ---- sequencer: the steps as the device's tiles, the drum lanes ---- */
   .grid { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; margin: 8px 0 16px; }
@@ -800,16 +808,39 @@
     <button type="button" id="sndb" aria-haspopup="dialog" aria-expanded="false" aria-controls="sounds"></button>
     <button type="button" id="prnext" data-t-label="prNext">›</button>
   </div>
+  <!-- the sound's own tools, for every page: undo / redo, compare with the sound as loaded; under …: randomize, A / B and morph, what changed -->
+  <div class="stools" id="sndtools" hidden>
+    <button type="button" id="stundo" data-t-label="stUndo" data-ic="arrow_undo"></button>
+    <button type="button" id="stredo" data-t-label="stRedo" data-ic="arrow_redo"></button>
+    <button type="button" id="stcmp" data-t-label="stCompare" data-ic="arrow_compare" aria-pressed="false"></button>
+    <button type="button" id="stmoreb" data-t-label="stTitle" data-ic="symbol_more" aria-haspopup="dialog" aria-expanded="false" aria-controls="stmore"></button>
+  </div>
   <div class="devcard">
     <div class="devline"><span class="led" id="led"></span><span id="mock" hidden data-t="mock"></span><span id="version"></span><span id="live"></span></div>
     <button id="simb" data-t="sim" data-ic="device_fm1" aria-pressed="false" hidden></button>
     <button id="connect" class="pri" data-t="connect" data-ic="port_usb_c"></button>
   </div>
 </header>
+<div class="sounds stmore" id="stmore" role="dialog" aria-label="Sound tools" hidden>
+  <p class="bar stnarrow"><button type="button" id="stredo2" data-t="stRedo" data-ic="arrow_redo"></button> <button type="button" id="stcmp2" data-t="stCompare" data-ic="arrow_compare" aria-pressed="false"></button></p>
+  <h3 data-t="stRandomH"></h3>
+  <p class="bar"><label><span data-t="stScope"></span> <select id="stscope"></select></label>
+    <label><span data-t="stAmt"></span> <input type="range" id="stamt" min="0" max="127" value="40"> <b id="stamtv">40</b></label>
+    <button id="strand" data-t="stRandom"></button> <button id="init" class="warn" data-t="initSound"></button></p>
+  <h3 data-t="stMorphH"></h3>
+  <p class="bar"><button id="stseta" data-t="stSetA"></button> <button id="stsetb" data-t="stSetB"></button>
+    <button id="stab" data-t="stAB" disabled></button>
+    <label><span data-t="stMorph"></span> <input type="range" id="stmorph" min="0" max="127" value="0" disabled></label></p>
+  <h3><span data-t="stDiffH"></span> <span class="dim" id="stedited"></span></h3>
+  <div id="stdiff" class="dim"></div>
+</div>
 <div class="sounds" id="sounds" role="dialog" aria-label="Sounds" hidden>
-  <p class="bar"><span class="seg" id="sndseg"><button type="button" data-t="presets"></button><button type="button" data-t="library"></button></span>
+  <div class="sndtop"><p class="bar"><span class="seg" id="sndseg"><button type="button" data-t="presets"></button><button type="button" data-t="library"></button></span>
     <input type="search" id="sndq" spellcheck="false">
+    <span class="seg" id="sndsort" role="group" data-t-label="sndSort"><button type="button" data-t="sndByKind"></button><button type="button" data-t="sndBySynth"></button><button type="button" data-t="sndByName"></button></span>
+    <select id="sndeng" data-t-label="engine"></select>
     <button type="button" id="sndx" class="x1" data-t-label="close">×</button></p>
+    <div class="chips" id="sndkinds" role="group"></div></div>
   <select id="preset" class="vh" tabindex="-1" aria-hidden="true"></select>
   <div id="sndpre"><div id="sndlist"></div>
     <p class="bar"><button id="factlib" data-t="factoryToLib" data-ic="symbol_books"></button>
@@ -899,6 +930,7 @@
       <!--DL--><a id="offline" href="tugboat-editor.html" download="tugboat-editor.html" data-t="offline"></a><!--/DL-->
       <a href="../../#credits">Credits and licences</a>
     </div>
+    <div class="simslot" id="simslot" hidden><span data-t="simDrop"></span></div>
   </aside>
 
   <main class="main">
@@ -920,25 +952,6 @@
     <section class="panel" id="p-sound" data-tab="sound" data-dev hidden>
       <div class="sndhead">
         <p class="dim" id="drumnote" data-t="drumNote" hidden></p>
-        <!-- Tugboat 0.7: sound tools: undo / redo, compare with the sound as loaded, A / B, a scoped randomizer, what changed -->
-        <div id="sndtools">
-          <p class="bar">
-            <button id="stundo" data-t="stUndo" title="Ctrl+Z"></button>
-            <button id="stredo" data-t="stRedo" title="Ctrl+Shift+Z"></button>
-            <button id="stcmp" data-t="stCompare" aria-pressed="false"></button>
-            <span class="dim" id="stedited"></span>
-          </p>
-          <details id="stmore"><summary data-t="stTitle"></summary>
-            <div class="stmore">
-              <p class="bar"><label><span data-t="stScope"></span> <select id="stscope"></select></label>
-                <label><span data-t="stAmt"></span> <input type="range" id="stamt" min="0" max="127" value="40"> <b id="stamtv">40</b></label>
-                <button id="strand" data-t="stRandom"></button> <button id="init" class="warn" data-t="initSound"></button></p>
-              <p class="bar"><button id="stseta" data-t="stSetA"></button> <button id="stsetb" data-t="stSetB"></button>
-                <button id="stab" data-t="stAB" disabled></button>
-                <label><span data-t="stMorph"></span> <input type="range" id="stmorph" min="0" max="127" value="0" disabled></label></p>
-              <div id="stdiff" class="dim"></div>
-            </div></details>
-        </div>
       </div>
       <div class="groups" id="groups"></div>
       <p class="bar" id="wtbar" hidden><button type="button" id="wtopen" data-t="wtOwn" data-ic="symbol_waves" aria-expanded="false"></button></p>
@@ -5485,6 +5498,10 @@ const GLYPH = {
   symbol_folder_open: "M3 19V5h6l2.5 3H19v3M3 19l3.5-8H22l-3 8z",
   port_disk: "M4 4h12.5L20 7.5V20H4zM8 4v4.5h7V4M7.5 20v-7h9v7",
   symbol_trash: "M4 6.5h16M9 6.5V3.5h6v3M6 6.5L7 20.5h10l1-14M10.2 11v5M13.8 11v5",
+  arrow_undo: "M8 5L3.5 9.5 8 14M3.5 9.5H14a5.5 5.5 0 0 1 0 11H8",
+  arrow_redo: "M16 5l4.5 4.5L16 14M20.5 9.5H10a5.5 5.5 0 0 0 0 11h6",
+  arrow_compare: "M4 7.5h16M16.5 4L20 7.5 16.5 11M20 16.5H4M7.5 13L4 16.5 7.5 20",
+  symbol_more: "M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
   control_arrow_loop: "M20 12a8 8 0 1 1-2.3-5.7L20 8.5M20 3.5v5h-5",
   note_eight: "M5 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0M11 18V4c.5 3.5 6.5 3.5 6.5 8.5",
   symbol_waves: "M2.5 6.5c3.2-5.5 6.3-5.5 9.5 0s6.3 5.5 9.5 0M2.5 14l4.7-3.5 9.6 7L21.5 14",
@@ -5539,13 +5556,13 @@ for (const e of document.querySelectorAll("[data-ic]:not([data-t])")) e.prepend(
 const TEXT = {
   en: {
     connect: "Connect", disconnect: "Disconnect", mock: "Simulator", connectReal: "Connect an FM-1",
-    sim: "Simulator", simStart: "Use the simulator", simKeys: "Keys", simOff: "Turn off", simBig: "Enlarge", simSmall: "Shrink", simFail: "The simulator failed to start: ",
-    ndTitle: "No FM-1 connected", ndText: "Connect yours with a USB data cable.", ndSim: "Connect yours with a USB data cable. Or use the simulator: the real firmware in this window, with sound.",
+    sim: "Simulator", simStart: "Use the simulator", simKeys: "Keys", simOff: "Turn off", simDrop: "Drop it here", sndKinds: ["Bass", "Keys", "Organ", "Pads", "Leads", "Plucks and bells", "Stabs", "Effects and noise", "My sounds"], sndAll: "All", sndSort: "Sort", sndByKind: "Kind", sndBySynth: "Synth", sndByName: "Name", sndOnDev: "stored on the FM-1", simBig: "Enlarge", simSmall: "Shrink", simFail: "The simulator failed to start: ",
+    ndTitle: "No FM-1 connected", ndText: "Connect yours with a USB data cable.", ndNoMidiT: "Try it on the simulator", ndNoMidi: "The simulator is the real firmware in this window, with sound. A real FM-1 cannot be connected here: this browser has no MIDI (Safari has none, on any device). For that, open this page in Chrome or Edge, on a computer or an Android phone.", ndSim: "Connect yours with a USB data cable. Or use the simulator: the real firmware in this window, with sound.",
     subSound: "Which synth plays, and its own controls.", subEffects: "Four effects, and how the sound goes through them.", subLibrary: "Your own sounds: kept on this computer, or on the FM-1.",
     sound: "Sound", engine: "Synth", presets: "Presets", preset: "Preset", prPrev: "The sound before", prNext: "The next sound", initSound: "Init sound",
-    stTitle: "More: randomize, morph, what changed", stUndo: "Undo", stRedo: "Redo", stCompare: "Compare with original", stSetA: "Store A", stSetB: "Store B",
-    stAB: "Toggle A / B", stMorph: "Morph A → B", stScope: "Randomize", stAmt: "Amount", stRandom: "Randomize",
-    stEdited: "edited", stNoDiff: "nothing changed", stScopes: ["Engine", "Envelopes", "Modulation", "Effects", "All"],
+    stTitle: "More: randomize, morph, what changed", stRandomH: "Randomize", stMorphH: "Two versions, and between them", stDiffH: "What changed", stUndo: "Undo", stRedo: "Redo", stCompare: "Compare with original", stSetA: "Store A", stSetB: "Store B",
+    stAB: "Toggle A / B", stMorph: "Morph A → B", stScope: "Part", stAmt: "Amount", stRandom: "Randomize",
+    stNoDiff: "nothing changed", stScopes: ["Engine", "Envelopes", "Modulation", "Effects", "All"],
     stCmpOn: "Comparing: the sound as loaded", stCmpOff: "Back to your edits",
     smpLoop: "Loop", smpLoopHelp: "ONE SHOT: plays once to the end. LOOP: the whole file again and again while the key is held; let go, it ends its round. LOOP+TAIL: the start, then the loop again and again while held; let go, the rest (the tail) to the end.",
     smpLoopStart: "Loop start", smpLoopEnd: "Loop end", smpLoopTail: "Loops while the key is held, the tail when you let go. The points snap to a zero crossing (no click).",
@@ -5555,7 +5572,7 @@ const TEXT = {
     steps: "Steps", reload: "Reload", clearSeq: "Clear sequence",
     notesHelp: "Enter notes like C4 E4 G4 (up to 4, C4 = 60).",
     notes: "Notes", time: "Time", acc: "Accent", slide: "Slide", vel: "Velocity",
-    nomidi: "This browser cannot do it. Open the page in Chrome or Edge.",
+    nomidi: "This browser has no MIDI, so it cannot reach an FM-1. Open the page in Chrome or Edge.",
     denied: "MIDI (SysEx) access was not allowed.",
     nodevice: "Tugboat not found. Connect the FM-1 by USB and press Connect again.",
     connecting: "Connecting", reading: "Reading ", steploading: "Reading steps ",
@@ -5892,6 +5909,7 @@ if (APP) {
 }
 const SIM = typeof makePlay === "function";    /* the page has the simulator (web/play) */
 const OLDMOCK = MOCK && (!SIM || ["legacy", "tugboat", "modules"].some((k) => QS.has(k)));   /* the tests' device, without a picture */
+const NOMIDI = !OLDMOCK && !navigator.requestMIDIAccess;   /* Safari: no web page there reaches an FM-1; the simulator works */
 const SIM_FIRST = MOCK && !OLDMOCK || SIM && location.hash === "#fm1", SIM_BIG = location.hash === "#fm1";
 let play = null, sim = false;                  /* the simulator, once started; it is what the editor is connected to */
 let tab = (() => {
@@ -5994,18 +6012,22 @@ $("mock").hidden = !OLDMOCK;
  * control, makes it big and small again */
 let simBusy = false;
 const SIM_AT = "tugboat-sim-corner";
-let simAt = "br";                              /* its corner: t or b, l or r */
-try { const v = localStorage.getItem(SIM_AT); if (/^[tb][lr]$/.test(v)) simAt = v; } catch (e) { /* no storage */ }
+let simAt = "br";                              /* its corner: t or b, l or r; s: at the foot of the sidebar (where there is one) */
+try { const v = localStorage.getItem(SIM_AT); if (/^([tb][lr]|s)$/.test(v)) simAt = v; } catch (e) { /* no storage */ }
+const simSide = () => innerWidth > 860;
 function simPlace() {
-  const w = $("sim"), W = document.documentElement.clientWidth, H = innerHeight, m = 16;
+  const w = $("sim"), W = document.documentElement.clientWidth, H = innerHeight, m = 16, slot = $("simslot"), docked = !w.hidden && simAt === "s" && simSide();
+  slot.hidden = !docked; slot.classList.remove("drop", "on");
+  w.classList.toggle("docked", docked);
   if (w.hidden) return;
   let x = (W - w.offsetWidth) / 2, y = Math.max(44, (H - w.offsetHeight) / 2 + 10);
-  const big = w.classList.contains("big");
-  if (!big) {
-    x = simAt[1] === "r" ? W - w.offsetWidth - m : W > 860 ? document.querySelector(".main").getBoundingClientRect().left + m : m;
-    y = simAt[0] === "b" ? H - w.offsetHeight - m : document.querySelector(".nav").offsetHeight + m;
+  const big = w.classList.contains("big"), at = simAt === "s" ? "br" : simAt;
+  if (docked && !big) { const b = slot.getBoundingClientRect(); x = b.left; y = b.bottom - w.offsetHeight; }
+  else if (!big) {
+    x = at[1] === "r" ? W - w.offsetWidth - m : W > 860 ? document.querySelector(".main").getBoundingClientRect().left + m : m;
+    y = at[0] === "b" ? H - w.offsetHeight - m : document.querySelector(".nav").offsetHeight + m;
   }
-  w.toggleAttribute("data-top", !big && simAt[0] === "t");
+  w.toggleAttribute("data-top", !big && at[0] === "t");
   w.style.setProperty("--x", Math.round(x) + "px"); w.style.setProperty("--y", Math.round(y) + "px");
 }
 function simSize(big) {
@@ -6026,17 +6048,19 @@ function simSize(big) {
   cv.addEventListener("pointermove", (e) => {
     if (!d || e.pointerId !== d.id) return;
     if (!d.on && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
-    d.on = true; w.classList.add("drag");
+    if (!d.on) { d.on = true; w.classList.add("drag"); $("simslot").hidden = !simSide(); $("simslot").classList.add("drop"); }
     const x = e.clientX - d.dx, y = e.clientY - d.dy, dt = Math.max(1, e.timeStamp - d.t);
     d.vx = d.vx * .6 + (x - d.x) / dt * .4; d.vy = d.vy * .6 + (y - d.y) / dt * .4; d.x = x; d.y = y; d.t = e.timeStamp;
     w.style.setProperty("--x", x + "px"); w.style.setProperty("--y", y + "px");
+    $("simslot").classList.toggle("on", inSide(x + w.offsetWidth / 2));
   });
+  const inSide = (cx) => simSide() && cx < document.querySelector(".side").getBoundingClientRect().right + 30;
   const end = (e) => {
     if (!d || e.pointerId !== d.id) return;
     const g = d; d = null; w.classList.remove("drag");
     if (!g.on) return;
     const go = e.timeStamp - g.t < 80 ? 180 : 0, cx = g.x + g.vx * go + w.offsetWidth / 2, cy = g.y + g.vy * go + w.offsetHeight / 2;
-    simAt = (cy < innerHeight / 2 ? "t" : "b") + (cx < innerWidth / 2 ? "l" : "r");
+    simAt = inSide(cx) ? "s" : (cy < innerHeight / 2 ? "t" : "b") + (cx < innerWidth / 2 ? "l" : "r");
     try { localStorage.setItem(SIM_AT, simAt); } catch (err) { /* no storage */ }
     simPlace();
   };
@@ -6069,6 +6093,10 @@ async function simSet(on, big = false) {
 }
 $("simb").hidden = $("ndsim").hidden = !SIM;
 if (SIM) { $("ndtext").dataset.t = "ndSim"; $("ndtext").textContent = t("ndSim"); }
+if (SIM && NOMIDI) {
+  $("connect").hidden = $("ndcon").hidden = true; $("ndsim").classList.add("pri");
+  for (const [e, k] of [[document.querySelector("#nodev h2"), "ndNoMidiT"], [$("ndtext"), "ndNoMidi"]]) { e.dataset.t = k; e.textContent = t(k); }
+}
 $("simb").addEventListener("click", () => simSet(!sim));
 $("ndsim").addEventListener("click", () => simSet(true));
 $("ndcon").addEventListener("click", () => $("connect").click());
@@ -7693,7 +7721,6 @@ async function sendSet(s, id, k) {
 }
 
 /* engine / preset browser */
-const prStep = (d) => { const n = $("preset").options.length; if (dev && n) choosePreset(dev.dump.engine, (Math.max(0, +$("preset").value) + d + n) % n); };
 /* the sound, in the title bar: its synth's icon, its name; a click opens the sounds: the synth's presets, and your own */
 const engIcon = (n) => { const q = (ENGS[n] || ["", ["", "", "M3 3h6v6h-6z"]])[1], s = rkSvg("ei", 12, 12); s.innerHTML = q.map((d, i) => `<path d="${d}" fill-opacity="${[.35, .7, 1][i]}"/>`).join(""); return s; };
 const engTitle = (n) => (ENGS[n] || [titled(String(n || "-"))])[0];
@@ -7701,37 +7728,75 @@ let sndTab = 0;
 function sndRender() {
   const on = !!dev && !!dev.dump, drum = on && dev.dump.engine >= dev.info.nengines, n = on && !drum ? dev.info.engines[dev.dump.engine] : "";
   $("prprev").hidden = $("prnext").hidden = !on || drum;
-  $("sndb").replaceChildren(...(n ? [engIcon(n), el("span", { class: "sndn" }, el("small", { text: engTitle(n) }), el("b", { text: (dev.names[dev.dump.engine] || [])[dev.dump.preset] || t("sndOwn") })), el("span", { class: "sndv", "aria-hidden": "true" })] : [el("b", { text: t(drum ? "drum" : "library") })]));
+  $("sndb").replaceChildren(...(n ? [engIcon(n), el("span", { class: "sndn" }, el("small", { text: engTitle(n) }), el("b", { text: snd.own ? snd.own.name : (dev.names[dev.dump.engine] || [])[dev.dump.preset] || t("sndOwn") })), el("span", { class: "sndv", "aria-hidden": "true" })] : [el("b", { text: t(drum ? "drum" : "library") })]));
   if (!$("sounds").hidden) sndList();
 }
+/* every sound there is, in one list: the factory's, of all synths, by the kinds the FM-1's PRESETS list has them in; My sounds; the FM-1's own
+   store. Sorted by kind, synth or name; ‹ › go through it as it is shown */
+const KINDS = /*KINDS*/{"12":{"ACID":0,"WOBBLE":0,"REESE":0,"FOLD BASS":0,"808 SUB":0,"FM KEYS":1,"TUGBOAT":3,"POLY PAD":3,"STRINGS":3,"VOX":3,"GLASS PAD":3,"DRONE":3,"SYNC LEAD":4,"HOOVER":4,"CHIP LEAD":4,"TRANCE":4,"PLUCK":5,"SAW PLUCK":5,"FM BELL":5,"SPACE BEL":5,"METAL":5,"BRASS":6,"RISER":7,"INIT":7,"CLIP WIDE":4,"DARK PAD":3,"ACID HARD":0,"BRIGHT BEL":5,"SOFT SYNC":4,"MOOG BASS":0,"MOOG LEAD":4,"LADDER PAD":3},"0":{"808 BOOM":0,"808 DIRTY":0,"808 SLIDE":0,"SUB BASS":0,"PLUGG BASS":0,"REESE":0,"WOBBLE":0,"ACID 303":0,"FUNK BASS":0,"MONO BASS":0,"SAW BASS":0,"WARM PAD":3,"DARK STR":3,"ATMOS PAD":3,"SINE PAD":3,"SUPERSAW":4,"G-FUNK LD":4,"FAT LEAD":4,"PAN FLUTE":4,"PWM LEAD":4,"TRAP PLUCK":5,"SYN BRASS":6,"JUNO PAD":3,"OBX BRASS":6,"TAURUS":0,"PROPH LEAD":4,"UNI STAB":6,"SQR PLUCK":5,"DYN BASS":0,"WAH LEAD":4,"MINI BASS":0,"MINI LEAD":4},"1":{"FM BASS":0,"BASS GTR":0,"RHODES":1,"DX RHODES":1,"WURLI":1,"M1 PIANO":1,"AFRO KEYS":1,"CLAV":1,"FM GRAND":1,"GLASS PAD":3,"PLUGG BELL":5,"TRAP BELL":5,"MUSIC BOX":5,"KALIMBA":5,"MARIMBA":5,"HARP":5,"STEEL DRUM":5,"GLOCKEN":5,"CELESTA":5,"XYLOPHONE":5,"TUBE BELL":5,"FM PLUCK":5,"DX BASS":0,"SUITCASE":1,"CHURCH BEL":5,"FM BRASS":6,"FM LEAD":4,"TOY PIANO":1,"SYN VIBES":5,"PERC ORGAN":2},"2":{"CZ BASS":0,"SOFT KEYS":1,"CZ STRING":3,"CZ PAD":3,"CZ LEAD":4,"RESO PLUCK":5,"CZ RESO":5,"CZ BRASS":6,"CZ SYNBASS":0,"CZ ORGAN":2,"CZ BELLS":5,"CZ SWEEP":3,"CZ CHOIR":3,"CZ PLUCK":5,"CZ SOLO":4,"CZ EPIANO":1},"6":{"FAT BASS":0,"ACCORDION":2,"SAW PAD":3,"ENSEMBLE":3,"PULSE PAD":3,"SYNC LEAD":4,"HOOVER":4,"SQR LEAD":4,"MIN STAB":6,"MIN7 STAB":6,"RAVE STAB":6,"DUB CHORD":6,"80S POLY":6,"POWER STAB":6,"C64 BASS":0,"SID LEAD":4,"MAJ STAB":6,"SUS STAB":6,"BP PAD":3,"RING BELL":5},"5":{"WOW BASS":0,"CHOIR AAH":3,"SOUL OOH":3,"VOX PAD":3,"TALKBOX":4,"HARMONICA":4,"ROBOT":4,"MALE CHOIR":3,"WHISPER":7,"ROBO VOX":4,"AAH LEAD":4,"UH BASS":0},"3":{"GB BASS":0,"NES BASS":0,"GAME LEAD":4,"WAVE LEAD":4,"8BIT ARP":5,"1BIT BEEP":5,"CHIP CHORD":6,"CHIP NOISE":7,"GB PAD":3,"NES LEAD":4,"ZAP":7,"CHIP ARP":5},"9":{"ROUND BASS":0,"TINE EP":1,"DRAWBARS":2,"SOFT PAD":3,"GLASS BELL":5,"WOOD BARS":5,"NYLON PICK":5,"BRASS SECT":6,"HARBOR EP":1,"REED KEYS":1,"CLAV PICK":1,"CABIN PNO":1,"SLAP BASS":0,"ANCHOR BASS":0,"SAIL LEAD":4,"FOG HORN":6,"SEA STRINGS":3,"MIST PAD":3,"BOSUN PIPE":4,"SHIP BELL":5,"TIN KALIMBA":5,"DECK VIBES":5,"DOCK ORGAN":2,"STEAM HARP":5},"10":{"PLUCK BASS":0,"BOWED MTL":3,"CELLO BOW":3,"GLASS BOWL":3,"STR PLUCK":5,"SITAR":5,"PHYS HARP":5,"BELL TREE":5,"MODAL BAR":5,"THUMB PNO":5,"NYLON GTR":5,"STEEL GTR":5,"MUTED GTR":5,"KOTO":5,"BANJO":5,"TANPURA":5,"CHIMES":5,"BIG BELL":5,"VIBRA BAR":5,"STEEL PAN":5,"WOOD BLOCK":5,"HAND DRUM":7,"MEMB TOMS":7,"TABLA":7,"CONGA":7,"TIMPANI":7,"DULCIMER":5,"WOOD MALLET":5,"GAMELAN":5,"VIOLIN BOW":3,"MBIRA":5,"HARPSICH":1},"7":{"SOUL ORGAN":2,"GOSPEL":2,"JAZZ ORGAN":2,"DIRTY B3":2,"HOUSE ORGN":2,"ROCK ORGAN":2,"CHAPEL":2,"REGGAE ORG":2,"JAZZ PERC":2,"FULL ORGAN":2,"SOFT FLUTE":2,"BLUES ORGN":2,"STRING ORG":2,"REED ORGAN":2},"11":{"WIND":3,"OCEAN":3,"NZ ARCADE":4,"RAIN":7,"NZ METAL":7,"VINYL":7,"HISS":7,"RISER":7,"NZ SNARE":7,"BITCRUSH":7,"RADIO":7,"STATIC":7,"WHOOSH":7,"TONAL NZ":7},"13":{"PPG PAD":3,"WT SWEEP":3,"VOCAL WT":3,"HARMONICS":3,"COMB PAD":3,"PWM STR":3,"SYNC BASS":0,"FM GROWL":0,"WT BASIC":4,"RESO SWP":4,"FOLD LEAD":4,"CHIP WT":4,"DIGI BELL":5,"CZ WAVE":1,"ORGAN WT":2,"USER WT":7,"WT BASS":0,"VOCAL PAD":3,"ODD LEAD":4,"FM BELLS":5,"PD KEYS":1,"DIGI PAD":3,"CHIP BASS":0,"WT ORGAN2":2,"SYNC SCREAM":4,"COMB BELL":5,"WT SUPER":4,"HARM PAD":3,"BREAK 16":7,"CHOP 8":7,"REVERSE":7,"USR SLICE":7},"14":{"ACID LINE":0,"SQUELCH":0,"SQR ACID":0,"DEEP 303":0,"RUBBER":0,"DIST ACID":0,"ACID LEAD":4,"BUBBLE":0,"ACID HOUSE":0,"SQR SQUELCH":0,"SOFT 303":0,"ACID ARP":0,"SLIDE BASS":0,"FUZZ ACID":0,"LOW 303":0,"SQR LEAD":4},"15":{"SOLINA":3,"VIOLINS":3,"CELLOS":3,"ENSEMBLE":3,"STR MACHINE":3,"GLASS STR":3,"DARK ENS":3,"PULSE STR":3,"OMNI STR":3,"SLOW STR":3,"STR STAB":6,"CHOIR STR":3,"BRIGHT STR":3,"LOW STR":3,"80S STR":3,"TAPE STR":3},"16":{"CHORD STAB":6,"MAJ7 KEYS":1,"M9 PAD":3,"SWARM":3,"SWARM SUB":0,"ADDITIVE":1,"HARMONIUM":2,"BELL TONE":5,"PING":5,"YEAH":4,"WOW BASS":0,"VOWELS":7,"HOUSE CHRD":6,"SUS PAD":3,"6/9 KEYS":1,"POWER CHRD":6,"M11 PAD":3,"SWARM PAD":3,"SWARM LEAD":4,"ORGAN ADD":2,"ADD BELL":5,"TALK BASS":0,"MAMA":7,"OI LEAD":4},"17":{"VPS LEAD":4,"FORMANT PAD":3,"VPS BASS":0,"SYNC SWEEP":4,"VOX PLUCK":5,"HOLLOW KEYS":1,"DIGI BRASS":6,"VPS BELL":5,"WOBBLE VPS":0,"VPS CHOIR":3},"19":{"FMX EP":1,"FMX BELL":5,"SAW FM BASS":0,"FMX BRASS":6,"FMX ORGAN":2,"RING BELLS":5,"TRUE FM GRWL":0,"CHIP FM LEAD":4,"OPL KEYS":1,"FMX PAD":3,"FM KICK":7,"METAL HIT":7,"FM SYNC LEAD":4,"FMX PLUCK":5,"FM WOBBLE":0,"CASCADE":1},"20":{"WAVE STEPS":4,"RHYTHM SEQ":6,"SWEEP PAD":3,"FIFTH STAB":6,"MINOR SEQ":4,"MAJOR SEQ":1,"OCTAVE BASS":0,"TRANCE GATE":3,"BELL STEPS":5,"8BIT SEQ":4,"MORPH PAD":3,"VOX STEPS":3,"NOISY SEQ":7,"DUB STEPS":0,"DORIAN RUN":4,"PING PONG":5},"18":{"TERRAIN":3,"RIPPLE PAD":3,"CRYSTAL":1,"BUMPY BASS":0,"SADDLE LEAD":4,"FOLD DRONE":7,"TWISTER":4,"CHAOS FX":7,"ORBIT KEYS":1,"TERRA PLUCK":5},"21":{"JUNO 106 PAD":3,"JUNO BRASS":6,"JUNO BASS":0,"JUNO STRINGS":3,"POLY KEYS":1,"SYNTHWAVE LD":4,"80S HITS":6,"JUNO PIANO":1,"DREAM PAD":3,"SUB BASS 106":0,"SYNTH BRASS 2":6,"ARP PLUCK":5,"NOISE SWEEP":7,"JUNO ORGAN":2,"SAW LEAD 106":4,"HOOVER JUNO":4,"TURING JUNO":5},"22":{"VS PAD":3,"VECTOR SWEEP":3,"VS BRASS":6,"GLASS VS":1,"VOX MORPH":3,"DIGI BELLS":5,"VS BASS":0,"WAVE LOOP":4,"ORGAN DRIFT":2,"STRING VS":3,"METAL HIT":7,"HOLLOW KEYS":1,"RESO VECTOR":4,"SPACE DRONE":7,"VS LEAD":4,"CHOIR VS":3,"MS20 VECTOR":4,"DIODE VS BASS":0},"8":{"VOX CLOUD":3,"VOWEL DRIFT":3,"ANGEL HALO":3,"GLASS RAIN":7,"CRYSTAL SWELL":3,"FROZEN PAD":3,"DARK DRONE":3,"SCAN PAD":3,"WIND CHOIR":3,"BREATH GRAIN":7},"4":{"SAMPLE CHOIR":3,"GLASS HARP":3,"SAW ENSEMBLE":3,"AIR FLUTE":4}}/*KINDS-END*/, KIND_MINE = 8, SND_SORT = "tugboat-sounds-sort";
+const snd = { sort: 0, kind: -1, own: null };          /* own: the sound of yours that was loaded: { key, name } */
+try { snd.sort = Math.min(2, +localStorage.getItem(SND_SORT) || 0); } catch (e) { /* no storage */ }
+function sndAll() {
+  if (!dev || !dev.dump) return [];
+  const out = [], en = dev.info.engines;
+  en.forEach((n, e) => { if (n === "MISSING") return; const of = Object.fromEntries(Object.entries(KINDS[e] || {}).map(([k, v]) => [k.slice(0, 12), v])), at = Object.keys(of);   /* (INFO cuts names at 12) */
+    (dev.names[e] || []).forEach((name, p) => out.push({ key: `f:${e}:${p}`, n, name, kind: of[name] ?? 7, at: at.indexOf(name), go: () => choosePreset(e, p) })); });
+  for (const p of lib) if (engineOk(p)) out.push({ key: "l:" + p.id, n: en[p.engine], name: p.name, kind: KIND_MINE, at: 0, go: () => libAudition(p.id) });
+  if (dev.bank) for (const s of dev.bank.slots) if (s.used && en[s.engine] !== "MISSING") out.push({ key: "b:" + s.slot, n: en[s.engine], name: s.name, kind: KIND_MINE, at: 1, dev: true, go: () => bankLoad(s.slot) });
+  return out;
+}
+const sndNow = () => (snd.own ? snd.own.key : `f:${dev.dump.engine}:${dev.dump.preset}`);
+/* as it is shown: [[heading, its sounds]] */
+function sndView(all) {
+  const q = $("sndq").value.trim().toLowerCase(), eng = $("sndeng").value;
+  const l = all.filter((x) => (snd.kind < 0 || x.kind === snd.kind) && (!eng || x.n === eng) && (!q || x.name.toLowerCase().includes(q) || engTitle(x.n).toLowerCase().includes(q)));
+  const byName = (a, b) => a.name.localeCompare(b.name), title = new Map(all.map((x) => [x.n, engTitle(x.n)]));
+  if (snd.sort === 2) return l.length ? [["", l.sort(byName)]] : [];
+  const of = snd.sort ? (x) => title.get(x.n) : (x) => x.kind, groups = new Map();
+  for (const x of l) { const k = of(x); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
+  return [...groups].sort(([a], [b]) => (snd.sort ? a.localeCompare(b) : a - b)).map(([k, g]) => [k, snd.sort ? g : g.sort((a, b) => title.get(a.n).localeCompare(title.get(b.n)) || a.at - b.at)]);
+}
 function sndList() {
-  const on = !!dev && !!dev.dump, k = on ? sndTab : 1, q = $("sndq").value.trim().toLowerCase();
+  const on = !!dev && !!dev.dump, k = on ? sndTab : 1;
   [...$("sndseg").children].forEach((b, i) => { b.setAttribute("aria-pressed", String(i === k)); b.disabled = !i && !on; });
   $("sndpre").hidden = k !== 0;
   $("libsec").hidden = k !== 1;
-  $("sndq").hidden = k !== 0;
+  $("sndq").hidden = $("sndsort").hidden = $("sndeng").hidden = $("sndkinds").hidden = k !== 0;
   if (k) return;
-  const e = dev.dump.engine, tile = (x, i) => el("button", { type: "button", "aria-pressed": String(x === e && i === dev.dump.preset), onclick: () => choosePreset(x, i) }, dev.names[x][i]);
-  const box = (x, l) => l.length ? el("section", {}, el("h3", {}, engIcon(dev.info.engines[x]), engTitle(dev.info.engines[x])), el("div", { class: "pres" }, ...l.map((i) => tile(x, i)))) : "";
-  const every = (x) => (dev.names[x] || []).map((_, i) => i), hit = (x) => every(x).filter((i) => dev.names[x][i].toLowerCase().includes(q));
-  const l = q ? dev.info.engines.map((n, x) => (n === "MISSING" ? "" : box(x, engTitle(n).toLowerCase().includes(q) ? every(x) : hit(x)))) : [box(e, every(e))];
-  /* (a firmware without the racks: its engines are picked here) */
-  const eng = RK.on || q ? [] : [el("section", {}, el("h3", { text: t("rkEngines") }), el("div", { class: "pres" }, ...dev.info.engines.map((n, x) => el("button", { type: "button", "aria-pressed": String(x === e), onclick: () => choosePreset(x, 0) }, engTitle(n)))))];
-  $("sndlist").replaceChildren(...eng, ...l);
-  if (!$("sndlist").textContent) $("sndlist").append(el("p", { class: "dim", text: t("noMatch") }));
+  const all = sndAll(), names = t("sndKinds"), have = new Set(all.map((x) => x.kind)), now = sndNow();
+  if (!have.has(snd.kind)) snd.kind = -1;
+  fillSelect($("sndeng"), [["", t("allEngines")], ...[...new Set(all.map((x) => x.n))].map((n) => [n, engTitle(n)]).sort((a, b) => a[1].localeCompare(b[1]))]);
+  [...$("sndsort").children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === snd.sort)));
+  $("sndkinds").replaceChildren(...[-1, ...names.keys()].filter((i) => i < 0 || have.has(i)).map((i) => el("button", { type: "button", "aria-pressed": String(i === snd.kind), onclick: () => { snd.kind = i; sndList(); } }, i < 0 ? t("sndAll") : names[i])));
+  const v = sndView(all), tile = (x) => el("button", { type: "button", "aria-pressed": String(x.key === now), title: engTitle(x.n) + (x.dev ? ` (${t("sndOnDev")})` : ""), onclick: x.go }, engIcon(x.n), el("span", { text: x.name }));
+  $("sndlist").replaceChildren(...v.map(([h, g]) => el("section", {}, h === "" ? "" : el("h3", {}, snd.sort ? engIcon(g[0].n) : "", snd.sort ? h : names[h], el("small", { text: String(g.length) })), el("div", { class: "pres" }, ...g.map(tile)))));
+  if (!v.length) $("sndlist").append(el("p", { class: "dim", text: t("noMatch") }));
 }
+/* pressed faster than sounds load: straight to the last one */
+let prWant = null;
+async function prStep(d) {
+  if (!dev || !dev.dump) return;
+  const l = sndView(sndAll()).flatMap(([, g]) => g), run = prWant !== null, i = l.findIndex((x) => x.key === (run ? prWant.key : sndNow()));
+  if (!l.length) return;
+  prWant = l[i < 0 ? (d > 0 ? 0 : l.length - 1) : (i + d + l.length) % l.length];
+  if (run) return;
+  try { for (let x = null; dev && x !== prWant;) { x = prWant; await x.go(); } } finally { prWant = null; }
+}
+const sndMine = (key, name) => { snd.own = { key, name }; sndRender(); };
 function sndOpen(k = sndTab) {
   sndTab = k;
   $("sounds").hidden = false;
   $("sndb").setAttribute("aria-expanded", "true");
   sndList();
-  if (!k && dev && dev.dump) $("sndq").focus();
+  if (!k && dev && dev.dump) { if (matchMedia("(hover: hover)").matches) $("sndq").focus(); const a = $("sndlist").querySelector('[aria-pressed="true"]'); if (a) a.scrollIntoView({ block: "center" }); }
 }
 function sndClose() { if ($("sounds").hidden) return; $("sounds").hidden = true; $("sndb").setAttribute("aria-expanded", "false"); $("sndq").value = ""; }
 $("sndb").addEventListener("click", () => ($("sounds").hidden ? sndOpen() : sndClose()));
 $("sndx").addEventListener("click", () => { sndClose(); $("sndb").focus(); });
 [...$("sndseg").children].forEach((b, i) => b.addEventListener("click", () => sndOpen(i)));
 $("sndq").addEventListener("input", sndList);
+$("sndeng").addEventListener("change", sndList);
+[...$("sndsort").children].forEach((b, i) => b.addEventListener("click", () => { snd.sort = i; try { localStorage.setItem(SND_SORT, String(i)); } catch (e) { /* no storage */ } sndList(); }));
 window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sounds").hidden && !e.defaultPrevented) { sndClose(); $("sndb").focus(); } });
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#sounds, #snd, .sim")) sndClose(); });
 $("prprev").addEventListener("click", () => prStep(-1));
@@ -7747,6 +7812,7 @@ async function choosePreset(e, p) {
   } catch (err) { report(err); } finally { busy--; }
 }
 async function afterSoundChange(msg = "ready") {
+  snd.own = null;
   needReload = false;                               /* this re-reads everything a RELOAD asks for */
   sets.clear();                                     /* another track / sound under the controls: a value equal to the one
                                                        sent before is sent again */
@@ -7811,11 +7877,11 @@ function stBefore(k) {                                /* a user change of contro
   if (now - ST.last > ST_REST || ST.lastK !== k) stPush(stSnap());
   ST.last = now;
   ST.lastK = k;
-  if (ST.cmp) { ST.cmp = null; $("stcmp").setAttribute("aria-pressed", "false"); }   /* (an edit while comparing: ends it) */
+  if (ST.cmp) { ST.cmp = null; stCmpSay(false); }   /* (an edit while comparing: ends it) */
   stLater();
 }
 function stBeforeLoad() { if (dev && dev.dump && !ST.busy) { stPush(stSnap()); ST.lastK = null; } }
-function stLoaded() { if (!ST.busy) { ST.orig = stSnap(); ST.cmp = null; $("stcmp").setAttribute("aria-pressed", "false"); } stRender(); }
+function stLoaded() { if (!ST.busy) { ST.orig = stSnap(); ST.cmp = null; stCmpSay(false); } stRender(); }
 async function stApply(snap) {                        /* a snapshot's sound to the device (its engine first) */
   if (!dev || !snap) return;
   ST.busy = true;
@@ -7847,12 +7913,12 @@ async function stCompare() {
     ST.cmp = stSnap();
     await stApply(ST.orig);
     ST.cmp = ST.cmp || null;
-    $("stcmp").setAttribute("aria-pressed", "true");
+    stCmpSay(true);
     sayK("stCmpOn");
   } else {
     const back = ST.cmp;
     ST.cmp = null;
-    $("stcmp").setAttribute("aria-pressed", "false");
+    stCmpSay(false);
     await stApply(back);
     sayK("stCmpOff");
   }
@@ -7917,20 +7983,29 @@ function stRender() {
   if (!$("sndtools")) return;
   const on = !!dev && !!dev.dump && !isDrum();
   $("sndtools").hidden = !on;
-  if (!on) return;
+  if (!on) { stMoreSet(false); return; }
   $("stundo").disabled = !ST.hist.length;
-  $("stredo").disabled = !ST.fut.length;
+  $("stredo").disabled = $("stredo2").disabled = !ST.fut.length;
   $("stab").disabled = $("stmorph").disabled = !(ST.a && ST.b);
-  $("stundo").title = `Ctrl+Z (${ST.hist.length})`;
-  $("stredo").title = `Ctrl+Shift+Z (${ST.fut.length})`;
+  $("stundo").title = `${t("stUndo")}: Ctrl+Z (${ST.hist.length})`;
+  $("stredo").title = `${t("stRedo")}: Ctrl+Shift+Z (${ST.fut.length})`;
   const sc = $("stscope");
   if (sc.options.length !== 5) sc.replaceChildren(...t("stScopes").map((n, i) => el("option", { value: i, text: n })));
   const rows = stDiffRows(ST.orig, stSnap());
-  $("stedited").textContent = rows.length && !ST.cmp ? `● ${t("stEdited")} (${rows.length})` : "";
+  $("stedited").textContent = rows.length ? String(rows.length) : "";
+  $("stcmp").classList.toggle("edited", !!rows.length && !ST.cmp);
+  $("stcmp").disabled = $("stcmp2").disabled = !rows.length && !ST.cmp;
   $("stdiff").replaceChildren(rows.length ? el("table", {}, ...rows.map((r) => el("tr", {}, el("td", { text: r[0] }),
     el("td", { text: r[1] }), el("td", { text: "→" }), el("td", { text: r[2] })))) : el("span", { text: t("stNoDiff") }));
   envDraw();
 }
+const stCmpSay = (on) => { for (const k of ["stcmp", "stcmp2"]) $(k).setAttribute("aria-pressed", String(on)); };
+function stMoreSet(on) { if ($("stmore").hidden === !on) return; if (on) sndClose(); $("stmore").hidden = !on; $("stmoreb").setAttribute("aria-expanded", String(on)); }
+$("stmoreb").addEventListener("click", () => stMoreSet($("stmore").hidden));
+$("stredo2").addEventListener("click", stRedo);
+$("stcmp2").addEventListener("click", stCompare);
+window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("stmore").hidden && !e.defaultPrevented) { stMoreSet(false); $("stmoreb").focus(); } });
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#stmore, #sndtools, .sim")) stMoreSet(false); });
 $("stundo").addEventListener("click", stUndo);
 $("stredo").addEventListener("click", stRedo);
 $("stcmp").addEventListener("click", stCompare);
@@ -11377,13 +11452,14 @@ function libAudition(id) {
   const p = lib.find((x) => x.id === id);
   if (!p || !dev || libBusy) return;
   if (isDrum()) { sayK("drumNoSound"); return; }
-  libOp(async () => {
+  return libOp(async () => {
     if (!engineOk(p)) throw new Error(t("badEngine") + (p.engineName || p.engine));
     sayK("auditioning", p.name);
     selfLoad();
     const r = await auditionPatch(rqf, dev.info, p, { gEng: gEng(),
       progress: (i, n) => { if (i % 8 === 0) sayK("auditioning", `${p.name} ${i}/${n}`); } });
     await afterSoundChange();
+    sndMine("l:" + id, p.name);
     sayK(r.wrote ? "auditionedPat" : "auditioned", p.name);
   });
 }
@@ -12383,11 +12459,12 @@ function bankLoad(slot) {
   if (!dev || !dev.bank || slot == null || libBusy) return;
   if (isDrum()) { sayK("drumNoSound"); return; }
   const s = dev.bank.slots[slot];
-  libOp(async () => {
+  return libOp(async () => {
     selfLoad();
     const rc = await bank.load(rqf, slot);
     if (rc) { sayK("emptySlot", slotName(slot)); return; }
     await afterSoundChange();
+    sndMine("b:" + slot, s.name);
     sayK("loadedUser", `${slotName(slot)} ${s.name}`);
   });
 }
@@ -12453,7 +12530,7 @@ showTab(tab);
 libInit();
 if (OLDMOCK) { connect(); $("connect").hidden = true; }
 else if (SIM_FIRST) simSet(true, SIM_BIG);
-else if (!navigator.requestMIDIAccess) sayK("nomidi");
+else if (NOMIDI && !SIM) sayK("nomidi");
 })();
 /* (1.1, after SLOOP 2.6) the site without internet (webapp/sw.js): opened once online, the editor and the installer
  * work offline too, still on https (Android: a downloaded file opens as content://, where Chrome refuses MIDI); the
@@ -12481,7 +12558,7 @@ else if (!navigator.requestMIDIAccess) sayK("nomidi");
 const $ = (id) => document.getElementById(id);
 const TEXT = {
   en: {
-    nomidi: "This browser cannot do it. Open the page in Chrome or Edge.", loadfail: "Could not load: ",
+    nomidi: "This browser has no MIDI, so it cannot install. Open the page in Chrome or Edge on a computer.", loadfail: "Could not load: ",
     start: "Starting", verify: "Verifying", loader: "Switching to update mode", write: "Writing",
     reboot: "Restarting", done: "Done", stopped: "Stopped. Replug the USB cable and press Install again.",
     error: "Error: ",

@@ -6,6 +6,7 @@
   the logo (gen_logo.py)  -> between <!--LOGO--> and <!--LOGO-END-->
   assets/brand/sea.js     -> between /*SEA*/ and /*SEA-END*/ (the logo's moving sea)
   the synths' names and icons (firmware/src/icons.c ENG_FACE, assets/icons.svg) -> /*ENGS*/{...}/*ENGS-END*/ in the editor
+  the presets' kinds (firmware/src/ui.c BANK) -> /*KINDS*/{...}/*KINDS-END*/ in the editor
   assets/brand/third-party/m-vave.svg -> /*MVAVE*/"path"/*MVAVE-END*/ in web/fm1_model.js (the back of the 3D FM-1)
 
   tools/gen_brand.py           rewrite the pages
@@ -52,12 +53,25 @@ def engines():
     return json.dumps(out, separators=(",", ":"))
 
 
+def kinds():
+    """{engine number: {preset: 0 bass .. 7 effects}} (firmware/src/ui.c BANK): the order and the kinds of the FM-1's PRESETS list"""
+    src = (ROOT / "firmware" / "src" / "ui.c").read_text(encoding="utf-8")
+    num = {n: int(v) for n, v in re.findall(r"#define (ENGI_\w+) (\d+)u", (ROOT / "firmware" / "src" / "core.h").read_text(encoding="utf-8"))}
+    order = re.search(r"enum \{ (BK_BASS[^}]*?) \}", src).group(1).split(", ")
+    out = {}
+    bank = src[src.index("} BANK[] = {"):]
+    for k, e, n in re.findall(r'\{(BK_\w+), (\w+), "([^"]+)"\}', bank[:bank.index("\n};")]):
+        out.setdefault(num[e] if e in num else int(e), {})[n] = order.index(k)
+    return json.dumps(out, separators=(",", ":"))
+
+
 def update(text):
     out, n1 = re.subn(r"/\*THEME\*/.*?/\*THEME-END\*/", lambda m: "/*THEME*/\n" + theme() + "\n/*THEME-END*/", text, flags=re.S)
     out, n2 = re.subn(r"<!--LOGO-->.*?<!--LOGO-END-->", lambda m: "<!--LOGO-->" + gen_logo.logo().strip() + "<!--LOGO-END-->",
                       out, flags=re.S)
     sea = (ROOT / "assets" / "brand" / "sea.js").read_text(encoding="utf-8").strip()
     out = re.sub(r"/\*SEA\*/.*?/\*SEA-END\*/", lambda m: "/*SEA*/\n" + sea + "\n/*SEA-END*/", out, flags=re.S)
+    out = re.sub(r"/\*KINDS\*/.*?/\*KINDS-END\*/", lambda m: "/*KINDS*/" + kinds() + "/*KINDS-END*/", out, flags=re.S)
     out = re.sub(r"/\*ENGS\*/.*?/\*ENGS-END\*/", lambda m: "/*ENGS*/" + engines() + "/*ENGS-END*/", out, flags=re.S)
     vb, d = mvave()
     out = re.sub(r"/\*MVAVE\*/.*?/\*MVAVE-END\*/", lambda m: f'/*MVAVE*/{{ box: "{vb}", d: "{d}" }}/*MVAVE-END*/', out, flags=re.S)

@@ -17,7 +17,8 @@ async function makePlay(cv, say, keysAt) {
   /* ---- the sound: from the first press on (browsers allow none before) ---- */
   let ctx = null, gain = null, volume = .7;
   async function sound() {
-    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
+    if (ctx) { if (ctx.state !== "running") ctx.resume(); return; }
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* as it is */ }   /* (iPhone: not muted by the ring switch) */
     ctx = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
     const src = `registerProcessor("fm1", class extends AudioWorkletProcessor {
       constructor() { super(); this.q = []; this.at = 0; this.have = 0; this.asked = 0; this.port.onmessage = (e) => { this.port2 = e.data; this.port2.onmessage = (m) => { this.q.push(m.data); this.have += m.data.length / 2; this.asked--; }; }; }
@@ -199,6 +200,7 @@ async function makePlay(cv, say, keysAt) {
   const letGo = () => { st.keys = st.buttons = st.held = 0; downs.clear(); sendKeys(); sendButtons(); };
   addEventListener("blur", letGo);
   addEventListener("pointerdown", () => { if (ctx && live) sound(); });
+  addEventListener("pointerup", () => { if (ctx && live) sound(); });      /* (Safari on a touch screen: a finger going down is no leave to play, going up is) */
   new ResizeObserver(() => requestAnimationFrame(() => { if (cv.parentElement.clientWidth !== W) size(); })).observe(cv.parentElement); addEventListener("resize", size);
   return { access, power, press(n) { st.demo = n ? bit(n) : 0; if (n) fm1.touch(n); kick(); }, flash: () => w.postMessage({ flash: true }), onBoot(f) { bootSays = f; }, over, labels,
     size(b) { big = b; size(); },
