@@ -179,7 +179,10 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     cv_begin(55, Y_SEP_END - Y_LABEL, C_BLACK);         /* x 4..58: the rule at 59 stays */
     if (FELUCCA_ICONS && icon != ICON_NONE && l[0])
         cv_icon(0, 1, icon, TE_COL[c & 3u]);            /* icon rows 1..10 = the label's cap height */
-    cv_text(l[0] && (!TUGBOAT_SYNTH || icon != ICON_NONE) ? LABEL_X : 0, 0, &FONT_S, l, C_GRAY);
+    x = l[0] && (!TUGBOAT_SYNTH || icon != ICON_NONE) ? LABEL_X : 0;
+    if (x && x + text_w(&FONT_S, l) > 52)               /* (five letters: clear of the rule) */
+        x = 12;
+    cv_text(x, 0, &FONT_S, l, C_GRAY);
     x = cv_text(0, Y_VALUE - Y_LABEL, &FONT_S, v, vc);
     cv_text(x + 3, Y_VALUE - Y_LABEL, &FONT_S, u, C_DIM);
     if (ratio >= 0) {                                   /* gauge: track, fill, 1 px end line */

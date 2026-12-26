@@ -1153,7 +1153,7 @@ static const uint8_t FXL_TO[FL_N][8][2] = {
 UI_SMALL static void fxl_xy(uint32_t lay, uint32_t k, int32_t *x, int32_t *y)   /* the box's left, its middle row */
 {
     *x = 3 + FXL_AT[lay][k][0] * 30;
-    *y = 10 + FXL_AT[lay][k][1] * 12;
+    *y = 12 + FXL_AT[lay][k][1] * 21 / 2;       /* (clear of the mode above and of ALGORITHM below) */
 }
 UI_SMALL static void graph_route(void)
 {
@@ -1162,7 +1162,7 @@ UI_SMALL static void graph_route(void)
     cv_text(236 - text_w(&FONT_S, N_FXLAY[lay]), 82, &FONT_S, N_FXLAY[lay], C_WHITE);
     for (i = 0; i < 8u && FXL_TO[lay][i][0] != 0xFF; i++) {   /* the lines: along, down or up in the middle, along */
         uint32_t a = FXL_TO[lay][i][0], b = FXL_TO[lay][i][1];
-        int32_t x0 = 0, y0 = 46, x1 = 239, y1 = 46, m;
+        int32_t x0 = 0, y0 = 43, x1 = 239, y1 = 43, m;
         if (a < 4u)
             fxl_xy(lay, a, &x0, &y0), x0 += FXL_W;
         if (b < 4u)
@@ -1188,8 +1188,8 @@ UI_SMALL static void graph_route(void)
         char nb[2] = {(char)('1' + i), 0};
         const char *s = ty == FT_OFF ? "-" : N_FXT[ty];
         fxl_xy(lay, i, &x, &y);
-        cv_rr(x, y - 10, FXL_W, 21, i == ui.hot_col && ui.hot_t ? C_WHITE : on ? C_HI : C_LINE);
-        cv_rr(x + 1, y - 9, FXL_W - 2, 19, C_BLACK);
+        cv_rr(x, y - 9, FXL_W, 19, i == ui.hot_col && ui.hot_t ? C_WHITE : on ? C_HI : C_LINE);
+        cv_rr(x + 1, y - 8, FXL_W - 2, 17, C_BLACK);
         cv_text(x + 3, y - 7, &FONT_S, nb, on ? C_HI : C_DIM);
         cv_text(x + 12 + (FXL_W - 14 - text_w(&FONT_S, s)) / 2, y - 7, &FONT_S, s, on ? C_WHITE : C_DIM);
     }

@@ -95,6 +95,6 @@
   "macro",
   "terrain",
   "vector",
-  "physical"
+  "physical", "bell", "keys", "fm_free", "fm_four", "console", "dial"
  ]
 }
