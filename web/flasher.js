@@ -6,13 +6,17 @@
 (() => {
   const CSS = `
   .fl p { margin: 0 0 10px; max-width: 76ch; } .fl .now { color: var(--fg); font-size: 15px; } .fl .now b { font-weight: 600; }
-  .fl .flmap { display: grid; grid-template-columns: repeat(32, 1fr); gap: 2px; margin: 14px 0 10px; }
-  .fl .flmap i { height: 14px; border-radius: 2px; background: var(--c); }
-  .fl .some .flmap i { opacity: .4; } .fl .flmap i[class] { opacity: 1; outline: 2px solid var(--fg); outline-offset: -1px; }
-  .fl .flmap i.now { background: var(--fg); } .fl .flmap i.written { background: var(--accent); outline: 0; }
-  .fl .flmap i.verified { background: var(--green); outline: 0; }
-  .fl .fllegend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 18px; font-size: 13px; }
-  .fl .fllegend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--c); margin-right: 6px; }
+  /* a square is 4 KiB, the least that is erased and written; 16 together are a 64 KiB block, erased at once where all of it changes */
+  .fl .flwrap { container: flash / inline-size; margin: 16px 0 12px; } .fl .flmap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .fl .flmap div { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 2px; }
+  .fl .flmap i { position: relative; height: 18px; border-radius: 3px; background: var(--c); transition: opacity .3s, background-color .35s; }
+  .fl .flmap i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0; transition: opacity .35s; background: linear-gradient(135deg, rgb(0 0 0 / .62) 25%, transparent 25% 50%, rgb(0 0 0 / .62) 50% 75%, transparent 75%) 0 0 / 7px 7px; }
+  .fl .some .flmap i { opacity: .26; } .fl .flmap i:is(.change, .now, .written, .verified) { opacity: 1; } .fl .flmap i:is(.change, .now)::after { opacity: 1; }
+  .fl .flmap i.now { background: var(--fg); } .fl .flmap i.now::after { animation: flrun .5s linear infinite; } .fl .flmap i.written { background: var(--fg2); } .fl .flmap i.verified { background: var(--green); }
+  @keyframes flrun { to { background-position-x: 7px; } } @media (prefers-reduced-motion: reduce) { .fl .flmap i, .fl .flmap i::after { transition: none; animation: none !important; } }
+  @container flash (max-width: 560px) { .fl .flmap { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .fl .flmap div { gap: 1px; } .fl .flmap i { height: 14px; border-radius: 2px; } }
+  .fl .fllegend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 18px; font-size: 13px; color: var(--fg2); }
+  .fl .fllegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-right: 6px; } .fl .fllegend i.hatch { background: linear-gradient(135deg, #000 25%, var(--fg2) 25% 50%, #000 50% 75%, var(--fg2) 75%) 0 0 / 5px 5px; }
   .fl .flbox { background: var(--s2); border-radius: 10px; padding: 14px 16px; margin: 14px 0; } .fl .flbox > :last-child { margin-bottom: 0; }
   .fl .flbox button:not(.pri):not(.flrisk) { background: var(--s3); }
   .fl .flbox h3 { margin: 0 0 6px; } .fl .flbox ul { margin: 0 0 10px; padding-left: 18px; } .fl .flbox li { max-width: 76ch; }
@@ -29,7 +33,7 @@
     PRESETS: ["Presets", "#e0647a"], SEQUENCES: ["Sequences", "#9e85c5"], SOUNDS: ["Sounds", "#e0647a"], UPDATER: ["Updater", "#3f8f8a"],
     MAC: ["Chip key", "#8d8d96"], free: ["Free", "#33333a"],
   };
-  const MARK = { change: "will change", now: "being written", written: "written", verified: "written and checked" };
+  const MARK = { change: "will change", now: "being erased and written", written: "written", verified: "written and checked" };
   const MODES = [["backup", "Back up"], ["restore", "Restore"], ["firmware", "Install firmware"]];     /* (the bootloader: Tugboat Flasher itself) */
 
   const el = (tag, attrs = {}, ...kids) => {
@@ -52,14 +56,17 @@
       failed = "";
       window.__TAURI_INTERNALS__.invoke("flash_" + cmd, args).catch((e) => { failed = String(e); draw(); });
     };
+    /* the Tugboat that came with the app, as the firmware to install */
+    const ours = () => window.tugPkg && "tugboat-" + window.tugPkg.replace(/[^A-Za-z0-9.-]/g, "-") + ".fwsc", bundled = () => send("bundled", { name: ours() });
+    let known = false;
     const button = (text, f, cls, off) => el("button", { text, class: cls, disabled: off, onclick: f });
     const choose = (what) => () => send("choose", { what });
 
     const unit = el("div"), map = el("div", { class: "flmap", role: "img" }), legend = el("div", { class: "fllegend" }),
       modes = el("div", { class: "seg", role: "group", "aria-label": "What to do" }), job = el("div"),
-      run = el("div", { "aria-live": "polite" }), log = el("pre"), flash = el("div", {}, map, legend);
-    const cells = Array.from({ length: 256 }, () => map.appendChild(el("i")));
-    const root = el("div", { class: "card fl" }, el("style", { text: CSS }), el("h2", { text: "Whole-flash backup and repair" }), unit, flash,
+      run = el("div", { "aria-live": "polite" }), log = el("pre"), flash = el("div", {}, el("div", { class: "flwrap" }, map), legend);
+    const cells = Array.from({ length: 16 }, () => map.appendChild(el("div"))).flatMap((b) => Array.from({ length: 16 }, () => b.appendChild(el("i"))));
+    const root = el("div", { class: "fl" }, el("style", { text: CSS }), unit, flash,
       modes, job, run, el("details", {}, el("summary", { text: "Log" }), log));
 
     /* a part is made again only when what it shows changed: a button stays the same while the progress runs */
@@ -73,7 +80,7 @@
     function unitPart(d, still) {
       const line = (text) => el("p", { class: "now" }, el("b", { text }));
       if (d) {
-        const bad = d.partial ? "A write was not finished. Keep it switched on and write again, or restore the backup." : d.ok ? "" : "Its firmware: " + d.app;
+        const bad = d.partial ? "A write was not finished. Keep it switched on and install again below, or restore the backup." : d.ok ? "" : "Its firmware: " + d.app;
         return [line(d.model + (s.sim ? " (simulated)" : "") + ", in download mode"),
           p(`Firmware: ${d.firmware} · Bootloader: ${d.bootloader}`, "dim"), bad && p(bad, "flwarn"),
           !d.certain && el("div", { class: "flbox" }, el("h3", { text: "Which model is this?" }),
@@ -87,7 +94,7 @@
       if (s.found) return [line(s.sim ? "A simulated unit is in download mode" : "A unit is in download mode"),
         p("Connecting reads its whole flash and writes nothing." + (MAC ? " macOS asks for an administrator's password, as only an administrator may use this USB mode." : "")),
         el("div", { class: "bar" }, button("Connect", () => send("connect"), "pri", still))];
-      if (s.midi) return [line(s.midi + " is connected and running"),
+      if (s.midi) return [line("The FM-1 is connected and running"),
         p("To back it up or install on it, it has to restart into download mode. The sound stops; save what you are working on first. Nothing is written, and switching it off and on brings it back." + (MAC ? " macOS then asks for an administrator's password." : "")),
         el("div", { class: "bar" }, button("Restart into download mode", () => send("download_mode"), "pri", still))];
       if (s.busy) return [line("Waiting for the unit to restart"), p("This takes up to 20 seconds." + (MAC ? " If macOS asks about a removable volume, choose Allow: that is the unit." : ""))];
@@ -99,7 +106,8 @@
       const boot = Object.keys(s.marks).some((at) => at < 4), kib = plan ? plan.count * 4 : 0, write = plan && plan.kind === "write";
       const name = { backup: "Save a backup", restore: "Restore", firmware: "Install" }[s.mode];
       const out = [
-        file && el("div", { class: "bar" }, button(s.files[file[0]] ? "Choose another" : file[1], () => send("file"), s.files[file[0]] ? "" : "pri", still),
+        s.mode === "firmware" && ours() && s.files.firmware !== ours() && el("div", { class: "bar" }, button("Use Tugboat " + window.tugPkg, bundled, "pri", still)),
+        file && el("div", { class: "bar" }, button(s.files[file[0]] ? "Choose another" : file[1], () => send("file"), s.files[file[0]] || (s.mode === "firmware" && ours()) ? "" : "pri", still),
           el("span", { text: s.files[file[0]] || "" })),
         s.mode === "restore" && el("div", { class: "bar" }, el("label", { class: "flkeep" },
           el("input", { type: "checkbox", checked: s.keepBoot, disabled: still, onchange: choose("keepboot") }), "Keep the bootloader that is on the unit")),
@@ -144,6 +152,11 @@
     function draw() {
       if (!s) return;
       const d = s.device, still = s.busy || s.picking, plan = s.plan;
+      if (!d) known = false;
+      else if (!known && s.phase === "ready" && !still) {   /* it cannot start: what helps is chosen already (nothing is written) */
+        known = true;
+        if (d.certain && (d.partial || !d.ok) && ours()) bundled();
+      }
       if (asking && (!plan || plan.id !== asking || s.phase !== "ready")) asking = 0;
       part(unit, [d, s.phase === "connecting", s.multiple, s.found, s.midi, still, s.busy, s.sim], () => unitPart(d, still));
       flash.hidden = modes.hidden = job.hidden = !d;
@@ -153,13 +166,13 @@
         const title = `${name}, ${hex(i * 4096)}-${hex(i * 4096 + 4095)}${m && ", " + MARK[m]}`;
         if (c.title === title) return;
         c.title = title; c.className = m; c.style.setProperty("--c", color);
-        if (!m) c.removeAttribute("class");
       });
       map.setAttribute("aria-label", "The flash: " + s.regions.map(([r]) => (AREA[r] || [r])[0]).join(", ") + (plan && plan.count ? `. ${plan.count} of 256 sectors change` : ""));
-      part(legend, s.regions, () => s.regions.map(([r]) => {
+      const hatch = !!plan && plan.count > 0;
+      part(legend, [s.regions, hatch], () => [...s.regions.map(([r]) => {
         const [name, color] = AREA[r] || [r, "#33333a"];
         return el("span", {}, el("i", { style: "--c:" + color }), name);
-      }));
+      }), hatch && el("span", {}, el("i", { class: "hatch" }), "Will be erased and written"), el("span", { class: "dim", text: "One square: 4 KiB" })].filter(Boolean));
       part(modes, [s.mode, still], () => MODES.map(([k, t]) => el("button", { text: t, "aria-pressed": String(s.mode === k), disabled: still, onclick: choose(k) })));
       part(job, [s.phase, s.mode, s.files, s.keepBoot, s.last, plan, still, asking, s.recovery], () => jobPart(plan, still));
       const on = s.phase === "connecting" || s.phase === "working";
@@ -172,13 +185,13 @@
     }
 
     host.append(root);
-    /* it starts looking for a unit when it is first seen */
+    /* it starts looking for a unit when its page is first seen */
     new IntersectionObserver((seen, o) => {
       if (!seen.some((e) => e.isIntersecting)) return;
       o.disconnect();
       const to = new window.__TAURI__.core.Channel();
-      to.onmessage = (m) => { s = m; draw(); };
+      to.onmessage = (m) => { s = m; draw(); window.dispatchEvent(new CustomEvent("flstate", { detail: m })); };
       send("watch", { to });
-    }).observe(root);
+    }).observe(host.closest(".panel") || root);
   };
 })();

@@ -120,13 +120,10 @@
   .sidefoot a { color: var(--dim); text-underline-offset: 2px; } .sidefoot a:hover { color: var(--fg); }
 
   .main { min-width: 0; padding: 0 24px 40px 32px; }
-  .top { padding: 24px 0 18px; }
-  .titlebar { display: flex; align-items: baseline; gap: 16px; }
-  #pagetitle { font-size: 28px; line-height: 34px; letter-spacing: -.02em; white-space: nowrap; flex: none; }
-  #status { margin-left: auto; color: var(--dim); text-align: right; min-height: 20px; overflow-wrap: anywhere; max-width: 70%;
-            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  #status.err { color: var(--red); }
-  .trackbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+  .main { padding-top: 24px; } .homebar:not([hidden]) ~ .panel { margin-top: 14px; } #p-install > .card { margin-bottom: 8px; } #p-install.down :is(#in-card, #fldet > summary, #flwhat) { display: none; } #p-install.down #fldet { padding-top: 18px; }
+  #status { position: fixed; left: 50%; bottom: 20px; translate: -50% 0; z-index: 70; max-width: min(560px, calc(100vw - 32px)); padding: 8px 16px; border-radius: 18px; background: var(--s3); color: var(--fg); font-size: 13px; line-height: 19px; box-shadow: 0 8px 26px rgb(0 0 0 / .55); overflow-wrap: anywhere; pointer-events: none; }
+  #status:empty { display: none; } #status.err { background: var(--red); color: #000; }
+  .trackbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
   #trackbtns { gap: 8px; background: none; padding: 0; }
   #trackbtns button { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 0; background: var(--s1); color: var(--fg2);
                       min-width: 150px; max-width: 240px; overflow: hidden; }
@@ -138,14 +135,14 @@
 
   /* ---- the simulator: the FM-1 itself, in a corner of the page; its buttons show when pointed at ---- */
   .sim { position: fixed; left: 0; top: 0; z-index: 60; width: min(270px, 52vw); transform: translate(var(--x, 0), var(--y, 0)); transition: transform .32s cubic-bezier(.2, 1.1, .4, 1); }
-  .sim.drag { transition: none; } .sim.big { width: min(1000px, calc(100vw - 48px)); transition: none; } .simback { position: fixed; inset: 0; z-index: 59; background: rgb(0 0 0 / .92); } .simback[hidden] { display: none; }
+  .sim.big { width: min(1000px, calc(100vw - 48px)); transition: none; } .simback { position: fixed; inset: 0; z-index: 59; background: rgb(0 0 0 / .92); } .simback[hidden] { display: none; }
   .sim.docked:not(.big) { width: 184px; } .app-win .sim.docked:not(.big) { width: 194px; } .sim.docked:not(.big) .simbar { right: 0; left: 0; justify-content: center; } .sim.docked:not(.big) .simbar button { padding: 3px 8px; font-size: 11.5px; } .sim.docked:not(.big) .simbar span { display: none; } .sim.docked:not(.big) #fm1cv { filter: none; }
-  .side { scrollbar-width: none; } .app-win .simslot { bottom: -16px; } .simslot { position: sticky; bottom: -20px; flex: none; height: 152px; display: grid; place-items: center; background: var(--bg); color: var(--dim); font-size: 12.5px; border-radius: 10px; } .simslot[hidden], .simslot:not(.drop) span { display: none; } .simslot.drop { outline: 1px dashed var(--s3); outline-offset: -1px; } .simslot.drop.on { outline: 2px solid var(--trk); color: var(--fg); }
+  .side { scrollbar-width: none; } .app-win .simslot { bottom: -16px; } .simslot { position: sticky; bottom: -20px; flex: none; height: 152px; display: grid; place-items: center; background: var(--bg); color: var(--dim); font-size: 12.5px; border-radius: 10px; } .simslot[hidden] { display: none; }
   .fm1stage { position: relative; } .fm1stage canvas:focus { outline: none; }
   .fm1stage #fm1cv { filter: drop-shadow(0 0 1px rgb(255 255 255 / .5)) drop-shadow(0 8px 18px rgb(0 0 0 / .65)); }
   .sim.big #fm1cv { filter: none; } .sim.big > .simbar { bottom: calc(100% - 34px); }
   .simbar { position: absolute; right: 6px; bottom: 100%; padding-bottom: 6px; display: flex; gap: 4px; align-items: center; font-size: 12px; opacity: 0; transition: opacity .15s; z-index: 1; }
-  .sim[data-top] .simbar { bottom: auto; top: 100%; padding: 6px 0 0; } .sim:hover .simbar, .simbar:focus-within, .sim.big .simbar { opacity: 1; } .sim.drag .simbar { opacity: 0; }
+  .sim:hover .simbar, .simbar:focus-within, .sim.big .simbar { opacity: 1; }
   @media (hover: none) { .simbar { opacity: 1; } }
   .simbar span:empty { display: none; } .simbar span, .simbar button { min-height: 26px; padding: 3px 10px; border-radius: 13px; background: var(--s3); color: var(--fg); line-height: 20px; font-size: 12px; } .simbar span { color: var(--fg2); }
   .simbar button:hover { background: var(--fg); color: #000; } .simbar button[aria-pressed="true"], #simb[aria-pressed="true"] { background: var(--fg); color: #000; }
@@ -156,15 +153,15 @@
   /* the desktop app: this header is the window's title bar */
   .app-win { overscroll-behavior: none; } .app-win body { user-select: none; -webkit-user-select: none; cursor: default; } .app-win :is(input, textarea, pre) { user-select: text; -webkit-user-select: text; } .app-win :is(button, select, summary, label) { cursor: default; }
   .app-win .simback { top: 53px; } .app-win .nav { height: 52px; padding: 0 14px 0 92px; } .app-win .brand svg { width: 112px; } .app-win .nav button { min-height: 32px; padding: 4px 12px; font-size: 13px; }
-  .app-win .side { top: 52px; height: calc(100vh - 52px); padding: 18px 0 16px 14px; } @media (max-width: 860px) { .app-win .side { height: auto; padding: 10px 16px 0; } } .app-win .top { padding-top: 18px; } .app-win h1 { font-size: 22px; line-height: 28px; }
-  .simon .main { padding-bottom: 260px; }
+  .app-win .side { top: 52px; height: calc(100vh - 52px); padding: 18px 0 16px 14px; } @media (max-width: 860px) { .app-win .side { height: auto; padding: 10px 16px 0; } } .app-win .main { padding-top: 18px; }
+  @media (max-width: 860px) { .simon .main { padding-bottom: 260px; } }
   .nodev { padding: 40px 32px; border-radius: 14px; background: var(--s1); } .nodev[hidden] { display: none; } .nodev h2 { margin: 0 0 8px; } .nodev p { margin: 0 0 20px; color: var(--fg2); max-width: 56ch; }
-  .nodev .bar { margin: 0; } .pagesub { margin: 4px 0 0; color: var(--dim); } .pagesub:empty { display: none; }
+  .nodev .bar { margin: 0; }
   @media (max-width: 700px) { .sim.big { width: calc(100vw - 16px); } .sim .simkeys, #simkeysb { display: none; } #simb { font-size: 0; } #simb svg { margin: 0; } .simon #simb { display: none; } }
   .fm1stage canvas { display: block; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
   .fm1stage canvas.fm1lcd { display: none; width: 240px; height: 240px; margin: 4px auto 16px; border-radius: 12px; pointer-events: none; }
   @media (max-width: 700px) { .sim.big canvas.fm1lcd { display: block; } }
-  #fm1boot { margin-bottom: 16px; } #fm1boot .seg { margin: 10px 0; } #fm1needs { max-width: none; } #fm1boot .insteps { margin: 10px 0 16px; }
+  #fm1boot .seg { margin: 10px 0; } #fm1needs { max-width: none; } #fm1boot .insteps { margin: 10px 0 16px; }
   #fm1steps li { color: var(--fg2); padding: 2px 8px; border-radius: 6px; } #fm1steps li.now { color: var(--fg); background: var(--s2); }
   #fm1steps li::marker { color: var(--dim); } #fm1steps li.now::marker { color: var(--accent); font-weight: 700; }
   kbd { font: 600 12px var(--sans); background: var(--s2); border-radius: 5px; padding: 1px 6px; color: var(--fg); }
@@ -180,6 +177,15 @@
   .thsw[aria-pressed="true"] i { outline: 1px solid #000; }
   input[type=color] { width: 44px; height: var(--row); padding: 3px; border: 0; border-radius: var(--r); background: var(--s2); vertical-align: middle; cursor: pointer; }
   .groups { columns: 2 440px; column-gap: 16px; }
+  /* ---- settings: small cards side by side, the master across */
+  #p-settings:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; } #setgroups { display: contents; } #p-settings .card { margin: 0; padding: 14px 18px 16px; } #p-settings .card > h2 { margin-bottom: 12px; font-size: 15px; } #p-settings > :last-child { font-size: 13px; }
+  .card.master { grid-column: 1 / -1; } .msgrid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0 22px; } .mspart h3 { margin: 0 0 8px; font-size: 12.5px; font-weight: 550; color: var(--dim); } .mspic { display: block; width: 100%; height: 96px; margin-bottom: 14px; border-radius: 8px; background: var(--bg); }
+  .mspic path { fill: none; stroke: var(--trk); stroke-width: 2; vector-effect: non-scaling-stroke; } .mspic .fill { stroke: none; fill: var(--trk); opacity: .14; } .mspic .grid { stroke: var(--s3); stroke-width: 1; } .mspart:not(:first-child) .knobs { grid-template-columns: minmax(0, 92px); justify-content: center; }
+  @media (max-width: 640px) { .msgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; } .mspart:first-child { grid-column: 1 / -1; } }
+  details.card { padding: 0 20px; margin-bottom: 8px; } details.card > summary { padding: 14px 0; font-weight: 600; cursor: pointer; } details.card[open] { padding-bottom: 18px; } details.card > p { max-width: 76ch; margin: 0 0 12px; } #in-bar[value="0"], #in-status:empty, #in-log:empty { display: none; } .btnish { color: var(--fg2); text-underline-offset: 3px; margin: 0 8px; }
+  /* ---- the scrollbar: over the page, so that nothing moves when it comes */
+  * { scrollbar-width: none; } ::-webkit-scrollbar { display: none; } :is(.rollbox, .lanebox, .dgrid, .hy) { scrollbar-width: thin; }
+  .sbar { position: fixed; z-index: 90; width: 12px; opacity: 0; pointer-events: none; transition: opacity .2s; touch-action: none; } .sbar.on { opacity: 1; pointer-events: auto; } .sbar i { position: absolute; right: 3px; width: 4px; border-radius: 3px; background: rgb(255 255 255 / .34); transition: width .12s, background .12s; } .sbar:hover i, .sbar.grab i { width: 7px; background: rgb(255 255 255 / .55); }
   /* ---- the racks: units one above the other, their knobs as dials ---- */
   .groups.racks { columns: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
   #rksynth { container: panel / inline-size; } .rack .mods { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; margin-top: 6px; } .mods > .unit { grid-column: span var(--span, 6); }
@@ -205,12 +211,10 @@
   .unit .utabs + .usw { margin-left: 8px; }
   .unit .usw i { position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--fg2); transition: transform .12s; }
   .unit .usw[aria-checked="true"] { background: var(--trk); } .unit .usw[aria-checked="true"] i { transform: translateX(16px); background: #000; }
-  .unit .grip { cursor: grab; color: var(--dim); padding: 6px 2px; line-height: 1; touch-action: none; }
   .unit .mv { display: inline-flex; gap: 2px; } .unit .mv button { min-height: 26px; padding: 2px 7px; background: none; color: var(--dim); } .unit .mv button:hover:not(:disabled) { color: var(--fg); background: var(--s3); }
   .unit .ubody { padding: 4px 14px 16px; }
   .route .arr { color: var(--dim); }
   /* ---- 26.1: the drawer of effects, dragging, HOME's knobs, MAP */
-  .rkbar { margin: 4px 8px 0; min-height: 30px; font-size: 13px; justify-content: space-between; } .rkreset { min-height: 28px; padding: 3px 12px; font-size: 12.5px; }
   .slot0 { border: 1px dashed var(--s3); background: none; color: var(--fg2); min-height: 46px; margin-top: 6px; }
   .dial { display: none; }
   .dials .knobs { grid-template-columns: repeat(4, minmax(0, 92px)); gap: 26px 12px; justify-content: space-evenly; }
@@ -234,7 +238,7 @@
   .route .x { padding: 2px; min-height: 28px; background: none; color: var(--dim); font-size: 18px; }
   .vgap { height: 14px; }
   .units { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-items: start; margin-top: 14px; }
-  .units .unit { height: 100%; } .units .unit.full { grid-column: 1 / -1; } .units .unit.off .knobs { opacity: .4; }
+  .units .unit { height: 100%; } .units .unit.full { grid-column: 1 / -1; } .units .unit.off .knobs, .mods .unit.off .ubody { opacity: .4; }
   .unit header select { width: auto; margin-left: auto; min-height: 32px; } .unit header select + .tog, .unit header .tog + .tog { margin-left: 0; }
   .route.via { grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr) 16px minmax(0, 1fr) 84px 30px; }
   .tog { min-height: 30px; padding: 4px 10px; font-size: 12.5px; } .tog[aria-pressed="true"] { background: var(--trk); color: #000; }
@@ -335,26 +339,26 @@
   .f-organ { --pan: #1c130e; --ink2: #c8a37a; --line2: rgb(200 163 122 / .4); --lit: #ffe9c8; --sw: #6b1f1a; --swi: #fff; }
   #rkpatch:not(:has(> :not([hidden]))) { display: none; } #rkpatch { margin: 4px 0 10px; } #rkpatch > .card { margin: 0; background: #0c0d0f; border-radius: 12px; } #rkpatch .units { margin-top: 0; } #rkpatch .units + .bar, #rkpatch .units + div { margin-top: 14px; } #rkpatch .units > .unit:last-child:nth-child(odd) { grid-column: 1 / -1; }
   @media (max-width: 560px) { .face .ubody { padding-left: 10px; padding-right: 10px; } .face { --d: 52px; } .rack .face .knobs { gap: 22px 2px; } .face .knob .seg { gap: 2px; } .face .knob .seg button { min-width: 20px; padding: 0 2px; font-size: 10px; } .face .knob.sw .seg button .ic { width: 14px; height: 14px; } .hero .uname { font-size: 17px; } .tog + .boat { display: none; } }
-  .drawer { background: #0c0d0f; border-radius: 12px; padding: 10px 14px 14px; margin-bottom: 10px; } .drawer .rkh { display: flex; align-items: center; min-height: 34px; margin: 0 0 4px; } .drawer .rkh h3 { margin: 0; } .pickb { margin-left: auto; min-height: 30px; padding: 3px 12px; font-size: 13px; } .pickb[hidden] { display: none; }
-  .shelf { display: grid; gap: 12px; } .sgroup { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 0 10px; } .sgroup:not(:has(h4)) { grid-template-columns: minmax(0, 1fr); } .sgroup h4 { margin: 12px 0 0; font-size: 12.5px; line-height: 16px; font-weight: 550; color: var(--dim); } .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(182px, 1fr)); gap: 6px; }
-  .tile { position: relative; min-height: 46px; padding: 5px 12px 6px; border-radius: 8px; display: flex; align-items: center; gap: 11px; text-align: left; background: var(--s1); color: var(--fg); font-size: 13.5px; line-height: 17px; font-weight: 600; } .tile .ei { width: 24px; height: 24px; color: var(--fg2); } .tile > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tile small { display: block; font-size: 11.5px; line-height: 14px; font-weight: 450; color: var(--dim); }
-  .tile:hover:not(:disabled, [aria-pressed="true"]) { background: var(--s2); } .tile[aria-pressed="true"] { background: var(--trk); color: #000; } .tile[aria-pressed="true"] :is(.ei, small) { color: rgb(0 0 0 / .72); }
-  .shelf:has(.chk) .tile[aria-pressed="true"] { background: var(--s2); color: var(--fg); } .shelf:has(.chk) .tile[aria-pressed="true"] :is(.ei, small) { color: var(--fg2); } .shelf:has(.chk) .tile[aria-pressed="false"] { opacity: .6; }
+  .drawer { position: relative; background: #0c0d0f; border-radius: 12px; padding: 12px; margin-bottom: 6px; } .pickb { position: absolute; right: 12px; top: 8px; min-height: 24px; padding: 1px 10px; border-radius: 12px; font-size: 12px; } .pickb[hidden] { display: none; }
+  .drawer { container: shelf / inline-size; } .shelf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 8px; align-items: start; } .sgroup, .tiles { display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); } .sgroup h4 { margin: 0 0 4px 10px; font-size: 12.5px; line-height: 16px; font-weight: 550; color: var(--dim); } @container shelf (max-width: 760px) { .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tile { position: relative; min-height: 42px; padding: 4px 10px 5px; border-radius: 8px; display: flex; align-items: center; gap: 11px; text-align: left; background: var(--s1); color: var(--fg); font-size: 13.5px; line-height: 17px; font-weight: 600; } .tile .ei { width: 24px; height: 24px; color: var(--fg2); } .tile .ic { width: 20px; height: 20px; margin: 0 2px; color: var(--fg2); flex: none; } .tile[data-at]::after { content: attr(data-at); margin-left: auto; font-size: 12px; font-weight: 700; } .tile > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tile small { display: block; font-size: 11.5px; line-height: 14px; font-weight: 450; color: var(--dim); }
+  .tile:hover:not(:disabled, [aria-pressed="true"]) { background: var(--s2); } .tile[aria-pressed="true"] { background: var(--trk); color: #000; } .tile[aria-pressed="true"] :is(.ei, .ic, small) { color: rgb(0 0 0 / .72); }
+  .shelf:has(.chk) .tile[aria-pressed="true"] { background: var(--s2); color: var(--fg); } .shelf:has(.chk) .tile[aria-pressed="true"] :is(.ei, .ic, small) { color: var(--fg2); } .shelf:has(.chk) .tile[aria-pressed="false"] { opacity: .6; }
   .chk { margin-left: auto; width: 20px; height: 20px; flex: none; border-radius: 5px; border: 1.5px solid var(--dim); display: grid; place-content: center; } .tile[aria-pressed="true"] .chk { background: var(--trk); border-color: var(--trk); } .tile[aria-pressed="true"] .chk::after { content: ""; width: 9px; height: 5px; border: solid #000; border-width: 0 0 2.5px 2.5px; rotate: -45deg; translate: 0 -1.500px; }
   .pickbar { display: flex; align-items: center; gap: 12px; margin-top: 14px; } .pickbar[hidden] { display: none; } .pickbar .modmeter { flex: 1; margin: 0; } .modmeter .over { background: var(--red); }
-  @media (max-width: 760px) { .sgroup { grid-template-columns: minmax(0, 1fr); gap: 6px; } .sgroup h4 { margin: 0; } .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pickbar { flex-wrap: wrap; } .pickbar .modmeter { flex: 1 0 100%; } }
+  @media (max-width: 760px) { .pickbar { flex-wrap: wrap; } .pickbar .modmeter { flex: 1 0 100%; } } @media (max-width: 480px) { .drawer { padding: 10px 8px; } .tile { gap: 7px; padding: 4px 7px 5px; font-size: 13px; } .tile .ei { width: 20px; height: 20px; } }
   /*FACES-END*/
   #p-sound[data-view="sound"] #rkfx, #p-sound[data-view="effects"] :is(#rksynth, #groups > .group) { display: none; }
-  #p-sound:not([data-view="sound"], [data-view="effects"]) :is(#rkfx, #rkengines, #rkpatch, .hero) { display: none; } #p-sound:is([data-view="keys"], [data-view="arp"]) .rkbar { display: none; } #rksynth > h2 { display: none; }
+  #p-sound:not([data-view="sound"], [data-view="effects"]) :is(#rkfx, #rkengines, #rkpatch, .hero) { display: none; }
   #p-sound[data-view="sound"] .mods > :not([data-view="sound"]), #p-sound[data-view="env"] .mods > :not([data-view="env"]), #p-sound[data-view="lfo"] .mods > :not([data-view="lfo"]), #p-sound[data-view="keys"] .mods > :not([data-view="keys"]), #p-sound[data-view="arp"] .mods > :not([data-view="arp"]) { display: none; }
   .part { position: relative; display: grid; gap: 10px; } .part .cap { font-size: 10px; line-height: 12px; letter-spacing: .08em; font-weight: 650; color: var(--dim); display: flex; align-items: center; gap: 8px; } .part .cap::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
   /* the effects: the layouts, the wiring, the four slots */
-  #rkfx { container: fx / inline-size; } #rkfx > h2 { display: none; } .fxtop .ubody { padding: 4px 18px 16px; }
-  .fxlays { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  #rkfx { container: fx / inline-size; } .fxtop .ubody { padding: 4px 18px 16px; }
+  .fxlays { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin-top: 10px; } .fxlays svg { max-width: 100%; }
   .fxlays button { display: grid; gap: 6px; justify-items: center; align-content: start; padding: 10px 6px; background: var(--s1); color: var(--dim); font-size: 12px; line-height: 15px; font-weight: 500; min-height: 0; border-radius: 8px; white-space: normal; text-align: center; }
   .fxlays button:hover { color: var(--fg); } .fxlays button[aria-pressed="true"] { background: var(--trk); color: #000; }
   .fxmini { width: 100%; max-width: 92px; height: 48px; } .fxmini rect { fill: currentColor; } .fxmini path, .fxwire path { fill: none; stroke: currentColor; stroke-width: 1.5; vector-effect: non-scaling-stroke; } .fxmini path.back { stroke-dasharray: 3 2; }
-  .fxmap { position: relative; height: 200px; margin: 10px 44px 8px; color: var(--dim); } .fxwire { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .fxmap { position: relative; height: 184px; margin: 0 44px; color: var(--dim); } .fxwire { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .fxmap .io { position: absolute; top: 50%; font-size: 12px; line-height: 16px; translate: 0 -50%; } .fxmap .in { right: calc(100% + 6px); } .fxmap .out { left: calc(100% + 6px); }
   .fxbox { position: absolute; width: 17%; height: 40px; translate: 0 -50%; padding: 0 10px; display: flex; align-items: center; gap: 8px; background: var(--s3); color: var(--fg); border-radius: 8px; font-size: 13.5px; font-weight: 600; cursor: grab; user-select: none; -webkit-user-select: none; min-height: 0; touch-action: manipulation; }
   .fxbox span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fxbox b, .fxnum { color: var(--trk); font-weight: 700; } .fxbox.empty { background: var(--s2); box-shadow: inset 0 0 0 1px var(--s3); color: var(--dim); } .fxbox.empty b { color: inherit; } .fxbox.off span { opacity: .5; }
@@ -364,8 +368,7 @@
   .fxcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .fxcard header select { margin-left: 0; min-width: 0; flex: 1; max-width: 240px; } .fxcard .usw { margin-left: auto; } .fxnum { font-size: 17px; } .fxcard.off .knobs { opacity: .5; }
   @container fx (max-width: 900px) { .fxlays { grid-template-columns: repeat(5, minmax(0, 1fr)); } } @container fx (max-width: 640px) { .fxcards { grid-template-columns: minmax(0, 1fr); } }
   @container fx (max-width: 520px) { .fxlays { grid-template-columns: repeat(3, minmax(0, 1fr)); } .fxtop .ubody { padding: 4px 10px 14px; } .fxmap { margin: 14px 0 26px; } .fxmap .io { top: 100%; translate: 0 4px; } .fxmap .in { right: auto; left: 0; } .fxmap .out { left: auto; right: 0; } .fxbox { width: 22%; margin-left: -2.5%; padding: 0 3px; flex-direction: column; justify-content: center; gap: 0; font-size: 11px; line-height: 14px; } .fxbox span { max-width: 100%; } .fxbox small { display: none; } }
-  .unit[data-grab] > header, .tile, .kl { user-select: none; -webkit-user-select: none; } .unit[data-grab] > header { cursor: grab; }
-  .unit .grip { background: none; min-height: 32px; padding: 4px; font-size: 15px; } .unit .grip:hover { color: var(--fg); background: none; }
+  .fxcard > header, .tile, .kl { user-select: none; -webkit-user-select: none; } .fxcard:not(.empty) > header, .tile[data-fx] { cursor: grab; } .fxgone { color: var(--orange); margin: 14px 0 0; }
   .unit[hidden] { display: none; }
   .unit .x1 { background: none; min-height: 28px; padding: 2px 8px; color: inherit; opacity: .6; } .unit .x1:hover { background: rgb(0 0 0 / .2); opacity: 1; }
   .unit.hey { animation: hey .9s; } @keyframes hey { 30% { filter: brightness(1.35); } }
@@ -393,9 +396,8 @@
   .pres button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pres .ei { opacity: .7; } #sndlist h3 small { color: var(--dim); font-weight: 500; }
   .chips[hidden] { display: none; } .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; } .chips button { flex: none; min-height: 30px; padding: 4px 13px; border-radius: 15px; background: var(--s2); color: var(--fg2); } .chips button[aria-pressed="true"] { background: var(--fg); color: #000; } @media (max-width: 560px) { .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -18px; } .pres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .sounds #libsec > .card { background: none; padding: 0; } .sndhead { margin: 0 0 14px; }
-  .homebar + .modsync + .top, .top { padding-top: 18px; }
   #sndlist + .bar { margin: 18px 0 0; }
-  .stools { display: flex; gap: 2px; flex: none; } .stools[hidden] { display: none; } .stools button { position: relative; width: 34px; padding: 0; background: none; color: var(--fg2); } .stools button .ic { margin: 0; } .stools button:hover:not(:disabled), .stools button[aria-expanded="true"] { background: var(--s2); color: var(--fg); } .stools button[aria-pressed="true"] { background: var(--trk); color: #000; }
+  .stools { display: flex; gap: 2px; flex: none; } .stools[hidden] { display: none; } .stools button { position: relative; width: 34px; padding: 0; background: none; color: var(--fg2); } .stools button .ic { margin: 0; } #stundo, #stredo { width: auto; padding: 0 9px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; } @media (max-width: 1100px) { #stundo, #stredo { width: 34px; padding: 0; font-size: 0; gap: 0; justify-content: center; } } .stools button:hover:not(:disabled), .stools button[aria-expanded="true"] { background: var(--s2); color: var(--fg); } .stools button[aria-pressed="true"] { background: var(--trk); color: #000; }
   .stools .edited::after { content: ""; position: absolute; right: 4px; top: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--trk); }
   .sounds.stmore { width: min(560px, calc(100vw - 24px)); } .stmore h3 { margin: 16px 0 8px; font-size: 14px; } .stmore > h3:first-of-type { margin-top: 0; } .stmore .stnarrow { display: none; } #stdiff td { font-variant-numeric: tabular-nums; }
   .arm { outline: 2px solid var(--trk); outline-offset: -2px; border-radius: 10px; } .dgval .hslot, .dgval .mac { outline: 1px dashed var(--trk); outline-offset: -1px; border-radius: 10px; }
@@ -810,8 +812,8 @@
   </div>
   <!-- the sound's own tools, for every page: undo / redo, compare with the sound as loaded; under …: randomize, A / B and morph, what changed -->
   <div class="stools" id="sndtools" hidden>
-    <button type="button" id="stundo" data-t-label="stUndo" data-ic="arrow_undo"></button>
-    <button type="button" id="stredo" data-t-label="stRedo" data-ic="arrow_redo"></button>
+    <button type="button" id="stundo" data-ic="arrow_undo" data-t="stUndoB"></button>
+    <button type="button" id="stredo" data-ic="arrow_redo" data-t="stRedoB"></button>
     <button type="button" id="stcmp" data-t-label="stCompare" data-ic="arrow_compare" aria-pressed="false"></button>
     <button type="button" id="stmoreb" data-t-label="stTitle" data-ic="symbol_more" aria-haspopup="dialog" aria-expanded="false" aria-controls="stmore"></button>
   </div>
@@ -894,6 +896,7 @@
         </div>
       </div>
 </div>
+<div id="status" role="status" aria-live="polite"></div>
 <div class="mapsay" id="mapsay" role="status" hidden><span></span><button type="button" class="map" id="mapstop" data-t="hmDone"></button></div>
 <div class="simback" id="simback" hidden></div>
 <aside class="sim" id="sim" aria-label="Simulated FM-1" hidden>
@@ -930,18 +933,15 @@
       <!--DL--><a id="offline" href="tugboat-editor.html" download="tugboat-editor.html" data-t="offline"></a><!--/DL-->
       <a href="../../#credits">Credits and licences</a>
     </div>
-    <div class="simslot" id="simslot" hidden><span data-t="simDrop"></span></div>
+    <div class="simslot" id="simslot" hidden></div>
   </aside>
 
   <main class="main">
     <!-- 26.1: HOME's four knobs, over every page -->
     <div class="homebar" id="homebar" hidden><kbd data-t-label="hmNote">HOME</kbd><div class="hslots dials" id="homeslots"></div></div>
     <div class="modsync" id="modsync" role="status" hidden><span></span><progress max="1" value="0"></progress><button type="button" class="pri" hidden></button></div>
-    <header class="top">
-      <div class="titlebar"><h1 id="pagetitle"></h1><div id="status" role="status" aria-live="polite"></div></div>
-      <p class="pagesub" id="pagesub"></p>
-      <div class="trackbar" id="trackbar" hidden><span class="dim" data-t="track"></span><span class="seg" id="trackbtns" role="group"></span></div>
-    </header>
+    <h1 id="pagetitle" class="vh"></h1>
+    <div class="trackbar" id="trackbar" hidden><span class="dim" data-t="track"></span><span class="seg" id="trackbtns" role="group"></span></div>
     <p class="hint" id="hint" hidden></p>
     <div class="nodev" id="nodev" hidden>
       <h2 data-t="ndTitle"></h2>
@@ -1185,8 +1185,7 @@
       <div class="groups dials" id="setgroups"></div>
       <!-- Tugboat 0.9: the TUNING (firmware protocol v14): kept with the FM-1's settings -->
       <div class="card" id="tupanel" hidden>
-        <h2 data-t="tuTitle" data-ic="ui_knob"></h2>
-        <p class="dim" data-t="tuHelp"></p>
+        <h2 data-t="tuTitle" data-ic="symbol_tuning"></h2>
         <p class="bar"><label><span data-t="tuSystem"></span> <select id="tusys"></select></label>
           <label><span data-t="tuRoot"></span> <select id="turoot"></select></label>
           <label id="tua4box" hidden>A4 <input type="number" id="tua4" min="400" max="480" step="1" style="width:5em"> Hz</label>
@@ -1202,9 +1201,7 @@
       </div>
       <div class="card" id="thcard" hidden>
         <h2 data-t="thTitle" data-ic="symbol_drop"></h2>
-        <p data-t="thHelp"></p>
         <p class="bar" id="thlist" role="group"></p>
-        <h3 data-t="thOwn"></h3>
         <p class="bar"><label><input type="color" id="tha"> <span data-t="thA"></span></label>
           <label><input type="checkbox" id="thtwo"> <span data-t="thTwo"></span></label>
           <label id="thbbox"><input type="color" id="thb"> <span data-t="thB"></span></label></p>
@@ -1220,51 +1217,43 @@
     </section>
 
     <section class="panel" id="p-install" data-tab="install" hidden>
-      <div class="card">
-        <h2 data-ic="symbol_download">Install Tugboat</h2>
-        <!--BANNER-->
-        <p class="dim" id="in-ver">Synthesizer firmware for the M-VAVE FM-1. Takes about a minute.</p>
-        <ol class="insteps">
-          <li><b>Back up first.</b> Already running Tugboat, Clipper or SLOOP? Save your sounds: <a href="#projects">backup</a>.</li>
-          <li><b>Plug in the FM-1.</b> A USB data cable, straight into the computer. Chrome or Edge.</li>
-          <li><b>Press install.</b> Keep the cable in until it says done.</li>
-        </ol>
-        <p class="bar"><button id="in-go" class="pri" disabled>Install</button></p>
+      <div class="card" id="in-card">
+        <h2 data-ic="symbol_download" id="in-now">Install Tugboat</h2>
+        <p id="in-say">Connect the FM-1 with a USB data cable and press Install. Leave the cable in until it says Done, about a minute.</p>
+        <p class="bar" id="in-bar0"><button id="in-go" class="pri" disabled>Install</button> <button id="in-copy" hidden>Save a full copy first</button> <a class="btnish" id="in-bak" href="#projects">Back up your sounds first</a></p>
         <progress id="in-bar" max="100" value="0"></progress>
         <p id="in-status"></p>
         <pre id="in-log" class="dim"></pre>
+        <!--BANNER-->
       </div>
-      <div id="flasher"></div>
-      <div class="card">
-        <h2>Go back to the official firmware</h2>
-        <p class="dim" data-it="stockHelp"></p>
-        <p class="dim"><a href="https://www.m-vave.com/download" target="_blank" rel="noopener">www.m-vave.com/download</a></p>
+      <details class="card" id="fldet" hidden>
+        <summary>Full copy, restore and repair</summary>
+        <p class="dim" id="flwhat">A copy of everything on the FM-1, to go back to exactly this. The way in, too, when it no longer starts.</p>
+        <div id="flasher"></div>
+      </details>
+      <details class="card">
+        <summary>Go back to the official firmware</summary>
+        <p class="dim"><span data-it="stockHelp"></span> <a href="https://www.m-vave.com/download" target="_blank" rel="noopener">m-vave.com/download</a></p>
         <p class="dim" data-it="stockBackup"></p>
         <p><label><input id="in-stock-saved" type="checkbox"> <span data-it="stockSaved"></span></label></p>
-        <p><label><span data-it="stockFile"></span><br><input id="in-stock-file" type="file" accept=".fwsc"></label></p>
-        <p class="bar"><button id="in-stock-go" disabled data-it="stockGo"></button></p>
-        <p class="dim" data-it="back"></p>
-      </div>
-      <div class="card">
-        <h2>If something goes wrong</h2>
-        <p class="dim">Leave the FM-1 switched on until it is finished. If an install stops: replug the cable and press Install again.</p>
-        <p class="dim">You can practise it on the simulator first: see the end of this page.</p>
-        <p class="dim">FM-1 won't start at all? Hold OCT− while switching it on for USB rescue. If that fails, recovery needs a
-          <a href="https://github.com/kurogedelic/FM-1-transporter" target="_blank" rel="noopener">Transporter</a>.</p>
-        <p class="dim">Custom firmware, no warranty: use it at your own risk.</p>
-      </div>
-      <div class="card" id="fm1boot" hidden>
-        <h3>When it won't start: practise on the simulator, then on yours</h3>
-        <div class="seg" id="fm1lessons" role="group" aria-label="Lesson"></div>
+        <p class="bar"><input id="in-stock-file" type="file" accept=".fwsc" aria-label="The official FM-1.fwsc"> <button id="in-stock-go" disabled data-it="stockGo"></button></p>
+      </details>
+      <details class="card" id="fm1boot" hidden>
+        <summary>It won't start, or an install was cut off</summary>
+        <p class="dim">Replug the cable and press Install again. If that fails, choose what fits:</p>
+        <div class="seg" id="fm1lessons" role="group" aria-label="What to do"></div>
         <p class="dim" id="fm1needs"></p>
         <ol class="insteps" id="fm1steps"></ol>
         <div class="acts bar">
-          <button id="fm1show" class="pri">Show me</button>
+          <button id="fm1show" class="pri">Show me on the simulator</button>
           <button id="fm1flash" class="pri" hidden>Install</button>
           <button id="fm1restart">Restart</button>
           <span class="dim" id="fm1bootsay" role="status"></span>
         </div>
-      </div>
+        <p class="dim">Nothing helps? It can be repaired with a <a href="https://github.com/kurogedelic/FM-1-transporter" target="_blank" rel="noopener">Transporter</a>, a small USB adapter.</p>
+      </details>
+    </section>
+
     </section>
 
   </main>
@@ -1332,7 +1321,7 @@ const CMD = { INFO: 1, GET: 2, SET: 3, DUMP: 4, DESC: 5, STEP_GET: 6, STEP_SET: 
   TUNE_GET: 95, TUNE_PUT: 96,                        /* v14 (Tugboat 0.9): the TUNING (a Scala scale) */
   THEME: 104,                                        /* 26.1: the screen's colours */
   BT: 105, HOME: 106,                                /* 26.1: Bluetooth, what HOME's knobs turn (caps bits 1 and 2) */
-  RESTART: 98,                                       /* 26.1: the FM-1 restarts (its modules changed) */
+  RACK: 107, RESTART: 98,                                       /* 26.1: the FM-1 restarts (its modules changed) */
   MOD_LIST: 110, MOD_BEGIN: 111, MOD_DATA: 112, MOD_END: 113, MOD_DEL: 114, MOD_GET: 115, MOD_WIPE: 116 };   /* modules (INFO's caps bit 0) */
 /* v7: the parameters a step can lock (firmware seq.c p_lockable: the sound, not the sequencer / arp / key / voice
    mode); ids as core.h: LEVEL .. LFO dests, GATE, the sends, GLIDE, PAN, DETUNE, the SLICER, the engine's 8 (from pe0:
@@ -1609,6 +1598,7 @@ const parse = {
     return o;
   },
   [CMD.RESTART](a) { return { rc: a[0] }; },
+  [CMD.RACK](a) { const r = new Reader(a), m = () => u35dec(r) >>> 0; return { rc: r.b(), eng: m(), engOff: m(), fx: m(), fxOff: m() }; },
   [CMD.MOD_WIPE](a) { return { rc: a[0], sector: a[1] }; },
 };
 
@@ -1723,6 +1713,8 @@ const req = {
   modDel: (page) => [CMD.MOD_DEL, [page & 0x7F, (page >> 7) & 0x7F]],
   modGet: (page, off, n) => [CMD.MOD_GET, [page & 0x7F, (page >> 7) & 0x7F, ...u35enc(off), n & 0x7F, (n >> 7) & 0x7F]],
   restart: () => [CMD.RESTART, []],
+  /* what is built in and taken off (INFO's caps bit 3): bits by number; nothing given: only read */
+  rack: (eng, fx) => [CMD.RACK, eng == null ? [] : [...u35enc(eng), ...u35enc(fx)]],
   modWipe: (sector) => [CMD.MOD_WIPE, [sector & 0x7F]],
 };
 
@@ -3708,11 +3700,20 @@ function makeMockDevice(opt = {}) {
       case CMD.INFO:
         s(opt.legacy ? "FELUCCA 0.4 BETA (MOCK)" : opt.v3 ? "FELUCCA 0.8 (MOCK)" : (opt.tugboat ? "FELUCCA TUGBOAT 0.2 (MOCK)" : "FELUCCA SLOOP 2.0 (MOCK)")); b(ENG.length); b(P_COUNT); b(G_COUNT); b(NSTEP); b(P_E0);
         if (mods) mods.start();                       /* (a connect counts as a power-on) */
-        ENG.forEach((e, i) => s(mods ? mods.engine(i, e.name) : e.name));
+        ENG.forEach((e, i) => s(st.rack && st.rack.e >> i & 1 ? "MISSING" : mods ? mods.engine(i, e.name) : e.name));
         if (!opt.legacy) b(NTRK);
         if (v5) b(opt.noBackup ? 5 : opt.v7 ? 7 : opt.v8 ? 8 : opt.v9 ? 9 : opt.tugboat ? (JU_E >= 0 ? (opt.tugboat === "0.8" ? 13 : 17) : FX_E >= 0 ? 12 : 11) : 10);   /* v10: SYN kits (v9: FM6 patches, v8: fill conditions, v7: nudges and locks, v6: backup) */
-        if (mods || (opt.tugboat && opt.tugboat !== "0.8" && !opt.noTheme)) b((mods ? 1 : 0) | (opt.tugboat && opt.tugboat !== "0.8" && !opt.noTheme ? 6 : 0));
+        if (mods || (opt.tugboat && opt.tugboat !== "0.8" && !opt.noTheme)) b((mods ? 1 : 0) | (opt.tugboat && opt.tugboat !== "0.8" && !opt.noTheme ? 14 : 0));
         break;
+      case CMD.RACK: {
+        if (!opt.tugboat || opt.tugboat === "0.8" || opt.noTheme) return null;
+        st.rack = st.rack || { e: 0, f: 0 };
+        const fx = (1 << 22) - 2, all = ((2 ** ENG.length) - 1) & ~(mods ? 1 << 5 | 1 << 7 | 0xF << 23 : 0), rd = new Reader(a), bad = a.length !== 0 && a.length !== 10;
+        const e = a.length === 10 ? u35dec(rd) : 0, f = a.length === 10 ? u35dec(rd) : 0, no = bad || (e & ~all) !== 0 || (f & ~fx) !== 0;
+        if (a.length && !no) st.rack = { e, f };
+        b(no ? 1 : 0); out.push(...u35enc(all), ...u35enc(st.rack.e), ...u35enc(fx), ...u35enc(st.rack.f));
+        break;
+      }
       case CMD.RESTART:
         b(0);
         break;
@@ -5556,11 +5557,11 @@ for (const e of document.querySelectorAll("[data-ic]:not([data-t])")) e.prepend(
 const TEXT = {
   en: {
     connect: "Connect", disconnect: "Disconnect", mock: "Simulator", connectReal: "Connect an FM-1",
-    sim: "Simulator", simStart: "Use the simulator", simKeys: "Keys", simOff: "Turn off", simDrop: "Drop it here", sndKinds: ["Bass", "Keys", "Organ", "Pads", "Leads", "Plucks and bells", "Stabs", "Effects and noise", "My sounds"], sndAll: "All", sndSort: "Sort", sndByKind: "Kind", sndBySynth: "Synth", sndByName: "Name", sndOnDev: "stored on the FM-1", simBig: "Enlarge", simSmall: "Shrink", simFail: "The simulator failed to start: ",
+    sim: "Simulator", simStart: "Use the simulator", simKeys: "Keys", simOff: "Turn off", sndKinds: ["Bass", "Keys", "Organ", "Pads", "Leads", "Plucks and bells", "Stabs", "Effects and noise", "My sounds"], sndAll: "All", sndSort: "Sort", sndByKind: "Kind", sndBySynth: "Synth", sndByName: "Name", sndOnDev: "stored on the FM-1", simBig: "Enlarge", simSmall: "Shrink", simFail: "The simulator failed to start: ",
     ndTitle: "No FM-1 connected", ndText: "Connect yours with a USB data cable.", ndNoMidiT: "Try it on the simulator", ndNoMidi: "The simulator is the real firmware in this window, with sound. A real FM-1 cannot be connected here: this browser has no MIDI (Safari has none, on any device). For that, open this page in Chrome or Edge, on a computer or an Android phone.", ndSim: "Connect yours with a USB data cable. Or use the simulator: the real firmware in this window, with sound.",
-    subSound: "Which synth plays, and its own controls.", subEffects: "Four effects, and how the sound goes through them.", subLibrary: "Your own sounds: kept on this computer, or on the FM-1.",
+    subLibrary: "Your own sounds: kept on this computer, or on the FM-1.",
     sound: "Sound", engine: "Synth", presets: "Presets", preset: "Preset", prPrev: "The sound before", prNext: "The next sound", initSound: "Init sound",
-    stTitle: "More: randomize, morph, what changed", stRandomH: "Randomize", stMorphH: "Two versions, and between them", stDiffH: "What changed", stUndo: "Undo", stRedo: "Redo", stCompare: "Compare with original", stSetA: "Store A", stSetB: "Store B",
+    stTitle: "More: randomize, morph, what changed", stRandomH: "Randomize", stMorphH: "Two versions, and between them", stDiffH: "What changed", stUndoB: "Undo", stRedoB: "Redo", stUndo: "Undo", stRedo: "Redo", stCompare: "Compare with original", stSetA: "Store A", stSetB: "Store B",
     stAB: "Toggle A / B", stMorph: "Morph A → B", stScope: "Part", stAmt: "Amount", stRandom: "Randomize",
     stNoDiff: "nothing changed", stScopes: ["Engine", "Envelopes", "Modulation", "Effects", "All"],
     stCmpOn: "Comparing: the sound as loaded", stCmpOff: "Back to your edits",
@@ -5663,9 +5664,9 @@ const TEXT = {
     msHelp: "Paint over the bars. Use a lane in the matrix as SEQ1 to SEQ4.",
     msShape: "Fill the lane with a shape",
     lyTitle: "Layer", lyHelp: "LAYER: both sounds on every key. SPLIT: this one below the split key. MULTI: on its own MIDI channel. Choose its sound on the FM-1: EDIT, LAYER.",
-    tuTitle: "Tuning", tuHelp: "For every sound. USER is a scale of your own from a Scala .scl file, up to 48 notes.",
-    thTitle: "Screen colours", thHelp: "The colours of the FM-1's screen. On the FM-1: hold GLO, press white key 7, KNOB 1.",
-    thOwn: "Your own (CUSTOM)", thA: "colour: what you can turn", thTwo: "choose a second one too", thB: "second colour: where you are",
+    tuTitle: "Tuning",
+    thTitle: "Screen colours",
+    thOwn: "Your own (CUSTOM)", thA: "Your own colour", thTwo: "and a second one", thB: "for where you are",
     thKeep: "Keep as CUSTOM", thCancel: "Cancel", thLight: "Make it lighter", thShown: "The FM-1 shows it now. Not kept yet.",
     thDark: "Too dark to read on black. Contrast (it needs 4.5):", thKept: "Kept on the FM-1 as CUSTOM.",
     tuSystem: "Scale", tuRoot: "Root", tuLoad: "Load a .scl", tuBad: "Not a scale the FM-1 takes (.scl, 1..48 notes, rising, inside the period):", tuUser: "USER scale:",
@@ -5721,20 +5722,26 @@ const TEXT = {
     rkSynth: "Synth", rkSynthNote: "one sound", rkFx: "Effects", rkFxNote: "saved with the sound", rkPlaying: "Playing", rkMacros: "Macros",
     rkEnvs: "Envelopes", rkLfos: "LFOs", rkTo: "To", rkCtl: "Controllers", rkMx: "Matrix", rkMseq: "Mod sequencer",
     rkVoice: "Voice", rkPlay: "Play", rkUni: "Unison", rkMix: "Mix", rkDrive: "Drive", rkInsert: "Insert", rkFilter: "Filter", rkCho: "Chorus", rkDly: "Delay",
-    rkRev: "Reverb", rkMaster: "Master", rkMasterNote: "after everything, for all sounds", rkSnd: "Synth", rkSndNote: "the sound comes in here", rkJin: "in", rkJout: "out", rkJloop: "loop in",
+    rkRev: "Reverb", rkMaster: "Master", rkMasterNote: "after everything, for every sound",
+    msEq: "Equalizer and DJ filter", msComp: "Compressor", msLofi: "Lo-fi", msLow: "Low", msMid: "Mid", msHigh: "High", msFilt: "DJ filter", msAmt: "Amount", stTime: "Tempo and tuning", stMidi: "MIDI", rkSnd: "Synth", rkSndNote: "the sound comes in here", rkJin: "in", rkJout: "out", rkJloop: "loop in",
     fxSlot: "Effect", fxLayout: "Layout", fxLayNote: "how the four effects are wired", fxIn: "synth", fxOut: "out", fxTaken: "in {n}", fxSwap: "{a} and {b} change places",
     fxEmpty: "Empty. The sound goes straight through. Pick an effect above.",
     fxLays: ["One after another", "Side by side", "1 into 2, 3, 4", "1, 2, 3 into 4", "Two pairs", "1, 2, then 3 + 4", "1 + 2, then 3, 4", "1, 2 + 3, 4", "Loop: 2, 3", "Loop: 2, 3, 4"],
     fxMode: "Mode", fxModes: ["Insert", "Send", "Bypass"], fxModeSay: ["The sound goes through it. Mix: from dry to effect only.", "The sound passes as it is, the effect is added to it. Mix: how much.", "Off: the sound passes."],
     fxFbNote: "How much of the end goes round again.", fxSets: "Effect sets", fxPick: "Effect set…", fxYours: "Yours", fxSave: "Save as…", fxName: "A name for these effects", fxExport: "Export yours", fxNone: "None of your own saved yet", fxNoKeep: "This browser cannot keep them.", fxBadFile: "no effect sets in it",
-    fxKeep: "Keep when the synth changes", fxKeepNote: "A new sound or synth leaves the effects as they are. On the FM-1: FX, page FX MORE.", fxExtra: "Extra effects", fxNoSlot: "All four slots are in use. Empty one first.",
+    fxKeep: "Keep when the synth changes", fxKeepNote: "A new sound or synth leaves the effects as they are. On the FM-1: FX, page FX MORE.", fxInto: "Into slot {n}", fxOut1: "Take it out", fxGone: "Not on the FM-1: the sound passes through. Add it back at the top.", fxNotYet: "Restart the FM-1 first.", hmNo2: "The FM-1 refused.", fxNoSlot: "All four slots are in use. Empty one first.",
     fxOld: "This firmware has fixed effects. Four free slots and the layouts come with the next update.",
     rkEnv1: "Envelope 1", rkEnv1Note: "volume", rkEnv2: "Envelope 2", rkEnv2Note: "for the matrix", rkMoves: "MOVES", rkGlide: "PLAYING", rkUniC: "UNISON", rkMixC: "LEVEL", rkMixF: "LEVEL AND FILTER",
     rkSecVoice: "Voice and envelopes", rkSecLfo: "LFOs", rkSecMod: "Modulation", rkSecPlay: "Playing",
-    tabEffects: "Effects", tabSynth: "Synth", rkOrder: "Drag a unit by its name to where you want it.", rkReset: "Original order", rkDrawer: "Effects", rkDrawerNote: "Click one to put it in the rack, or drag it there", rkEngines: "Synths", rkChange: "Add or remove synths", rkChangeFx: "Add or remove", rkFixed: "Part of the firmware: always there", rkRoom: "{f} free", rkFull: "Too many: they do not fit together", rkApply: "Apply: {a} on, {r} off", rkApply0: "Nothing changed",
+    insNone: "Install Tugboat {v}", insSayNone: "Connect the FM-1 with a USB data cable and press Install. Leave the cable in until it says Done, about a minute.", insGoNone: "Install",
+    insOther: "Install Tugboat {v}", insSayOther: "This FM-1 has {h}. Leave the cable in until it says Done, about a minute.", insGoOther: "Install",
+    insOld: "Update to Tugboat {v}", insSayOld: "This FM-1 has {h}. Your sounds and settings stay. Leave the cable in until it says Done, about a minute.", insGoOld: "Update",
+    insSame: "Up to date", insSaySame: "Tugboat {h} is on this FM-1.", insGoSame: "Install again",
+    insNew: "Newer than this page", insSayNew: "This FM-1 has {h}, this page {v}. Sounds saved with the newer one may not open in the older one.", insGoNew: "Install {v} anyway",
+    insDown: "An FM-1 in download mode", insSayDown: "It is not running, so everything on it can be read and written.", insGoDown: "Install",
+    tabEffects: "Effects", tabSynth: "Synth", rkChange: "Add or remove", rkNone: "Keep at least one synth.", rkFixed: "Part of the firmware: always there", rkRoom: "{f} free", rkFull: "Too many: they do not fit together", rkApply: "Apply", rkOn: "add {n}", rkOff: "remove {n}", rkApply0: "Nothing changed",
     cancel: "Cancel", close: "Close", sndOwn: "Your sound", sndFind: "Find a sound in any synth",
     tabEnv: "Envelopes", tabLfo: "Modulation", tabKeys: "Scale, chords", tabArp: "Arpeggiator", wtOwn: "Your own wavetables",
-    subEnv: "How a note starts, holds and ends.", subLfo: "What moves by itself, and what moves what.", subKeys: "The key you play in, and chords from one key.", subArp: "Held keys, one after another.",
     modFirst: "The synths are modules now, so you can choose which are on the FM-1. Putting all of them on", modUpdating: "The firmware is new. Putting your synths and effects back on, updated", modChanging: "Changing what is on the FM-1", modStarting: "Done. The FM-1 restarts, as soon as nothing plays", modAgain: "Try again",
     modLost: "{n}: made for the older firmware, not by the Tugboat project, and cannot run now. Remove to go on? Get a new version from where you found it.",
     rkgDirt: "Dirt", rkgMove: "Movement", rkgTone: "Tone", rkgSpace: "Space", rkgAnalog: "Analog", rkgFm: "FM", rkgWaves: "Waves", rkgReal: "Organ, voice, samples",
@@ -5902,7 +5909,32 @@ const TRACK_TABS = new Set(["sound", "sequencer", "tracks"]);
 const QS = new URLSearchParams(location.search);
 const MOCK = QS.get("mock") === "1";
 const APP = !!window.__TAURI_INTERNALS__;      /* the desktop app (app/) */
-if (APP) document.head.append(el("script", { src: "flasher.js", onload: () => window.flasherMount($("flasher")) }));   /* (whole-flash backup, restore) */
+/* the Install page says what fits: what is on the FM-1 against what is in this page (the installer's tugPkg), and in the app
+   whether one is in download mode (flasher.js's fl) */
+let fl = null;
+const verNum = (v) => { const m = /(\d+)\.(\d+)(?:-BETA(\d+))?/i.exec(v || ""); return m ? m[1] * 1e6 + m[2] * 1e3 + (m[3] ? +m[3] : 999) : 0; };
+function insRender() {
+  const v = window.tugPkg || "", real = dev && dev.info && !sim, raw = real ? dev.info.version.replace(/^FELUCCA (?=TUGBOAT|CLIPPER)/, "") : "", tug = /TUGBOAT/.test(raw), has = raw.replace(/^TUGBOAT /, "").toLowerCase();
+  const down = !!fl && (fl.device || fl.found || fl.multiple || fl.phase === "connecting" || fl.phase === "working"), d = tug ? verNum(v) - verNum(has) : 1;
+  const k = down ? "Down" : !real ? "None" : !tug ? "Other" : !v || d > 0 ? "Old" : d < 0 ? "New" : "Same", go = $("in-go");
+  const put = (id, s) => { const x = $(id), n = x.lastChild; s = s.replace("{v}", v).replace("{h}", has || raw); if (id !== "in-now") x.textContent = s; else if (n && n.nodeType === 3) n.data = s; else x.append(s); };
+  put("in-now", t("ins" + k)); put("in-say", t("insSay" + k)); put("in-go", t("insGo" + k));
+  go.classList.toggle("pri", k !== "Same" && k !== "New");
+  $("in-bar0").hidden = down;
+  $("p-install").classList.toggle("down", !!down);        /* (then the flasher is the page) */
+  $("in-bak").hidden = !real || !tug;
+  $("in-copy").hidden = !APP || (k !== "Other" && k !== "None") || $("fldet").open;   /* (an update: the sounds' backup is enough) */
+  if (down && !insRender.down) $("fldet").open = true;
+  insRender.down = down;
+}
+for (const n of ["tugpkg", "hashchange"]) window.addEventListener(n, () => insRender());
+$("fldet").addEventListener("toggle", insRender);
+$("in-copy").addEventListener("click", () => { $("fldet").open = true; $("fldet").scrollIntoView({ block: "center", behavior: "smooth" }); });
+if (APP) {                                              /* (whole-flash backup, restore) */
+  $("fldet").hidden = false;
+  window.addEventListener("flstate", (e) => { fl = e.detail; insRender(); });
+  document.head.append(el("script", { src: "flasher.js", onload: () => window.flasherMount($("flasher")) }));
+}
 if (APP) {
   document.documentElement.classList.add("app-win");
   addEventListener("contextmenu", (e) => { if (!e.target.closest("input, textarea, pre")) e.preventDefault(); });
@@ -5974,7 +6006,6 @@ function renderPanels() {
   }
   $("nodev").hidden = hint !== "needDevice";
   if (hint === "needDevice") hint = "";
-  $("pagesub").textContent = syn ? t({ sound: "subSound", env: "subEnv", lfo: "subLfo", keys: "subKeys", arp: "subArp", effects: "subEffects" }[want] || "") : "";
   $("hint").hidden = !hint;
   if (hint) $("hint").textContent = t(hint);
   $("trackbar").hidden = !(ready && hasTracks() && !syn && TRACK_TABS.has(want));
@@ -5992,6 +6023,46 @@ function renderPanels() {
   if (want === "song" && ready) {                      /* (2.5) read the song order once per connection */
     if (SG.dev !== dev) { Object.assign(SG, { dev, rows: null, err: "", dirty: false }); op(readSong); } else renderSong();
   }
+}
+{ /* the scrollbar: shown while something scrolls, or the pointer is at the right edge of what can */
+  const bar = el("div", { class: "sbar", "aria-hidden": "true" }, el("i")), th = bar.firstChild, page = document.scrollingElement;
+  let box = null, tm = 0, grab = null;
+  const can = (b) => b.scrollHeight > b.clientHeight + 1 && (b === page || /auto|scroll/.test(getComputedStyle(b).overflowY));
+  const area = (b) => { if (b !== page) { const q = b.getBoundingClientRect(); return { top: q.top, right: q.right, h: q.height }; } const y = document.querySelector(".nav").offsetHeight; return { top: y, right: document.documentElement.clientWidth, h: innerHeight - y }; };
+  const show = (b, stay) => {
+    if (!can(b)) { hide(); return; }
+    box = b;
+    const a = area(b), view = b === page ? innerHeight : b.clientHeight, h = Math.max(30, (a.h - 8) * view / b.scrollHeight), y = 4 + (a.h - 8 - h) * b.scrollTop / (b.scrollHeight - view);
+    Object.assign(bar.style, { left: a.right - 12 + "px", top: a.top + "px", height: a.h + "px" });
+    th.style.height = h + "px"; th.style.top = y + "px";
+    bar.classList.add("on");
+    clearTimeout(tm);
+    if (!stay) tm = setTimeout(hide, 900);
+  };
+  const hide = () => { if (!grab) bar.classList.remove("on"); };
+  document.body.append(bar);
+  document.addEventListener("scroll", (e) => { const b = e.target === document ? page : e.target; if (!grab || b === box) show(b); }, { capture: true, passive: true });
+  document.addEventListener("pointermove", (e) => {
+    if (grab || e.pointerType === "touch" || e.buttons) return;
+    if (bar.contains(e.target)) { show(box, true); return; }
+    let b = e.target instanceof Element ? e.target : null;
+    while (b && b !== page && !can(b)) b = b.parentElement;
+    b = b || page;
+    const a = area(b);
+    if (e.clientX > a.right - 14 && e.clientX <= a.right && e.clientY > a.top) show(b, true);
+    else if (bar.classList.contains("on")) { clearTimeout(tm); tm = setTimeout(hide, 500); }
+  }, { passive: true });
+  bar.addEventListener("pointerdown", (e) => {
+    if (e.button || !box) return;
+    e.preventDefault();
+    const a = area(box), h = th.offsetHeight, view = box === page ? innerHeight : box.clientHeight, k = (box.scrollHeight - view) / Math.max(1, a.h - 8 - h);
+    const on = e.target === th;
+    if (!on) box.scrollTop = (e.clientY - a.top - 4 - h / 2) * k;   /* (beside it: there) */
+    grab = { y: e.clientY, at: box.scrollTop, k };
+    bar.classList.add("grab"); bar.setPointerCapture(e.pointerId);
+  });
+  bar.addEventListener("pointermove", (e) => { if (grab) { box.scrollTop = grab.at + (e.clientY - grab.y) * grab.k; show(box, true); } });
+  for (const n of ["pointerup", "pointercancel"]) bar.addEventListener(n, () => { grab = null; bar.classList.remove("grab"); if (box) show(box); });
 }
 $("wtopen").addEventListener("click", () => { wtShown = !wtShown; renderPanels(); if (wtShown) $("p-samples").scrollIntoView({ block: "start", behavior: "smooth" }); });
 $("tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (b) showTab(b.dataset.tab); });
@@ -6011,23 +6082,14 @@ $("mock").hidden = !OLDMOCK;
 /* the simulator: on any page, in place of an FM-1. Its window is small while you edit; a double click on it, but not on a
  * control, makes it big and small again */
 let simBusy = false;
-const SIM_AT = "tugboat-sim-corner";
-let simAt = "br";                              /* its corner: t or b, l or r; s: at the foot of the sidebar (where there is one) */
-try { const v = localStorage.getItem(SIM_AT); if (/^([tb][lr]|s)$/.test(v)) simAt = v; } catch (e) { /* no storage */ }
-const simSide = () => innerWidth > 860;
+const simSide = () => innerWidth > 860;       /* at the foot of the sidebar; without one, bottom right */
 function simPlace() {
-  const w = $("sim"), W = document.documentElement.clientWidth, H = innerHeight, m = 16, slot = $("simslot"), docked = !w.hidden && simAt === "s" && simSide();
-  slot.hidden = !docked; slot.classList.remove("drop", "on");
+  const w = $("sim"), W = document.documentElement.clientWidth, H = innerHeight, m = 16, slot = $("simslot"), docked = !w.hidden && simSide();
+  slot.hidden = !docked;
   w.classList.toggle("docked", docked);
   if (w.hidden) return;
   let x = (W - w.offsetWidth) / 2, y = Math.max(44, (H - w.offsetHeight) / 2 + 10);
-  const big = w.classList.contains("big"), at = simAt === "s" ? "br" : simAt;
-  if (docked && !big) { const b = slot.getBoundingClientRect(); x = b.left; y = b.bottom - w.offsetHeight; }
-  else if (!big) {
-    x = at[1] === "r" ? W - w.offsetWidth - m : W > 860 ? document.querySelector(".main").getBoundingClientRect().left + m : m;
-    y = at[0] === "b" ? H - w.offsetHeight - m : document.querySelector(".nav").offsetHeight + m;
-  }
-  w.toggleAttribute("data-top", !big && at[0] === "t");
+  if (!w.classList.contains("big")) { x = docked ? slot.getBoundingClientRect().left : W - w.offsetWidth - m; y = H - w.offsetHeight - m; }
   w.style.setProperty("--x", Math.round(x) + "px"); w.style.setProperty("--y", Math.round(y) + "px");
 }
 function simSize(big) {
@@ -6036,37 +6098,8 @@ function simSize(big) {
   if (play) play.size(big);
   simPlace();
 }
-{ /* dragged by its case or its screen; let go, it goes on the way it was thrown, to the nearest corner */
-  let d = null;
-  const w = $("sim"), cv = $("fm1cv");
-  cv.addEventListener("pointerdown", (e) => {
-    if (e.button || d || !play || w.classList.contains("big") || play.over(e)) return;
-    const b = w.getBoundingClientRect();
-    d = { id: e.pointerId, dx: e.clientX - b.left, dy: e.clientY - b.top, x0: e.clientX, y0: e.clientY, x: b.left, y: b.top, vx: 0, vy: 0, t: e.timeStamp, on: false };
-    cv.setPointerCapture(e.pointerId);
-  });
-  cv.addEventListener("pointermove", (e) => {
-    if (!d || e.pointerId !== d.id) return;
-    if (!d.on && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
-    if (!d.on) { d.on = true; w.classList.add("drag"); $("simslot").hidden = !simSide(); $("simslot").classList.add("drop"); }
-    const x = e.clientX - d.dx, y = e.clientY - d.dy, dt = Math.max(1, e.timeStamp - d.t);
-    d.vx = d.vx * .6 + (x - d.x) / dt * .4; d.vy = d.vy * .6 + (y - d.y) / dt * .4; d.x = x; d.y = y; d.t = e.timeStamp;
-    w.style.setProperty("--x", x + "px"); w.style.setProperty("--y", y + "px");
-    $("simslot").classList.toggle("on", inSide(x + w.offsetWidth / 2));
-  });
-  const inSide = (cx) => simSide() && cx < document.querySelector(".side").getBoundingClientRect().right + 30;
-  const end = (e) => {
-    if (!d || e.pointerId !== d.id) return;
-    const g = d; d = null; w.classList.remove("drag");
-    if (!g.on) return;
-    const go = e.timeStamp - g.t < 80 ? 180 : 0, cx = g.x + g.vx * go + w.offsetWidth / 2, cy = g.y + g.vy * go + w.offsetHeight / 2;
-    simAt = inSide(cx) ? "s" : (cy < innerHeight / 2 ? "t" : "b") + (cx < innerWidth / 2 ? "l" : "r");
-    try { localStorage.setItem(SIM_AT, simAt); } catch (err) { /* no storage */ }
-    simPlace();
-  };
-  cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
-  addEventListener("resize", () => requestAnimationFrame(simPlace));
-}
+addEventListener("resize", () => requestAnimationFrame(simPlace));
+new ResizeObserver(simPlace).observe($("sim"));  /* its picture takes its new size a moment after the window does */
 async function simSet(on, big = false) {
   if (simBusy || on === sim || $("connect").disabled) return;
   simBusy = true; $("simb").disabled = $("ndsim").disabled = true;
@@ -6394,6 +6427,7 @@ function disconnect(reasonKey = "disconnected") {
     dev.input.onmidimessage = null;
   }
   dev = null;
+  insRender();
   thv = null;
   thAccent();
   busy = 0;
@@ -6475,6 +6509,9 @@ async function load(d) {
     fm6Names(d);
     d.mods = null;                                    /* the modules, where the firmware takes them */
     if (d.info.caps & 1) try { d.mods = await MOD.list((r, o) => d.link.request(r, o)); }
+    catch (e) { if (e.message === "closed") throw e; }
+    d.rack = null;                                    /* what is built in, and taken off */
+    if (d.info.caps & 8) try { d.rack = parse[CMD.RACK](await d.link.request(req.rack())); }
     catch (e) { if (e.message === "closed") throw e; }
     await libAdopt(d);
     if (d.info.ntrk) d.sel = parse[CMD.TRACK](await d.link.request(req.track())).sel;   /* v3: the selected track */
@@ -6585,11 +6622,12 @@ function selectTrack(i) {
 
 /* settings > system: what the device reported */
 function renderSysinfo() {
+  insRender();
   const box = $("sysinfo");
   if (!dev || !dev.info) { box.replaceChildren(); return; }
   const i = dev.info;
   const rows = [
-    ["firmware", i.version.replace(/^FELUCCA (?=TUGBOAT)/, "")], ["sync", t(dev.watch ? "live" : "polling")], ["enginesL", i.engines.filter((n) => n !== "MISSING").map(engTitle).join(", ")],
+    ["firmware", i.version.replace(/^FELUCCA (?=TUGBOAT)/, "")], ["sync", t(dev.watch ? "live" : "polling")], 
     ...(synthOnly() ? [] : [["tracksN", i.ntrk ? String(i.ntrk) : "1"], ["stepsN", String(i.nstep)]]),
     ["smpSlots", dev.smp ? `${dev.smp.nslots} × ${dev.smp.slotKiB} KiB` : t("none")],
     ["userBank", dev.bank ? String(dev.bank.total) : t("none")],
@@ -6966,7 +7004,8 @@ function rkUnit(id, ic, title, pages, o = {}) {
     const on = !o.sw || o.sw.get();
     u.classList.toggle("off", !on);
     if (sw) sw.setAttribute("aria-checked", String(on));
-    body.hidden = !o.solid && (RK.shut.has(id) || (!on && !RK.open.has(id)));
+    body.hidden = !o.solid && RK.shut.has(id);
+    body.inert = !on;                                    /* (off: its values are there to see, not to turn) */
     name.setAttribute("aria-expanded", String(!body.hidden));
   });
   u.append(head, body);
@@ -7066,46 +7105,11 @@ function rkFlip(fn) {
 }
 const rkIn = (r, x, y, m = 0) => x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
 const rkBox = (r, m = 0) => ({ x: r.left - m, y: r.top - m, w: r.width + 2 * m, h: r.height + 2 * m });
-/* the place among the units us nearest to x, y: {i, rect}; row: they stand side by side */
-function rkPlace(us, x, y, row) {
-  let best = null, bd = 1e9;
-  us.forEach((u, i) => { const r = u.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)); if (d < bd) { bd = d; best = { r, i }; } });
-  if (!best) return null;
-  const { r, i } = best, after = row ? x > (r.left + r.right) / 2 : y > (r.top + r.bottom) / 2;
-  return { i: i + after, rect: row ? { x: (after ? r.right + 18 : r.left - 22), y: r.top, w: 4, h: r.height } : { x: r.left, y: after ? r.bottom + 4 : r.top - 8, w: r.width, h: 4 } };
-}
-
-/* ---- the synth rack: its units in your order, kept in this browser */
-/* as on a panel, from left to right: each a place in rows of 12 columns */
+/* ---- the synth rack: its units as on a panel, from left to right: each a place in rows of 12 columns */
 const RK_SPAN = { voice: 5, macros: 7, layer: 12, env: 6, env2: 6, lfo: 6, lfo2: 3, lfo3: 3, ctl: 4, matrix: 8, mseq: 12, scale: 12, arp: 12 };
 /* .. and the page it is on, as the FM-1's buttons have them */
 const RK_VIEW = { voice: "sound", macros: "sound", layer: "sound", env: "env", env2: "env", scale: "keys", arp: "arp" };
-const RK_MODS = Object.keys(RK_SPAN), RK_KEY = "tugboat-rack3";
-function rkModOrder() {
-  let o = [];
-  try { o = JSON.parse(localStorage.getItem(RK_KEY)) || []; } catch (e) { /* no storage */ }
-  o = Array.isArray(o) ? o.filter((x, i) => RK_MODS.includes(x) && o.indexOf(x) === i) : [];
-  return [...o, ...RK_MODS.filter((x) => !o.includes(x))];
-}
-function rkModKeep(o) {
-  try { if (!o || o.join() === RK_MODS.join()) localStorage.removeItem(RK_KEY); else localStorage.setItem(RK_KEY, JSON.stringify(o)); } catch (e) { /* no storage */ }
-  const b = $("rkreset");
-  if (b) b.hidden = !o || o.join() === RK_MODS.join();
-}
-function rkModPut(u, i) {                                 /* unit u to place i of the others */
-  const box = u.parentElement, us = [...box.children].filter((x) => x !== u), vis = us.filter((x) => x.offsetParent);
-  box.insertBefore(u, vis[i] || null);
-  rkModKeep([...box.children].map((x) => x.dataset.unit));
-}
-const rkGrip = (label, step) => el("button", { type: "button", class: "grip", "aria-label": t("rkDrag") + ": " + label, title: t("rkDrag"), text: "⠿", onkeydown: (e) => {
-  const d = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
-  if (!d) return;
-  e.preventDefault();
-  const b = e.currentTarget;
-  rkFlip(() => step(d));
-  b.focus();
-} });
-
+const RK_MODS = Object.keys(RK_SPAN);
 /* ---- the effects: four slots, wired as the layout says. The same thing on the FM-1's FX pages (ui_synth.c FXL_AT, FXL_TO):
    where each box stands (x 0..6, y 0..6), who feeds whom (4: the sound, or out) */
 const FX_LAY = [
@@ -7135,6 +7139,17 @@ function fxMini(l) {
   g.innerHTML = fxLines(l, bw) + [0, 1, 2, 3].map((k) => `<rect x="${fxX(l, k, bw)}" y="${fxY(l, k) - 7}" width="${bw}" height="14" rx="2"/>`).join("");
   return g;
 }
+function fxPut(k, ty) {                                   /* effect ty into slot k; of one of each kind (fxClass), the other one goes */
+  const c = fxClass(ty), q = c ? [0, 1, 2, 3].find((i) => i !== k && fxClass(rkG(fxT(i))) === c) : undefined;
+  rkOne(() => { if (q !== undefined) userSet(1, fxT(q), 0, true); if (rkG(fxT(k)) !== ty) userSet(1, fxT(k), ty, true); });
+  rkDraw();
+}
+function fxAdd(ty) {                                      /* a tile clicked: its slot shown, or into the first free one */
+  const l = [0, 1, 2, 3], c = fxClass(ty), has = l.find((k) => rkG(fxT(k)) === ty), k = has ?? (c ? l.find((q) => fxClass(rkG(fxT(q))) === c) : undefined) ?? l.find((q) => !rkG(fxT(q)));
+  if (k === undefined) { sayK("fxNoSlot"); return; }
+  if (has === undefined) fxPut(k, ty);
+  rkShowUnit(document.querySelector(`.fxcard[data-slot="${k}"]`));
+}
 function fxSwap(a, b) {                                   /* the effects of two slots change places */
   const g = dev.dump.g, ids = (k) => [0, 1, 2, 3, 4].map((j) => fxT(k) + j).concat(fxM(k)), va = ids(a).map((i) => g[i]), vb = ids(b).map((i) => g[i]);
   rkOne(() => { for (const [k, v] of [[a, vb], [b, va]]) ids(k).forEach((id, j) => { if (rkG(id) !== v[j]) userSet(1, id, v[j], true); }); });
@@ -7145,11 +7160,11 @@ function fxSelect(k) {                                    /* which effect: one o
   let sig = "";
   RK.draw.push(() => {
     const own = rkG(id), names = (dev.gdesc[id] || {}).names || [], has = (c) => (c ? [0, 1, 2, 3] : []).find((q) => q !== k && fxClass(rkG(fxT(q))) === c);
-    const now = JSON.stringify([own, ...[1, 2, 3, 4].map(has), names.slice(22)]);
+    const now = JSON.stringify([own, ...[1, 2, 3, 4].map(has), names.slice(22), dev.rack && dev.rack.fxOff]);
     if (now === sig) return;
     sig = now;
     const opt = (ty) => { const q = has(fxClass(ty)); return el("option", { value: ty, text: fxName(ty) + (q >= 0 ? ` (${t("fxTaken").replace("{n}", q + 1)})` : ""), disabled: q >= 0 }); };
-    sel.replaceChildren(opt(0), ...FX_KINDS.map(([n, ...tys]) => el("optgroup", { label: t(n) }, ...tys.filter((ty) => ty < 22 || own === ty || (names[ty] && names[ty] !== "-")).map(opt))));
+    sel.replaceChildren(opt(0), ...FX_KINDS.map(([n, ...tys]) => el("optgroup", { label: t(n) }, ...tys.filter((ty) => (ty < 22 && !rackOff(2, ty)) || own === ty || (names[ty] && names[ty] !== "-")).map(opt))));
     sel.value = String(own);
   });
   return sel;
@@ -7157,19 +7172,19 @@ function fxSelect(k) {                                    /* which effect: one o
 function fxCard(k) {                                      /* an effect: which one, how it is in the way (each its own), its values, its mix */
   const id = fxT(k), body = el("div", { class: "ubody" });
   const mode = el("span", { class: "seg fxm", role: "group", "aria-label": `${t("fxSlot")} ${k + 1}: ${t("fxMode")}` }, ...t("fxModes").map((n, m) => el("button", { type: "button", text: n, title: t("fxModeSay")[m], onclick: () => { userSet(1, fxM(k), m, true); rkDraw(); } })));
-  const u = el("section", { class: "unit fxcard", "data-slot": k, "data-grab": "fx" }, el("header", {}, rkGrip(`${t("fxSlot")} ${k + 1}`, (d) => { if (k + d >= 0 && k + d < 4) fxSwap(k, k + d); }), el("b", { class: "fxnum", text: k + 1 }), fxSelect(k), mode), body);
-  let ty = -1;
+  const u = el("section", { class: "unit fxcard", "data-slot": k, "data-grab": "fx" }, el("header", {}, el("b", { class: "fxnum", text: k + 1 }), fxSelect(k), mode, el("button", { type: "button", class: "x1", title: t("fxOut1"), "aria-label": t("fxOut1"), text: "×", onclick: () => { userSet(1, id, 0, true); rkDraw(); } })), body);
+  let ty = -1, gone = false;
   RK.draw.push(() => {
-    const now = rkG(id), m = rkG(fxM(k));
-    if (now !== ty) {
-      ty = now;
+    const now = rkG(id), m = rkG(fxM(k)), no = now > 0 && rackOff(2, now);
+    if (now !== ty || no !== gone) {
+      ty = now; gone = no;
       for (let j = 1; j < 5; j++) ctl.delete(key(1, id + j));
-      body.replaceChildren(ty ? el("div", { class: "knobs" }, ...[2, 3, 4, 1].map((j) => paramRow(1, id + j)).filter(Boolean)) : el("p", { class: "dim", text: t("fxEmpty") }));
+      body.replaceChildren(ty ? el("div", { class: "knobs" }, ...[2, 3, 4, 1].map((j) => paramRow(1, id + j)).filter(Boolean)) : el("p", { class: "dim", text: t("fxEmpty") }), gone ? el("p", { class: "fxgone", text: t("fxGone") }) : "");
       for (let j = 1; j < 5; j++) showValue(key(1, id + j), rkG(id + j), true);
     }
     u.classList.toggle("empty", !ty);
     u.classList.toggle("off", !!ty && m === 2);
-    mode.hidden = !ty;
+    mode.hidden = u.querySelector(".x1").hidden = !ty;
     [...mode.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === m)));
   });
   return u;
@@ -7243,8 +7258,8 @@ function fxPageBuild() {
       b.classList.toggle("off", !!ty && rkG(fxM(k)) === 2);
     });
   });
-  return [fxBar(), el("section", { class: "unit fxtop" }, el("header", {}, el("span", { class: "uname", text: t("fxLayout") }), el("span", { class: "unote", text: t("fxLayNote") })), el("div", { class: "ubody" }, pick, map, fbox)),
-    el("div", { class: "fxcards" }, ...[0, 1, 2, 3].map(fxCard)), ...(hasModules() ? [rkFxMods()] : [])];
+  return [rkEffects(), el("section", { class: "unit fxtop" }, el("header", {}, el("span", { class: "uname", text: t("fxLayout") }), el("span", { class: "unote", text: t("fxLayNote") })), el("div", { class: "ubody" }, map, fbox, pick)),
+    el("div", { class: "fxcards" }, ...[0, 1, 2, 3].map(fxCard)), fxBar()];
 }
 /* older firmware: its fixed effects, as plain values */
 function fxPageOld() {
@@ -7256,67 +7271,117 @@ function fxPageOld() {
 }
 const rkShowUnit = (u) => { if (!u) return; u.scrollIntoView({ block: "nearest", behavior: "smooth" }); u.classList.add("hey"); setTimeout(() => u.classList.remove("hey"), 900); };
 /* the synths by kind (firmware eng_list.c has the same order), with what each is; their names and icons: ENGS */
-const RK_ENG = [["rkgAnalog", ["ANALOG", "two oscillators"], ["HYBRID", "poly, patches M1 to M4"], ["JUNO", "one oscillator and chorus"], ["TRIO", "mono lead and bass"], ["ACID", "squelchy bass line"], ["STRINGS", "string ensemble"]],
-  ["rkgFm", ["FM6", "DX7 patches"], ["FMX", "any operator into any"], ["DIGITAL", "simple FM"], ["PHASE", "after the CZ"]],
-  ["rkgWaves", ["WAVE", "20 tables, or your own"], ["WSEQ", "one wave after another"], ["VECTOR", "four waves, a joystick"], ["VPS", "bent sines"], ["TERRAIN", "a path over a landscape"], ["MACRO", "many models in one"]],
-  ["rkgReal", ["WHEEL", "drawbars and rotor"], ["PHYS", "plucked and struck"], ["VOICE", "vowels"], ["SAMPLE", "keys, bass, brass"], ["GRAIN", "clouds of grains"], ["NOISE", "wind and rain"], ["LOFI", "8-bit chip"]]];
-const FX_MODS = { RING: ["Ring modulator", "bells and robots"], VOWEL: ["Vowel filter", "talking filter"] };
-/* What is on the FM-1 can change (the firmware's modules). modUi.pick: the modules wanted ("kind:number"), while choosing;
-   nothing happens to the FM-1 until Apply */
+const RK_ENG = [["rkgAnalog", ["ANALOG", "two oscillators, one filter"], ["HYBRID", "three oscillators, two filters"], ["JUNO", "warm pads, lush chorus"], ["TRIO", "fat mono lead and bass"], ["ACID", "squelchy bass line"], ["STRINGS", "70s string machine"]],
+  ["rkgFm", ["FM6", "plays DX7 sounds"], ["FMX", "FM you wire yourself"], ["DIGITAL", "simple bells and basses"], ["PHASE", "80s Casio sound"]],
+  ["rkgWaves", ["WAVE", "morphing wavetables"], ["WSEQ", "waves in a rhythm"], ["VECTOR", "four waves, one joystick"], ["VPS", "sharp, bent sines"], ["TERRAIN", "slow, shifting textures"], ["MACRO", "many models in one"]],
+  ["rkgReal", ["WHEEL", "drawbars, rotary speaker"], ["PHYS", "plucked and struck"], ["VOICE", "singing vowels"], ["SAMPLE", "keys, bass, brass"], ["GRAIN", "clouds of tiny grains"], ["NOISE", "wind, rain, static"], ["LOFI", "8-bit game console"]]];
+const ENG_ID = ["ANALOG", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "FM6", "PHYS", "NOISE", "HYBRID", "WAVE", "ACID", "STRINGS", "MACRO", "VPS", "TERRAIN", "FMX", "WSEQ", "JUNO", "VECTOR"];   /* (firmware ENGINES) */
+/* the effects (firmware FT_*): icon, what it does. The modules by name */
+const FX_SAY = [["", ""], ["waveform_sawtooth_ac", "warm overdrive"], ["waveform_sine", "gentle saturation"], ["waveform_square", "hard edge"], ["waveform_harmonic", "metallic overtones"], ["waveform_noise_white", "thick, broken up"], ["waveform_noise_step", "old sampler grit"],
+  ["waveform_triangle_ac", "slow swirl"], ["waveform_pulse_quarter", "jet sweep"], ["symbol_effector", "wobble, as a pedal"], ["waveform_pulse_eighth", "slow and wide"], ["waveform_pulse_eighth", "a little faster"], ["waveform_pulse_eighth", "fast, like a rotor"],
+  ["function_filter_lpf_peak", "takes highs or lows away"], ["symbol_waves", "soft and wide"], ["symbol_echo", "clear echoes"], ["symbol_echo", "left, right, left"], ["symbol_echo", "dark, wavering echoes"],
+  ["symbol_spring", "small space"], ["symbol_spring", "bright and dense"], ["symbol_spring", "large space"], ["symbol_spring", "glows an octave up"]];
+const FX_MODS = { RING: ["Ring modulator", "bells and robots", "symbol_tuning"], VOWEL: ["Vowel filter", "makes it talk", "symbol_audio"] };
+/* Every synth and effect can be on the FM-1 or not. A module ("kind:number") is stored there; one built into the firmware ("e:number",
+   "f:type") is switched off and on (RACK). modUi.pick: those wanted, while choosing; nothing happens to the FM-1 until Apply */
+const rackIn = (kind, id) => !!dev.rack && !!((kind === 1 ? dev.rack.eng : dev.rack.fx) >>> id & 1);
+const rackOff = (kind, id) => !!dev.rack && !!((kind === 1 ? dev.rack.engOff : dev.rack.fxOff) >>> id & 1);
+const rackKeys = () => (dev.rack ? [["e", dev.rack.eng, dev.rack.engOff], ["f", dev.rack.fx, dev.rack.fxOff]].flatMap(([c, m, off]) => Array.from({ length: 32 }, (_, i) => i).filter((i) => m >>> i & 1 && !(off >>> i & 1)).map((i) => `${c}:${i}`)) : []);
+const isMod = (k) => /^\d/.test(k), onHave = () => new Set([...(hasModules() && dev.mods ? modHave() : []), ...rackKeys()]);
 const mKey = (m) => m.kind + ":" + m.id;
 const modHave = () => new Set(((dev.mods || {}).items || []).filter((i) => i.state === 1 && !i.rc).map(mKey));
 const modFits = () => (hasModules() && dev.mods ? (modUi.cat || []).filter((m) => !m.test && !MOD.unfit(m, dev.mods)) : []);
 const modPages = (keys) => { const l = dev.mods.items, c = modFits(); return [...keys].reduce((n, k) => n + MOD.pages((c.find((m) => mKey(m) === k) || l.find((i) => mKey(i) === k) || { size: 0 }).size), 0); };
 function modPick(key) {                                   /* start choosing; key: this one on or off */
-  if (!modUi.pick) modUi.pick = modHave();
+  if (!modUi.pick) modUi.pick = onHave();
   if (key) { if (modUi.pick.has(key)) modUi.pick.delete(key); else modUi.pick.add(key); }
   rkLater();
 }
-function rkShelf(id, kind, title, list) {                 /* list(): [[group title, {n name, sub, icon, c class, key its module, on(), go()}...]...] */
-  const box = el("div", { class: "shelf" }), foot = el("div", { class: "pickbar" }), edit = el("button", { type: "button", class: "pickb", onclick: () => modPick() }, t(kind === 1 ? "rkChange" : "rkChangeFx"));
+function rkShelf(id, list) {                              /* list(): [[group title, {n name, sub, icon, c class, key, on(), at() its slots, go()}...]...] */
+  const box = el("div", { class: "shelf" }), foot = el("div", { class: "pickbar" }), edit = el("button", { type: "button", class: "pickb", onclick: () => modPick() }, t("rkChange"));
   let sig = "";
   RK.draw.push(() => {
-    const pick = modUi.pick, have = hasModules() && dev.mods ? modHave() : new Set(), gs = list(), s = JSON.stringify([gs.map(([n, ...q]) => [n, q.map((x) => [x.n, x.key, have.has(x.key)])]), pick && [...pick], modUi.busy, modFits().length]);
+    const pick = modUi.pick, have = onHave(), gs = list(), s = JSON.stringify([gs.map(([n, ...q]) => [n, q.map((x) => [x.n, x.key, have.has(x.key)])]), pick && [...pick], modUi.busy, modFits().length]);
     if (s !== sig) {
       sig = s;
-      box.replaceChildren(...gs.map(([n, ...qs]) => [n, qs.filter((x) => !x.key || have.has(x.key) || pick)]).filter(([, q]) => q.length).map(([n, qs]) => el("div", { class: "sgroup" }, ...(n ? [el("h4", { text: n })] : []), el("div", { class: "tiles" }, ...qs.map((q) => {
+      box.replaceChildren(...gs.map(([n, ...qs]) => [n, qs.filter((x) => !x.key || have.has(x.key) || pick)]).filter(([, q]) => q.length).map(([n, qs]) => el("div", { class: "sgroup" }, el("h4", { text: n }), el("div", { class: "tiles" }, ...qs.map((q) => {
         const b = el("button", { type: "button", class: "tile " + q.c, title: pick && !q.key ? t("rkFixed") : "", disabled: modUi.busy || (!!pick && !q.key), onclick: () => (modUi.pick ? modPick(q.key) : q.go()) },
           q.icon, el("span", {}, q.n, el("small", { text: q.sub })), ...(pick && q.key ? [el("i", { class: "chk", "aria-hidden": "true" })] : []));
         b.rk = q;
+        if (q.ty) b.dataset.fx = q.ty;
         return b;
       })))));
-      edit.hidden = !!pick || !modFits().length;
+      edit.hidden = !!pick || !(modFits().length || dev.rack);
       foot.hidden = !pick;
       if (pick) {
-        const total = dev.mods.pages - dev.mods.first, used = modPages(pick), more = [...pick].filter((k) => !have.has(k)).length, less = [...have].filter((k) => !pick.has(k)).length;
-        foot.replaceChildren(el("div", { class: "modmeter" }, el("i", { class: used > total ? "over" : "on", style: `width:${Math.min(100, 100 * used / total)}%` })),
-          el("span", { class: "dim", text: used > total ? t("rkFull") : t("rkRoom").replace("{f}", modKiB((total - used) * MOD.PAGE)) }),
+        const mods = hasModules() && !!dev.mods, total = mods ? dev.mods.pages - dev.mods.first : 1, used = mods ? modPages([...pick].filter(isMod)) : 0, more = [...pick].filter((k) => !have.has(k)).length, less = [...have].filter((k) => !pick.has(k)).length;
+        const none = ![...pick].some((k) => /^[1e]:/.test(k)) && !!dev.rack;
+        foot.replaceChildren(...(mods ? [el("div", { class: "modmeter" }, el("i", { class: used > total ? "over" : "on", style: `width:${Math.min(100, 100 * used / total)}%` }))] : []),
+          el("span", { class: "dim", text: none ? t("rkNone") : !mods ? "" : used > total ? t("rkFull") : t("rkRoom").replace("{f}", modKiB((total - used) * MOD.PAGE)) }), ...(mods ? [] : [el("span", { class: "grow" })]),
           el("button", { type: "button", onclick: () => { modUi.pick = null; rkLater(); } }, t("cancel")),
-          el("button", { type: "button", class: "pri", disabled: modUi.busy || used > total || !(more + less), onclick: () => modApply(new Set(modUi.pick)) }, more || less ? t("rkApply").replace("{a}", more).replace("{r}", less) : t("rkApply0")));
+          el("button", { type: "button", class: "pri", disabled: modUi.busy || none || used > total || !(more + less), onclick: () => rackApply(new Set(modUi.pick)) }, more || less ? `${t("rkApply")}: ${[more && t("rkOn").replace("{n}", more), less && t("rkOff").replace("{n}", less)].filter(Boolean).join(", ")}` : t("rkApply0")));
       }
     }
-    for (const b of box.querySelectorAll(".tile")) b.setAttribute("aria-pressed", String(pick ? !b.rk.key || pick.has(b.rk.key) : b.rk.on()));
+    for (const b of box.querySelectorAll(".tile")) {
+      b.setAttribute("aria-pressed", String(pick ? !b.rk.key || pick.has(b.rk.key) : b.rk.on()));
+      const at = !pick && b.rk.at ? b.rk.at() : "";
+      if (at) b.dataset.at = at; else b.removeAttribute("data-at");
+    }
   });
-  return el("div", { class: "drawer", id }, el("div", { class: "rkh" }, el("h3", { text: title }), edit), box, foot);
+  return el("div", { class: "drawer", id }, edit, box, foot);
 }
 function rkEngines() {
-  return rkShelf("rkengines", 1, t("rkEngines"), () => {
+  return rkShelf("rkengines", () => {
     const have = dev.info.engines, cat = modFits().filter((m) => m.kind === 1), known = new Set(RK_ENG.flatMap((g) => g.slice(1).map((e) => e[0])));
     const tile = (n, sub) => {
-      const e = have.indexOf(n), m = cat.find((x) => x.name === n) || (hasModules() && dev.mods ? dev.mods.items.find((i) => i.kind === 1 && i.state === 1 && i.name === n) : null);
-      if (e < 0 && !m) return null;
-      return { n: engTitle(n), sub, icon: engIcon(n), key: m ? "1:" + m.id : null, c: "f-" + ((FACES[n] || ["plain"])[0].split(" ")[0]), on: () => dev.dump.engine === e, go: () => { if (e >= 0 && dev.dump.engine !== e) choosePreset(e, 0); } };
+      const e = have.indexOf(n), id = e < 0 ? ENG_ID.indexOf(n) : e, own = id >= 0 && rackIn(1, id), m = own ? null : cat.find((x) => x.name === n) || (hasModules() && dev.mods ? dev.mods.items.find((i) => i.kind === 1 && i.state === 1 && i.name === n) : null);
+      if (e < 0 && !m && !own) return null;
+      return { n: engTitle(n), sub, icon: engIcon(n), key: own ? "e:" + id : m ? "1:" + m.id : null, c: "f-" + ((FACES[n] || ["plain"])[0].split(" ")[0]), on: () => dev.dump.engine === e, go: () => { if (e >= 0 && dev.dump.engine !== e) choosePreset(e, 0); } };
     };
     const more = [...have, ...cat.map((x) => x.name)].filter((n, i, a) => !known.has(n) && n !== "MISSING" && a.indexOf(n) === i);
     return RK_ENG.map(([k, ...es], i) => [t(k), ...es.map(([n, d]) => tile(n, d)), ...(i === 3 ? more.map((n) => tile(n, "")) : [])].filter(Boolean));
   });
 }
-function rkFxMods() {                                     /* the effects that are modules: to have them in a slot's list or not */
-  return rkShelf("rkfxmods", 2, t("fxExtra"), () => {
-    const cat = modFits().filter((m) => m.kind === 2), extra = hasModules() && dev.mods ? dev.mods.items.filter((i) => i.kind === 2 && i.state === 1 && !cat.some((m) => m.id === i.id)) : [];
-    return [["", ...[...cat, ...extra].map((m) => { const [n, sub] = FX_MODS[m.name] || [titled(m.name), ""], names = (dev.gdesc[fxT(0)] || {}).names || [], ty = names.indexOf(m.name);
-      return { n, sub, icon: "", key: "2:" + m.id, c: "", on: () => ty > 0 && [0, 1, 2, 3].some((k) => rkG(fxT(k)) === ty), go: () => { const k = [0, 1, 2, 3].find((q) => !rkG(fxT(q))); if (ty > 0 && k != null) userSet(1, fxT(k), ty, true); else sayK("fxNoSlot"); } }; })]];
+function rkEffects() {                                    /* the effects, as the synths; drag one into a slot */
+  return rkShelf("rkeffects", () => {
+    const names = (dev.gdesc[fxT(0)] || {}).names || [], cat = modFits().filter((m) => m.kind === 2), extra = hasModules() && dev.mods ? dev.mods.items.filter((i) => i.kind === 2 && i.state === 1 && !cat.some((m) => m.id === i.id)) : [];
+    const tile = (ty, n, sub, ic, key) => ({ n, sub, icon: ic ? icon(ic) : "", key, c: "", ty, on: () => ty > 0 && [0, 1, 2, 3].some((k) => rkG(fxT(k)) === ty), at: () => (ty > 0 ? [0, 1, 2, 3].filter((k) => rkG(fxT(k)) === ty).map((k) => k + 1).join(" ") : ""), go: () => { if (ty > 0) fxAdd(ty); else sayK("fxNotYet"); } });
+    const mods = [...cat, ...extra].map((m) => { const [n, sub, ic] = FX_MODS[m.name] || [titled(m.name), "", "symbol_module"]; return tile(names.indexOf(m.name), n, sub, ic, "2:" + m.id); });
+    return FX_KINDS.map(([k, ...tys]) => [t(k), ...tys.filter((ty) => ty < 22).map((ty) => tile(ty, FX_NICE[ty], FX_SAY[ty][1], FX_SAY[ty][0], rackIn(2, ty) ? "f:" + ty : null)), ...(k === "rkgTone" ? mods : [])]);
   });
+}
+/* the choice made true: what is built in at once, then the modules (they end with a restart) */
+async function rackApply(want) {
+  if (!dev || modUi.busy) return;
+  const have = onHave(), mods = [...want].filter(isMod);
+  if (dev.rack) {
+    const off = (c, m) => Array.from({ length: 32 }, (_, i) => (m >>> i & 1 && !want.has(`${c}:${i}`) ? 2 ** i : 0)).reduce((a, x) => a + x, 0);
+    modUi.busy = true; busy++; rkLater();
+    try { await rackPut(off("e", dev.rack.eng), off("f", dev.rack.fx)); }
+    catch (e) { if (e.message !== "closed") sayK("modFail", e.message); return; }
+    finally { modUi.busy = false; busy--; rkLater(); }
+  }
+  if (mods.some((k) => !have.has(k)) || [...have].some((k) => isMod(k) && !want.has(k))) { modApply(new Set(mods)); return; }
+  modUi.pick = null;
+  rkLater();
+}
+async function rackPut(eng, fx) {
+  const d = dev, was = d.rack.engOff, r = parse[CMD.RACK](await rq(req.rack(eng, fx)));
+  if (r.rc) throw new Error(t("hmNo2"));
+  d.rack = r;
+  const ch = was ^ r.engOff;
+  if (!ch) return;
+  d.info.engines = parse[CMD.INFO](await rq(req.info())).engines;
+  for (let e = 0; e < d.info.nengines; e++) if (ch >>> e & 1) { const n = parse[CMD.NAMES](await rq(req.names(e))); d.names[e] = n.names; d.titles[e] = n.titles; }
+  fm6Names(d);
+  $("preset").dataset.engine = "";
+  if (d.info.engines[d.dump.engine] === "MISSING") {      /* the one that played is gone: the first there is */
+    const e = d.info.engines.findIndex((n) => n !== "MISSING");
+    if (e >= 0) { selfLoad(); parse[CMD.PRESET](await rq(req.preset(e, 0))); }
+  }
+  d.built = -1;
+  await afterSoundChange();
+  sndRender(); renderSysinfo();
 }
 /* ---- HOME's four knobs, and what the macros move: drag a value's name there, or MAP and click the value */
 const hmOk = () => !!dev && !!dev.info && !!(dev.info.caps & 4);
@@ -7434,7 +7499,7 @@ for (const n of ["pointerdown", "mousedown", "click"]) $("p-sound").addEventList
 }, true);
 window.addEventListener("keydown", (e) => { if (mapTo && e.key === "Escape") { mapTo = null; mapDraw(); } });
 
-/* what is picked up: a value's name, a tile, a unit */
+/* what is picked up: a value's name, an effect's tile, a slot */
 $("p-sound").addEventListener("pointerdown", (e) => {
   if (e.button || !RK.on || !dev || !dev.dump) return;
   const T = e.target, kl = T.closest("#groups .kl"), row = kl && kl.closest("[data-k]");
@@ -7452,25 +7517,21 @@ $("p-sound").addEventListener("pointerdown", (e) => {
     } });
     return;
   }
-  const finger = e.pointerType === "touch", fb = T.closest(".fxbox");
-  const u = fb || T.closest(".unit[data-grab]"), grip = T.closest(".grip");
-  if (!u || (!grip && !fb && (finger || T.closest("button:not(.uname), input, select, a, .knob, .pic, .seg, .sw") || !T.closest("header")))) return;
-  if (fb || u.dataset.grab === "fx") {                  /* onto another slot, in the wiring or below it: the two change places */
-    const k = +u.dataset.slot;
-    rkDrag(e, { ghost: u, at: (x, y) => {
-      for (const q of document.querySelectorAll(".fxbox, .fxcard[data-slot]")) {
-        const r = q.getBoundingClientRect();
-        if (+q.dataset.slot !== k && rkIn(r, x, y)) return { rect: rkBox(r, 2), say: t("fxSwap").replace("{a}", k + 1).replace("{b}", +q.dataset.slot + 1), go: () => fxSwap(k, +q.dataset.slot) };
-      }
-      return null;
-    } });
+  const finger = e.pointerType === "touch", fb = T.closest(".fxbox"), tile = T.closest("#rkeffects .tile[data-fx]");
+  const slotAt = (x, y) => [...document.querySelectorAll(".fxbox, .fxcard[data-slot]")].find((q) => rkIn(q.getBoundingClientRect(), x, y));
+  if (tile) {                                           /* an effect from the palette into a slot */
+    const ty = +tile.dataset.fx;
+    if (finger || modUi.pick || !(ty > 0)) return;
+    rkDrag(e, { ghost: tile, at: (x, y) => { const q = slotAt(x, y); return q ? { rect: rkBox(q.getBoundingClientRect(), 2), say: t("fxInto").replace("{n}", +q.dataset.slot + 1), go: () => fxPut(+q.dataset.slot, ty) } : null; } });
     return;
   }
+  const u = fb || T.closest(".fxcard[data-slot]");
+  if (!u || (!fb && (finger || T.closest("button, input, select, a, .knob, .seg") || !T.closest("header"))) || !rkG(fxT(+u.dataset.slot))) return;
+  const k = +u.dataset.slot;                            /* onto another slot: the two change places; back onto the palette: out */
   rkDrag(e, { ghost: u, at: (x, y) => {
-    const box = u.parentElement;
-    if (!rkIn(box.getBoundingClientRect(), x, y, 40)) return null;
-    const p = rkPlace([...box.children].filter((q) => q !== u && q.offsetParent), x, y, false);
-    return p && { rect: p.rect, line: true, go: () => rkModPut(u, p.i) };
+    const q = slotAt(x, y), home = $("rkeffects");
+    if (q && +q.dataset.slot !== k) return { rect: rkBox(q.getBoundingClientRect(), 2), say: t("fxSwap").replace("{a}", k + 1).replace("{b}", +q.dataset.slot + 1), go: () => fxSwap(k, +q.dataset.slot) };
+    return !q && home && rkIn(home.getBoundingClientRect(), x, y) ? { rect: rkBox(home.getBoundingClientRect()), say: t("fxOut1"), go: () => { userSet(1, fxT(k), 0, true); rkDraw(); } } : null;
   } });
 });
 function buildRacks() {
@@ -7493,24 +7554,56 @@ function buildRacks() {
   if (g10) synth.push(rkUnit("macros", "symbol_tuning", t("rkMacros"), [["", ...rkMacros()]]));
   synth.push(rkUnit("matrix", "symbol_grid", t("rkMx"), [["", rkMatrix(pe0)]]));
   if (pe0 >= 89) synth.push(rkUnit("mseq", "waveform_noise_step", t("rkMseq"), [["", P0(83, 84, 85, 86), msBuild()]]));
-  const master = el("section", { class: "unit fxcard" }, el("header", {}, el("span", { class: "uname", text: t("rkMaster") }), el("span", { class: "unote", text: t("rkMasterNote") })), el("div", { class: "ubody" }, G0(25, 24, 26, 32)));
-  const fx = [...(fxSlots() ? fxPageBuild() : fxPageOld()), master];
+  const fx = [...(fxSlots() ? fxPageBuild() : fxPageOld())];
   if (hasModules() && !modUi.cat) modCatalogue();
   const play = [rkUnit("scale", "symbol_tuning", t("rkScale"), [["", P0(25, 26, 27, 49), P0(28, 51, 52)]]),
     rkUnit("arp", "control_arrow_up_down", t("rkArp"), [["", P0(17, 18, 19, 20), P0(21, 22, 23, 24), ...(pe0 >= 89 ? [P0(...(pe0 >= 91 ? [87, 88, 90] : [87, 88]))] : [])]], { sw: rkAmt(17, 1) })];
   if (lyOk()) play.push(lyBuild());
-  const col = (id, title, note, units) => el("div", { class: "rack", id }, el("h2", {}, title, el("span", { class: "sub", text: note })), ...units);
+  const col = (id, units) => el("div", { class: "rack", id }, ...units);
   RK.on = true;
   const mods = [...synth.slice(1), ...play];
-  for (const u of mods) { u.dataset.grab = "mod"; u.dataset.view = RK_VIEW[u.dataset.unit] || "lfo"; u.style.setProperty("--span", RK_SPAN[u.dataset.unit] || 6); const n = u.querySelector(".uname").textContent; u.querySelector("header").prepend(rkGrip(n, (d) => {
-    const vis = [...u.parentElement.children].filter((x) => x.offsetParent), i = vis.indexOf(u) + d;
-    if (i >= 0 && i < vis.length) rkModPut(u, i);
-  })); }
-  const ord = rkModOrder(), box = el("div", { class: "mods" }, ...ord.map((id) => mods.find((u) => u.dataset.unit === id)).filter(Boolean));
-  const reset = el("button", { type: "button", class: "rkreset", id: "rkreset", hidden: ord.join() === RK_MODS.join(), text: t("rkReset"), onclick: () => rkFlip(() => { rkModKeep(null); for (const id of RK_MODS) { const u = mods.find((x) => x.dataset.unit === id); if (u) box.append(u); } }) });
-  const out = [col("rksynth", t("rkSynth"), t("rkSynthNote"), [rkEngines(), synth[0], el("div", { id: "rkpatch" }), el("p", { class: "bar rkbar" }, el("span", { class: "dim", text: t("rkOrder") }), reset), box]), col("rkfx", t("rkFx"), t("rkFxNote"), fx)];
+  for (const u of mods) { u.dataset.view = RK_VIEW[u.dataset.unit] || "lfo"; u.style.setProperty("--span", RK_SPAN[u.dataset.unit] || 6); }
+  const box = el("div", { class: "mods" }, ...RK_MODS.map((id) => mods.find((u) => u.dataset.unit === id)).filter(Boolean));
+  const out = [col("rksynth", [rkEngines(), synth[0], el("div", { id: "rkpatch" }), box]), col("rkfx", fx)];
   rkLater();
   return out;
+}
+/* Settings: the master as pictures of what it does to the sound, then the FM-1's few other values */
+const SVW = 300, SVH = 84, msDb = (db) => SVH / 2 - Math.max(-20, Math.min(20, db)) * 1.9;
+function msCurve(lo, mid, hi, filt) {                     /* firmware bus.c: shelves at 150 Hz and 5 kHz, a peak at 1 kHz; fx.c djf_block: the filter */
+  const shelf = (db, x) => { const g = 10 ** (Math.abs(db) / 20), v = 10 * Math.log10((g * g + x * x) / (1 + x * x)); return db < 0 ? -v : v; };
+  const peak = (db, x) => { const g = 10 ** (Math.abs(db) / 20), a = (1 - x * x) ** 2, b = (x / .7) ** 2, v = 10 * Math.log10((a + g * g * b) / (a + b)); return db < 0 ? -v : v; };
+  const cut = filt < 0 ? 20000 * 10 ** (filt / 64 * 2.1) : 20 * 10 ** (filt / 63 * 2.1);
+  let d = "";
+  for (let i = 0; i <= 100; i++) {
+    const f = 20 * 1000 ** (i / 100), x = f / cut;
+    const db = shelf(lo, f / 150) + peak(mid, f / 1000) + shelf(hi, 5000 / f) - (filt ? 10 * Math.log10(1 + (filt < 0 ? x : 1 / x) ** 4) : 0);
+    d += `${i ? "L" : "M"}${i * SVW / 100},${Math.min(SVH + 4, SVH / 2 - Math.max(-60, Math.min(20, db)) * 1.9).toFixed(1)}`;
+  }
+  return d;
+}
+function setBuild() {
+  const knob = (id, name) => { const k = paramRow(1, id); if (k && name) { k.querySelector(".kl").textContent = name; const i = k.querySelector("input, select"); if (i) i.setAttribute("aria-label", name); } return k; };
+  const pic = (w, draw) => { const s = rkSvg("mspic", w, SVH); RK.draw.push(() => { s.innerHTML = draw(); }); return s; };
+  const part = (n, ...k) => el("div", { class: "mspart" }, el("h3", { text: n }), ...k), off = (id) => rkG(id) - dev.gdesc[id].def;
+  const eq = pic(SVW, () => { const d = msCurve(off(25), off(24), off(26), rkG(29)); return `<path class="grid" d="M0,${SVH / 2}H${SVW}M${SVW * .233},0V${SVH}M${SVW * .566},0V${SVH}M${SVW * .9},0V${SVH}"/><path class="fill" d="${d}V${SVH}H0Z"/><path d="${d}"/>`; });
+  const comp = pic(120, () => {                           /* loudness in and out, 42 dB each way (bus.c bus_comp) */
+    const a = rkG(32), th = -6 - a * 24 / 127, sl = a ? .5 + a * .25 / 127 : 0, mk = a ? -th * sl * .5 : 0, X = (db) => (db + 42) / 42 * 120, Y = (db) => SVH - (Math.min(0, db) + 42) / 42 * SVH;
+    let d = ""; for (let db = -42; db <= 0; db += 1) d += `${d ? "L" : "M"}${X(db).toFixed(1)},${Y(db - Math.max(0, db - th) * sl + mk).toFixed(1)}`;
+    return `<path class="grid" d="M0,${SVH}L120,0"/><path class="fill" d="${d}V${SVH}H0Z"/><path d="${d}"/>`;
+  });
+  const lofi = pic(120, () => {                           /* a wave with the steps, the bits and the noise it gets */
+    const a = rkG(27) / 127, st = 1 + Math.round(a * 11), q = 1 + a * 9; let d = "", y = 0;
+    for (let x = 0; x <= 120; x++) { if (x % st === 0) { y = Math.sin(x / 120 * Math.PI * 4) * 28 + a * 5 * Math.sin(x * 12.9898) * (x % 3 - 1); y = a ? Math.round(y / q) * q : y; } d += x ? (x % st || st === 1 ? `L${x},${(SVH / 2 - y).toFixed(1)}` : `H${x}V${(SVH / 2 - y).toFixed(1)}`) : `M0,${SVH / 2}`; }
+    return `<path d="${d}"/>`;
+  });
+  const card = (cls, h, ...k) => el("div", { class: "card " + cls }, h, ...k), rows = (...k) => rkRow(...k);
+  return [
+    card("master", el("h2", { ic: "function_filter_lpf_peak" }, t("rkMaster"), el("span", { class: "sub", text: t("rkMasterNote") })), el("div", { class: "msgrid" },
+      part(t("msEq"), eq, rows(knob(25, t("msLow")), knob(24, t("msMid")), knob(26, t("msHigh")), knob(29, t("msFilt")))), part(t("msComp"), comp, rows(knob(32, t("msAmt")))), part(t("msLofi"), lofi, rows(knob(27, t("msAmt")))))),
+    card("", el("h2", { ic: "note_eight", text: t("stTime") }), rows(knob(0), knob(2), knob(3))),
+    card("", el("h2", { ic: "symbol_keyboard", text: t("stMidi") }), rows(...[12, 13, 14].map((i) => paramRow(1, i, true)))),
+  ];
 }
 function rkDraw() {
   if (RK.on && dev && dev.dump) { const g = [dev.sel, dev.dump.engine, dev.dump.preset].join(); if (g !== RK.sig) { RK.sig = g; RK.mem = {}; } }
@@ -7530,10 +7623,10 @@ function buildGroups() {
   const racks = rkOk(info) && synthOnly();
   $("groups").classList.toggle("racks", racks);
   $("groups").classList.toggle("dials", racks);
-  if (racks) groups.groups = buildRacks();
+  if (racks) { groups.groups = buildRacks(); groups.setgroups = setBuild(); }
   if (layoutKnown(info)) {
     for (const g of LAYOUT(info.pe0)) {
-      if (racks && (!g.tab || g.title === "EQ+COMP")) continue;   /* (in the racks) */
+      if (racks && g.tab !== "seqgroups") continue;       /* (in the racks, setBuild) */
       /* a card per button of the device (ENV, LFO, EDIT ...), its pages as rows of four knobs, one colour per knob */
       const div = el("div", { class: "group" }, el("h2", { ic: HEAD_IC[g.t] },
         g.engine ? `EDIT ${info.engines[dev.dump.engine] || ""}` : synthOnly() ? titled(g.title || g.t) : g.title || g.t));
@@ -7687,7 +7780,7 @@ window.addEventListener("pointercancel", () => { dragging = null; });
 function userSet(s, id, v, final) {
   if (!dev) return;
   const k = key(s, id);
-  if (!s || stFx().includes(id)) stBefore(k);                               /* (0.7: the sound's history, the step before this change) */
+  if (!s || stFx().includes(id) || stBus().includes(id)) stBefore(k);                               /* (0.7: the sound's history, the step before this change) */
   const was = (s ? dev.dump.g : dev.dump.p)[id];
   (s ? dev.dump.g : dev.dump.p)[id] = v;
   if (s && was !== v && dev.info.gcount >= FX_GC && [0, 1, 2, 3].some((q) => fxT(q) === id)) {   /* (26.1: another effect: its values start */
@@ -7842,7 +7935,8 @@ $("init").addEventListener("click", async () => {
    sound as loaded, A / B, a randomizer by section, what changed. A step: the sound's values before a change, once the
    last change rests (900 ms) or another control moves; a sound loaded: a step. The device keeps its own history too
    (the UNDO page): these SETs reach it as edits. */
-const ST = { hist: [], fut: [], orig: null, a: null, b: null, ab: 0, cmp: null, last: 0, lastK: null, busy: false };
+const ST = { hist: [], fut: [], orig: null, a: null, b: null, ab: 0, cmp: null, last: 0, lastK: null, busy: false, key: -1e9 };
+const KEY_CMD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl+";
 const ST_REST = 900, ST_MAX = 50;
 /* the sound's values (scope 0): the LAYOUT's pages but the pattern, the key (SEL), LEVEL, PAN, MUTE */
 function stGroups() {
@@ -7864,7 +7958,8 @@ function stGroups() {
 const stIds = () => { const g = stGroups(); return [...g.engine, ...g.env, ...g.mod, ...g.fx, ...g.other]; };
 const stFx = () => (dev && dev.info && dev.info.gcount >= FX_GC ? FX_IDS : []);   /* (26.1: the four slots are the sound's too) */
 const stSnap = () => ({ e: dev.dump.engine, preset: dev.dump.preset, p: dev.dump.p.slice(), g: dev.dump.g.slice() });
-const stSame = (a, b) => a.e === b.e && stIds().every((i) => a.p[i] === b.p[i]) && stFx().every((i) => a.g[i] === b.g[i]);
+const stBus = () => (synthOnly() && fxSlots() ? [25, 24, 26, 32, 27, 29] : []);   /* (the master: undone too, though no part of the sound) */
+const stSame = (a, b) => stBus().every((i) => a.g[i] === b.g[i]) && a.e === b.e && stIds().every((i) => a.p[i] === b.p[i]) && stFx().every((i) => a.g[i] === b.g[i]);
 function stPush(snap) {
   if (ST.hist.length && stSame(ST.hist[ST.hist.length - 1], snap)) return;
   ST.hist.push(snap);
@@ -7872,7 +7967,7 @@ function stPush(snap) {
   ST.fut.length = 0;
 }
 function stBefore(k) {                                /* a user change of control k: maybe a new step first */
-  if (!dev || ST.busy || !(k[0] === "1" ? stFx() : stIds()).includes(+k.split(":")[1])) return;
+  if (!dev || ST.busy || !(k[0] === "1" ? [...stFx(), ...stBus()] : stIds()).includes(+k.split(":")[1])) return;
   const now = performance.now();
   if (now - ST.last > ST_REST || ST.lastK !== k) stPush(stSnap());
   ST.last = now;
@@ -7882,7 +7977,7 @@ function stBefore(k) {                                /* a user change of contro
 }
 function stBeforeLoad() { if (dev && dev.dump && !ST.busy) { stPush(stSnap()); ST.lastK = null; } }
 function stLoaded() { if (!ST.busy) { ST.orig = stSnap(); ST.cmp = null; stCmpSay(false); } stRender(); }
-async function stApply(snap) {                        /* a snapshot's sound to the device (its engine first) */
+async function stApply(snap, all = false) {                        /* a snapshot's sound to the device (its engine first) */
   if (!dev || !snap) return;
   ST.busy = true;
   try {
@@ -7891,7 +7986,7 @@ async function stApply(snap) {                        /* a snapshot's sound to t
       try { selfLoad(); parse[CMD.PRESET](await rq(req.preset(snap.e, snap.preset))); await afterSoundChange(); } finally { busy--; }
     }
     for (const id of stIds()) if (dev.dump.p[id] !== snap.p[id]) userSet(0, id, snap.p[id], true);
-    if (snap.g) for (const id of stFx()) if (dev.dump.g[id] !== snap.g[id]) userSet(1, id, snap.g[id], true);
+    if (snap.g) for (const id of [...stFx(), ...(all ? stBus() : [])]) if (dev.dump.g[id] !== snap.g[id]) userSet(1, id, snap.g[id], true);
   } finally { ST.busy = false; ST.last = 0; ST.lastK = null; }
   stRender();
 }
@@ -7899,13 +7994,13 @@ async function stUndo() {
   if (!dev || !ST.hist.length) return;
   const cur = stSnap(), prev = ST.hist.pop();
   ST.fut.push(cur);
-  await stApply(prev);
+  await stApply(prev, true);
 }
 async function stRedo() {
   if (!dev || !ST.fut.length) return;
   const cur = stSnap(), next = ST.fut.pop();
   ST.hist.push(cur);
-  await stApply(next);
+  await stApply(next, true);
 }
 async function stCompare() {
   if (!dev || !ST.orig) return;
@@ -7987,8 +8082,8 @@ function stRender() {
   $("stundo").disabled = !ST.hist.length;
   $("stredo").disabled = $("stredo2").disabled = !ST.fut.length;
   $("stab").disabled = $("stmorph").disabled = !(ST.a && ST.b);
-  $("stundo").title = `${t("stUndo")}: Ctrl+Z (${ST.hist.length})`;
-  $("stredo").title = `${t("stRedo")}: Ctrl+Shift+Z (${ST.fut.length})`;
+  $("stundo").title = `${t("stUndo")}: ${KEY_CMD}Z (${ST.hist.length})`;
+  $("stredo").title = `${t("stRedo")}: ${/Mac|iP/.test(navigator.platform) ? "⇧⌘" : "Ctrl+Shift+"}Z (${ST.fut.length})`;
   const sc = $("stscope");
   if (sc.options.length !== 5) sc.replaceChildren(...t("stScopes").map((n, i) => el("option", { value: i, text: n })));
   const rows = stDiffRows(ST.orig, stSnap());
@@ -8044,6 +8139,13 @@ $("stmorph").addEventListener("pointerdown", () => { if (dev && ST.a && ST.b) st
 $("stmorph").addEventListener("input", () => stMorph(+$("stmorph").value));
 $("strand").addEventListener("click", stRandom);
 $("stamt").addEventListener("input", () => { $("stamtv").textContent = $("stamt").value; });
+/* Undo and Redo of the app's Edit menu (app/src/main.rs), when the key did not reach the page */
+window.tugUndo = (redo) => {
+  if (performance.now() - ST.key < 300) return;
+  const a = document.activeElement;
+  if (a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && /^(text|search|number)$/.test(a.type)))) document.execCommand(redo ? "redo" : "undo");
+  else if (redo) stRedo(); else stUndo();
+};
 window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (!(e.ctrlKey || e.metaKey) || !dev || !"zycv".includes(k) || k.length !== 1) return;
@@ -8060,9 +8162,10 @@ window.addEventListener("keydown", (e) => {
     if (k === "y" || e.shiftKey) patRedo(); else patUndo();
     return;
   }
-  if (k !== "z") return;
+  if (k !== "z" && k !== "y") return;
   e.preventDefault();
-  if (e.shiftKey) stRedo(); else stUndo();
+  ST.key = performance.now();
+  if (e.shiftKey || k === "y") stRedo(); else stUndo();
 });
 /* the envelope as a picture (ENV: ATK DEC SUS REL; Tugboat's ENV 2 dashed), under the ENV card's first page */
 function envShape(a, d, s, r) {                       /* 0..127 each: the path's points in a 300 x 64 box */
@@ -12572,14 +12675,13 @@ const TEXT = {
     foreign: "The FM-1 is in the update mode of another firmware. Finish that update with its own updater (M-UPGRADE), then press Install again: ",
     badpkg: "The file to install is damaged. Reload the page.",
     leave: "Writing. Do not close the page.",
-    stockHelp: "Download the official FM-1 firmware (V16) from M-VAVE and select the FM-1.fwsc inside it, unmodified. The file is checked in this browser; it is not sent anywhere.",
-    stockBackup: "The official firmware cannot open Tugboat's sounds, presets or wavetables. Save a backup with the editor first (the Backup tab); reinstall Tugboat and restore it from the editor whenever you want them back.",
+    stockHelp: "Download the official firmware (V16) and choose the FM-1.fwsc inside it, unmodified.",
+    stockBackup: "It cannot open Tugboat's sounds. Save a backup first; you can bring them back after installing Tugboat again.",
     stockSaved: "I saved a backup on this computer",
-    stockFile: "The official FM-1.fwsc", stockGo: "Install the official firmware",
+    stockGo: "Install the official firmware",
     stockValid: "Official firmware verified", stockBad: "Not the official firmware (V16): ",
     stockConfirm: "Install the official firmware on the FM-1? The official firmware cannot open Tugboat's music. Did you save a backup?",
     stockFinish: "The FM-1 is in Tugboat's update mode. Press Install to finish the Tugboat update first, then return to the official firmware.",
-    back: "M-VAVE's own updater, M-UPGRADE (Downloads → PC Software), works too. If it does not find the FM-1, close every other app and browser tab that uses MIDI.",
   },
 };
 const it = (k) => TEXT.en[k];
@@ -12614,7 +12716,8 @@ window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault
       if (h !== meta.sha256) { sayK("badpkg"); log(`sha256 ${h}, expected ${meta.sha256}`); return; }
     }
     image = logicalImage(pkg);
-    say(`Tugboat ${meta.version}`);
+    window.tugPkg = meta.version;
+    window.dispatchEvent(new Event("tugpkg"));
     lockAll(writing);
   } catch (e) { sayK("loadfail", e.message); }
 })();

@@ -907,6 +907,7 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
 #if TUGBOAT_SYNTH
 #include "editor_theme.c"                             /* (26.1) the screen's colours (104) */
 #include "editor_home.c"                              /* (26.1) what HOME's knobs turn (106) */
+#include "editor_rack.c"                              /* (26.1) built-in synths and effects taken off (107) */
 #include "editor_bt.c"                                /* (26.1) Bluetooth: PAIR from the editor (105) */
 #include "editor_fmx.c"                               /* v12 (Tugboat 0.6): the FMX patches (90..92) */
 #endif
@@ -956,7 +957,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         return;
     }
 #endif
-    if (ed_fmx_handle(cmd, a, na) || ed_mseq_handle(cmd, a, na) || ed_theme_handle(cmd, a, na) || ed_bt_handle(cmd, a, na) || ed_home_handle(cmd, a, na)) {   /* v12: the FMX patches; v13: the MOD SEQ */
+    if (ed_fmx_handle(cmd, a, na) || ed_mseq_handle(cmd, a, na) || ed_theme_handle(cmd, a, na) || ed_bt_handle(cmd, a, na) || ed_home_handle(cmd, a, na) || ed_rack_handle(cmd, a, na)) {   /* v12: the FMX patches; v13: the MOD SEQ */
         ed_send();
         return;
     }
@@ -974,7 +975,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_b(NTRK);                                       /* v3 */
         ed_b(ED_PROTO);                                   /* v5..: the protocol version (9: FM6 patches, 10: SYN kits, 11: HYBRID) */
 #if TUGBOAT_SYNTH                                         /* what this build can do besides: bit 0 modules (editor_mod.c), */
-        ed_b((FELUCCA_MODULES ? 1u : 0u) | (FELUCCA_BT ? 2u : 0u) | 4u);   /* 1 the radio (editor_bt.c), 2 HOME (editor_home.c) */
+        ed_b((FELUCCA_MODULES ? 1u : 0u) | (FELUCCA_BT ? 2u : 0u) | 12u);   /* 1 the radio (editor_bt.c), 2 HOME (editor_home.c), 3 RACK (editor_rack.c) */
 #endif
         break;
     case ED_GET:

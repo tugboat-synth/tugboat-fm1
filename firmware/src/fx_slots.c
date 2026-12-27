@@ -382,7 +382,7 @@ static void fs_sync(uint32_t k, int now)
     memset(s, 0, sizeof *s);
     s->type = (uint8_t)want, s->mode = (uint8_t)i;
     s->rest = 1;                                        /* (from rest: the first block starts it) */
-    s->e = now && md != FM_BYPASS ? 32768 : 0;
+    s->e = now && want && md != FM_BYPASS ? 32768 : 0;   /* (an empty slot has nothing to fade out) */
 }
 /* slot k on l r: its wet into fs_w[k], what stays into fs_d0 fs_d1; 0: it does nothing (all of it stays) */
 static int fs_run(uint32_t k, const int32_t *l, const int32_t *r, uint32_t n)

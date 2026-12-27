@@ -526,7 +526,7 @@ int main(int argc, char **argv)
     {
         static const struct { uint32_t b, fam, key; const char *n, *page; } B[] = {
             {B_FX, FAM_FX, 3, "FX", "FX 3"}, {B_ENV, FAM_ENV, 2, "ENV", "ENV 2"}, {B_LFO, FAM_LFO, 5, "LFO", "MATRIX"},
-            {B_EDIT, FAM_EDIT, 2, "EDIT", "ENGINE"}, {B_GLO, FAM_GLO, 1, "GLO", "MASTER"}};
+            {B_EDIT, FAM_EDIT, 2, "EDIT", "ENGINE"}, {B_GLO, FAM_GLO, 2, "GLO", "MASTER"}};
         char what[96];
         transport_req = 2; frames(30);
         for (i = 0; i < NELEM(B); i++) {

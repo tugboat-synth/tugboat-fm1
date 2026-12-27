@@ -797,7 +797,10 @@ async function btAndHome() {
   const C = E.CMD, bt = async (op) => E.parse[C.BT](await link.request(E.req.bt(op))), home = async (r) => E.parse[C.HOME](await link.request(r));
   const info = E.parse[C.INFO](await link.request(E.req.info()));
   const b0 = await bt(0), b1 = await bt(1), b2 = await bt(2), b3 = await bt(3);
-  ok(info.caps === 6 && b0.state === 0 && !b0.rc && b1.state === 4 && b1.secs > 55 && b2.state === 3 && b3.state === 0 && b1.name.startsWith("Tugboat"), "bluetooth through the mock: off, PAIR for a minute, on, off");
+  ok(info.caps === 14 && b0.state === 0 && !b0.rc && b1.state === 4 && b1.secs > 55 && b2.state === 3 && b3.state === 0 && b1.name.startsWith("Tugboat"), "bluetooth through the mock: off, PAIR for a minute, on, off");
+  const rk = async (...a) => E.parse[C.RACK](await link.request(E.req.rack(...a))), k0 = await rk(), k1 = await rk(1 << 12, 1 << 5), k2 = await rk(0, 1), i1 = E.parse[C.INFO](await link.request(E.req.info()));
+  ok(k0.rc === 0 && k0.engOff === 0 && k0.fxOff === 0 && k0.eng >>> 12 & 1 && k1.rc === 0 && k1.engOff === 1 << 12 && k1.fxOff === 1 << 5 && k2.rc === 1 && k2.engOff === 1 << 12 && i1.engines[12] === "MISSING"
+    && (await rk(0, 0)).engOff === 0, "rack through the mock: a synth and an effect taken off, a bad number refused, both back");
   const h0 = await home(E.req.home()), h1 = await home(E.req.homePut(2, 1, 8)), h2 = await home(E.req.homePut(0, 0, 9)), bad = await home(E.req.homePut(1, 2, 3)), h3 = await home(E.req.homePut(2, 127, 127));
   ok(!h0.rc && js(h0.at) === js(h0.own) && js(h1.at[2]) === "[1,8]" && js(h1.own) === js(h0.own) && js(h2.at[0]) === "[0,9]" && bad.rc === 1 && js(h3.at) === js([[0, 9], ...h0.own.slice(1)]),
     "HOME's knobs through the mock: the engine's own, a global and an LFO's rate put on them, nonsense refused, back again");
@@ -838,7 +841,7 @@ async function editorV5() {
     && E.parse[C.DESC](await (async () => { const t = E.makeMockDevice({ tugboat: true }), i = [...t.access.inputs.values()][0], o = [...t.access.outputs.values()][0];
       const l = new E.Link((d) => o.send(d), { timeout: 300 }); i.onmidimessage = (e) => l.receive(e.data); return l.request(E.req.desc(0, 49)); })()).names.at(-1) === "BUILD"
     && gd.map((d) => d.label).join() === "DUST,DUCK,FILT,ROLL,NEW" && gd[3].names.join() === enumNames("N_ROLL").join() && gd[3].def === 1
-    && /\[G_DUST\] = PD\("DUST", F_PCT, 0, 127, 0\)/.test(pc) && /\[G_FILT\] = PD\("FILT", F_FILT, -64, 63, 0\)/.test(pc)
+    && /\[G_DUST\] = PD\(TUGBOAT_SYNTH \? "LO-FI" : "DUST", F_PCT, 0, 127, 0\)/.test(pc) && /\[G_FILT\] = PD\("FILT", F_FILT, -64, 63, 0\)/.test(pc)
     && /\[G_ROLL\] = PE\("ROLL", N_ROLL, 1\)/.test(pc) && /\[G_NEWPRJ\] = PE\("NEW", N_GO, 0\)/.test(pc),
     "v5: CHORD, DUST, DUCK, FILT, ROLL, NEW (mock == params.c)");
   /* the value formats (params.c fmt_value) */
@@ -1548,7 +1551,7 @@ print(json.dumps([[m.hex(), bm.place(m, bm.MOD_BASE + 0x2300, bm.ON).hex()] for 
   const info = async () => E.parse[E.CMD.INFO](await rq(E.req.info())), code = async (p) => { try { await p; return 0; } catch (e) { return e.rc; } };
   const names = (l) => l.items.filter((i) => i.state === 1).map((i) => i.name + (i.runs ? "*" : "")).join();
   const i0 = await info();
-  ok(i0.caps === 7 && i0.engines[7] === "MISSING", "modules: INFO's caps; an engine without its module is MISSING");
+  ok(i0.caps === 15 && i0.engines[7] === "MISSING", "modules: INFO's caps; an engine without its module is MISSING");
   let seen = 0;
   for (const f of files) await MOD.install(rq, f, { prog: (x) => { seen = x; } });
   let l = await MOD.list(rq);

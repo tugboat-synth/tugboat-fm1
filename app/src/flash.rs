@@ -145,6 +145,26 @@ pub fn flash_file(win: WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
+/// The firmware that came with the app (the site in it), as the file to install. It is only chosen: nothing is written.
+#[tauri::command(async)]
+pub fn flash_bundled(app: tauri::AppHandle, name: String) -> Result<(), String> {
+    use tauri::Manager;
+    let c = controller()?;
+    let s = c.snapshot();
+    if s.busy || s.picking {
+        return Ok(());
+    }
+    let ok = name.ends_with(".fwsc") && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"-.".contains(&b));
+    let file = ok.then(|| app.asset_resolver().get(format!("firmware/{name}"))).flatten().ok_or("The firmware is not in this app.")?;
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    let path = dir.join(&name);
+    std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, file.bytes())).map_err(|e| e.to_string())?;
+    c.select_mode(Mode::Firmware);
+    c.dismiss();
+    c.choose_path(FileKind::Firmware, path);
+    Ok(())
+}
+
 /// Writes the plan, if it is still the one the page showed (its id); a backup asks where to save it.
 #[tauri::command]
 pub fn flash_start(win: WebviewWindow, plan: u64) -> Result<(), String> {

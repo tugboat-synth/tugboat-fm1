@@ -155,7 +155,8 @@ fn drive_say(app: tauri::AppHandle, line: String, end: bool) {
 #[tauri::command]
 fn drive_say() {}
 
-/// The Quit of the app's menu, but not while the flash is written: macOS's own ends the program at once.
+/// The app's menu. Quit, but not while the flash is written: macOS's own ends the program at once. Undo and Redo: the editor's
+/// (window.tugUndo), as macOS's know only text fields.
 #[cfg(target_os = "macos")]
 fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{Menu, MenuItem};
@@ -163,6 +164,12 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> 
     if let Some(own) = menu.items()?.first().and_then(|m| m.as_submenu()) {
         own.remove_at(own.items()?.len() - 1)?;
         own.append(&MenuItem::with_id(app, "quit", format!("Quit {NAME}"), true, Some("CmdOrCtrl+Q"))?)?;
+    }
+    for edit in menu.items()?.iter().filter_map(|m| m.as_submenu()).filter(|m| m.text().is_ok_and(|t| t == "Edit")) {
+        edit.remove_at(1)?;
+        edit.remove_at(0)?;
+        edit.insert(&MenuItem::with_id(app, "undo", "Undo", true, Some("CmdOrCtrl+Z"))?, 0)?;
+        edit.insert(&MenuItem::with_id(app, "redo", "Redo", true, Some("CmdOrCtrl+Shift+Z"))?, 1)?;
     }
     Ok(menu)
 }
@@ -175,7 +182,13 @@ fn main() {
     }
     let app = tauri::Builder::default();
     #[cfg(target_os = "macos")]
-    let app = app.menu(menu).on_menu_event(|app, e| if e.id() == "quit" && !flash::writing() { app.exit(0) });
+    let app = app.menu(menu).on_menu_event(|app, e| match e.id().as_ref() {
+        "quit" if !flash::writing() => app.exit(0),
+        k @ ("undo" | "redo") => if let Some(w) = app.get_webview_window("main") {
+            let _ = w.eval(format!("window.tugUndo && tugUndo({})", k == "redo"));
+        },
+        _ => {}
+    });
     #[cfg(not(feature = "drive"))]                                 // where the window was, and how big
     let app = {
         use tauri_plugin_window_state::StateFlags;
@@ -184,7 +197,7 @@ fn main() {
     app
         .on_window_event(|_, e| if let tauri::WindowEvent::CloseRequested { api, .. } = e && flash::writing() { api.prevent_close() })
         .invoke_handler(tauri::generate_handler![midi_start, midi_ports, midi_open, midi_close, midi_send, drive_say,
-            flash::flash_watch, flash::flash_download_mode, flash::flash_connect, flash::flash_choose, flash::flash_file,
+            flash::flash_watch, flash::flash_download_mode, flash::flash_connect, flash::flash_choose, flash::flash_file, flash::flash_bundled,
             flash::flash_start, flash::flash_dismiss, flash::flash_restart, flash::flash_folder])
         .register_asynchronous_uri_scheme_protocol("tugask", |ctx, req, back| {
             let app = ctx.app_handle().clone();

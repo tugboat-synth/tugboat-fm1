@@ -210,6 +210,9 @@ static void fm1_main(void)
         fm1_guard_code(mod_code_hi, (uint32_t)(uintptr_t)mod_ram + mod_ram_used);   /* code may run there (fm1_guard.h) */
     }
 #endif
+#if TUGBOAT_SYNTH
+    rack_set(rack_cfg.eng, rack_cfg.fx);                /* what is taken off (engines.c) */
+#endif
 #if FELUCCA_OTA
     if (flash_ok)
         ota_boot_cleanup();                             /* staging area left by an update */

@@ -185,8 +185,8 @@ static void *eng_arena_of(const track_t *t, uint32_t eng)
 static void slice_spread(track_t *t, voice_t *v, uint32_t r) { (void)t, (void)v, (void)r; }   /* (as played) */
 #endif
 
-#if FELUCCA_MODULES
-/* a number whose module is not there: silent, its sounds keep their values (module.c) */
+#if TUGBOAT_SYNTH
+/* a number whose module is not there, or that is taken off (rack_set): silent, its sounds keep their values (module.c) */
 static void none_note_on(track_t *t, voice_t *v) { (void)t, (void)v; }
 static void none_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
@@ -222,6 +222,9 @@ static const engine_t *ENGINES_CONST ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_AT_1
 #endif
 #endif
 };
+#if TUGBOAT_SYNTH
+static int mod_missing(uint32_t e) { return ENGINES[e % NENGINES] == &ENG_NONE; }
+#endif
 /* what voice.c asks about each (core.h eng_more_t) */
 static const eng_more_t ENG_MORE[NENGINES] = {
     [0] = {MODF_TWO_CORES, 0x03u, analog_spread, 0},    /* s[]: the filter */
@@ -246,6 +249,40 @@ static const eng_more_t ENG_MORE[NENGINES] = {
 #if FELUCCA_MODULES
 _Static_assert(ENGI_MOD == 23u && MOD_ENG_N == 4u, "ENGINES[]: a place per module number");
 #include "module.c"
+#endif
+#if TUGBOAT_SYNTH
+/* 26.1: what is built in can be taken off the FM-1 as a module can (editor_rack.c): it is not listed and does not play, its
+ * sounds say NO MODULE and keep their values. A bit per engine number, a bit per FT_*. Kept with the settings (project.c) */
+#define RACK_MAGIC 0x314B4352u                        /* "RCK1" */
+typedef struct { uint32_t magic, eng, fx, crc; } rack_cfg_t;
+static rack_cfg_t rack_cfg;
+#define RACK_NE (NENGINES < 23u ? NENGINES : 23u)            /* (the module numbers after them: always modules) */
+#define RACK_ENG (((1u << RACK_NE) - 1u) & ~(FELUCCA_MODULES ? MOD_LEFT : 0u))   /* the engines in this program */
+#define RACK_FX ((1u << FT_MOD1) - 2u)                       /* the effects in it */
+#define rack_no_fx(ty) (rack_cfg.fx & RACK_FX & 1u << (ty))
+static const engine_t *rack_own[RACK_NE];                    /* those off, to put back */
+static void rack_set(uint32_t eng, uint32_t fx)
+{
+    uint32_t e, i, k;
+    fm1_irq_off();                                           /* (between two blocks: no core is in one) */
+    for (e = 0; e < RACK_NE; e++) {
+        int off = (eng & RACK_ENG) >> e & 1u;
+        if (off == (rack_own[e] != 0))
+            continue;
+        if (off)
+            rack_own[e] = ENGINES[e], ENGINES[e] = &ENG_NONE;
+        else
+            ENGINES[e] = rack_own[e], rack_own[e] = 0;
+        for (i = 0; i < NPART; i++)                          /* its voices end: their state is the other one's */
+            for (k = 0; k < NVOICE && trk[i].engine == e; k++) {
+                voice_t *v = &trk[i].v[k];
+                v->active = v->gate = v->stage = 0;
+                v->env = v->env_out = 0;
+            }
+    }
+    rack_cfg.eng = eng & RACK_ENG, rack_cfg.fx = fx & RACK_FX;
+    fm1_irq_on();
+}
 #endif
 static const eng_more_t *eng_more(uint32_t e)
 {

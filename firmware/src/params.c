@@ -279,10 +279,10 @@ static const param_desc_t GP[G_COUNT] = {
     [G_DRLVL] = PD("LEVEL", F_INT, 0, 127, 100),
     [G_DRREV] = PD("REV", F_INT, 0, 127, 16),
 #endif
-    [G_DUST] = PD("DUST", F_PCT, 0, 127, 0),
+    [G_DUST] = PD(TUGBOAT_SYNTH ? "LO-FI" : "DUST", F_PCT, 0, 127, 0),
 #if TUGBOAT_SYNTH                                         /* G_RTYPE, G_RPRE (core.h): the reverb, fx.c */
     [G_DUCK] = PE("TYPE", N_RTYPE, RT_ROOM),
-    [G_FILT] = PD("FILT", F_FILT, -64, 63, 0),
+    [G_FILT] = PD("DJ FLT", F_FILT, -64, 63, 0),
     [G_ROLL] = {"PRE", F_INT, 0, 100, 0, 0, "ms"},
 #else
     [G_DUCK] = PD("DUCK", F_PCT, 0, 127, 0),
@@ -382,9 +382,15 @@ UI_SMALL static int32_t fx_mode_def(int32_t ty)   /* the ones that ring go besid
     uint32_t c = fx_class(ty);
     return c && c < 4u ? FM_SEND : FM_INSERT;
 }
-UI_SMALL static int fx_have(int32_t ty)           /* the effect is there (a module's may not be) */
+UI_SMALL static int fx_have(int32_t ty)           /* the effect is there (a module's may not be, a built-in one may be taken off) */
 {
-    return ty >= 0 && ty < FT_N && (!fx_is_mod(ty) || fx_desc(ty, 0));
+    if (ty < 0 || ty >= FT_N)
+        return 0;
+#if TUGBOAT_SYNTH
+    if (rack_no_fx(ty))
+        return 0;
+#endif
+    return !fx_is_mod(ty) || fx_desc(ty, 0);
 }
 UI_SMALL static int fx_free(uint32_t k, int32_t ty)      /* slot k may take TYPE ty (there is one delay ..) */
 {
@@ -816,9 +822,7 @@ static const page_t PAGES[] = {
 #if !TUGBOAT_SYNTH
     {"DLY", FAM_FX, SC_GLOBAL, GR_NONE, {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX}},
 #endif
-#if TUGBOAT_SYNTH
-    {"EQ+COMP", FAM_FX, SC_GLOBAL, GR_NONE, {G_EQLOW, G_EQMID, G_EQHIGH, G_COMP}},   /* (the master bus: bus.c) */
-#else
+#if !TUGBOAT_SYNTH
     {"REV/CHO", FAM_FX, SC_GLOBAL, GR_NONE, {G_RSIZE, G_RDAMP, G_CRATE, G_CDEPTH}},
 #endif
     {"SEL", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, P_SCALE, P_QUANT, P_CHORD}, ALG(P_SCALE)},
@@ -848,9 +852,13 @@ static const page_t PAGES[] = {
 #else
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_ALLOC, P_DETUNE, P_PAN, P_MUTE}},
 #endif
+#if !TUGBOAT_SYNTH
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_CLOCK, G_TUNE}},
+#endif
 #if TUGBOAT_SYNTH                                                        /* (no kick to duck to, no note repeat) */
-    {"MASTER", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DUST, G_FILT, 0xFF, 0xFF}},
+    {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_BPM, G_CLOCK, G_TUNE, 0xFF}},   /* (26.1: SWING is the arp's) */
+    {"EQ+COMP", FAM_GLO, SC_GLOBAL, GR_NONE, {G_EQLOW, G_EQMID, G_EQHIGH, G_COMP}},   /* (the master bus: bus.c) */
+    {"MASTER", FAM_GLO, SC_GLOBAL, GR_NONE, {G_FILT, G_DUST, 0xFF, 0xFF}},
     {"TUNING", FAM_GLO, SC_SYN, GR_NONE, {47, 48, 49, 0xFF}},   /* (0.9) X_TSYS X_TROOT (1.0: X_TA4): voice.c tune_cfg */
     {"SYSTEM", FAM_GLO, SC_GLOBAL, GR_NONE, {G_MIDI, G_SYNC, G_ROUTE, G_INFO}},
     {"MIDI", FAM_GLO, SC_SYN, GR_NONE, {50, 51, 52, 53}},   /* (1.0) X_MIN X_MOUT X_MBEND X_MLOCAL (seq.c midi_in_ch) */

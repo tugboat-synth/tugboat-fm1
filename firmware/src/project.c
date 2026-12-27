@@ -1107,7 +1107,16 @@ static home_cfg_t home_saved;                        /* .. then HOME's knobs (ui
 static struct {
     bt_cfg_t bt;
     home_cfg_t home;
+    rack_cfg_t rack;                                 /* .. then what is taken off (engines.c rack_cfg), the same way */
 } tail_out;
+static rack_cfg_t rack_saved;
+UI_SMALL static void rack_fill(rack_cfg_t *r)
+{
+    *r = rack_cfg;
+    r->magic = RACK_MAGIC;
+    r->crc = st_crc32(r, sizeof *r - 4u);
+}
+UI_SMALL static int rack_valid(const rack_cfg_t *r) { return r->magic == RACK_MAGIC && r->crc == st_crc32(r, sizeof *r - 4u); }
 UI_SMALL static void home_fill(home_cfg_t *h)
 {
     *h = home_cfg;
@@ -1322,6 +1331,9 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
                 if (st_tail_load(OBJ_SETTINGS, &tail_out, sizeof tail_out) == 0 && home_valid(&tail_out.home))
                     home_cfg = tail_out.home;
                 home_fill(&home_saved);
+                if (rack_valid(&tail_out.rack))      /* (nothing, or an older version's: all of it is there) */
+                    rack_cfg = tail_out.rack;
+                rack_fill(&rack_saved);
 #endif
             }
         } else if (n == (int)(8u + sizeof(panel_t)) && p.magic == 0x50455231u) {   /* "PER1": palette, panel */
@@ -1383,6 +1395,7 @@ UI_SMALL static int settings_write(const persist_t *p)
 #if TUGBOAT_SYNTH
     tail_out.bt = bt_out;
     home_fill(&tail_out.home);
+    rack_fill(&tail_out.rack);
     st_tail = &tail_out;
     st_tail_len = sizeof tail_out;
 #else
@@ -1397,6 +1410,7 @@ UI_SMALL static int settings_write(const persist_t *p)
     bt_saved = bt_out;
 #if TUGBOAT_SYNTH
     home_saved = tail_out.home;
+    rack_saved = tail_out.rack;
 #endif
     dsu_dirty = 0;
     return 0;
@@ -1445,10 +1459,12 @@ UI_SMALL static void settings_save(void)
     bt_fill(&bt_out);
 #if TUGBOAT_SYNTH
     home_fill(&tail_out.home);
+    rack_fill(&tail_out.rack);
 #endif
     if (!memcmp(&p, &persist_saved, sizeof p) && !memcmp(&side_out, &side_saved, sizeof side_out) &&
 #if TUGBOAT_SYNTH
         !memcmp(&tail_out.home, &home_saved, sizeof home_saved) &&
+        !memcmp(&tail_out.rack, &rack_saved, sizeof rack_saved) &&
 #endif
         !memcmp(&bt_out, &bt_saved, sizeof bt_out))
         return;                                    /* unchanged: no erase cycle (0.7: the side record too) */

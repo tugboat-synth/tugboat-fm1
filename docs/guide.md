@@ -57,12 +57,12 @@ Hold **HOME** for the map: all of this on the FM-1's own screen. Press a button 
 <!--MENU MAP-->
 | Button | Tap: its pages, in order | Held + a white key |
 | --- | --- | --- |
-| **FX** | FX › FX 1 › FX 2 › FX 3 › FX 4 › FX MODE › FX MORE › FILTER › EQ+COMP | 1 FX, 2 FX 1, 3 FX 2, 4 FX 3, 5 FX 4, 6 FX MODE, 7 FX MORE, 8 FILTER, 9 EQ+COMP |
+| **FX** | FX › FX 1 › FX 2 › FX 3 › FX 4 › FX MODE › FX MORE › FILTER | 1 FX, 2 FX 1, 3 FX 2, 4 FX 3, 5 FX 4, 6 FX MODE, 7 FX MORE, 8 FILTER |
 | **SEL** | SEL › SEL 2 | Any key is the root. |
 | **ENV** | ENV › ENV DEST › ENV 2 | 1 ENV, 2 ENV DEST, 3 ENV 2 |
 | **LFO** | LFO › LFO DEST › MOD › LFO 2 › LFO 3 › MATRIX › MOD SEQ › MOD SEQ 2 | 1 LFO, 2 LFO DEST, 3 MOD, 4 LFO 2, 5 LFO 3, 6 MATRIX, 7 MOD SEQ, 8 MOD SEQ 2 |
 | **EDIT** | EDIT 1 › EDIT 2 › ENGINE › VOICE › VOICE 2 › MIX › MACROS › LAYER › LAYER 2 › MORPH › RANDOM › UNDO. FMX sounds: OP, OP 2, OP ENV, ROUTE, FMX, STORE | 1 EDIT 1, 2 EDIT 2, 3 ENGINE, 4 VOICE, 5 VOICE 2, 6 MIX, 7 MACROS, 8 LAYER, 9 LAYER 2, 10 MORPH, 11 RANDOM, 12 UNDO. The black keys do what is printed on them: OP1 to OP6 an FMX sound's operators, PIT its pitch, GLO its level and pan, MONO and POLY the voices. |
-| **GLO** | GLOBAL › MASTER › TUNING › SYSTEM › MIDI › MIDI 2 | 1 GLOBAL, 2 MASTER, 3 TUNING, 4 SYSTEM, 5 MIDI, 6 MIDI 2, 7 SCREEN, 8 LIGHTS, 9 AUDIO, 10 BT+MPE, 11 ABOUT, 12 TAP |
+| **GLO** | GLOBAL › EQ+COMP › MASTER › TUNING › SYSTEM › MIDI › MIDI 2 | 1 GLOBAL, 2 EQ+COMP, 3 MASTER, 4 TUNING, 5 SYSTEM, 6 MIDI, 7 MIDI 2, 8 LIGHTS, 9 AUDIO, 10 BT+MPE, 11 ABOUT, 12 TAP |
 | **SAVE** | PRESETS › USER › TOOLS | The 16 white keys are 16 favourites. An empty one keeps the sound you have now. |
 | **ARP** | ARP › ARP 2 › SPICE | 1 OFF, 2 UP, 3 DN, 4 UPDN, 5 RND, 6 ORD, 7 REPEAT, 8 DNUP, 9 UP+8, 10 CONV, 11 DIVG, 12 PINKY, 13 THUMB, 14 WALK, 15 CHORD, 16 TURNG |
 | **SEQ** | LOOP | OCT− takes the last layer off, OCT+ brings it back. |
@@ -131,16 +131,17 @@ your own: kept on this computer, or in the FM-1's user slots.
 
 **Synth**: pick one, then play its panel, made after the instrument it comes from (the Tonewheel organ with nine drawbars to drag, Vector with
 its joystick, Juno with sliders). Hybrid analog, Free-routed FM and Six-operator FM have their whole patch below: every change plays at once.
-Store it or export it to keep it. The Wavetable synth has your own wavetables at the bottom. Drag a unit by its name to put it where you want it;
-this browser remembers.
+Store it or export it to keep it. The Wavetable synth has your own wavetables at the bottom.
 
-**Add or remove synths** (on the Synth page) chooses which are on the FM-1. Eight are always there. Nothing changes until **Apply**; the FM-1 then
-restarts. The effects page has the same for the two extra effects. After a firmware update the editor puts yours back, made for the new
-version, when you connect.
+**Add or remove** (at the top of the Synth and Effects pages) chooses which synths and effects are on the FM-1. Nothing changes until **Apply**.
+Eight synths and most effects are part of the firmware: they go and come back at once, but free no memory. The others are modules: they take
+memory, and the FM-1 restarts. One synth always stays. After a firmware update the editor puts your modules back, made for the new version,
+when you connect.
 
 **Effects**: a sound has four effects. This page says what goes where:
 
-- **Layout** is how the four are wired: one after another, side by side, in pairs, or with a loop. The drawing below shows it with your
+- **The effects** are at the top. Drag one into a slot, or click it: it goes into the first free one. × takes it out, or drag it back up.
+- **Layout** is how the four are wired: one after another, side by side, in pairs, or with a loop. The drawing shows it with your
   effects. Drag one onto another and the two change places.
 - Each of the four has a list to pick the effect from, its knobs, its own MIX and its own mode. **Insert**: the sound goes through it.
   **Send**: the sound stays as it is and the effect is added. **Bypass**: off. There is one delay, one reverb, one chorus and one
@@ -149,7 +150,7 @@ version, when you connect.
 - **Effect sets** are effects apart from a sound: a few to start from, and your own (**Save as**), kept in this browser.
 - **Keep when the synth changes** leaves the effects as they are when you pick another sound or synth.
 
-The effects are saved with the sound. Only the master, at the bottom, is for all sounds. On the FM-1 the same is under **FX**: ALGORITHM
+The effects are saved with the sound. The master, in Settings, is for all sounds. On the FM-1 the same is under **FX**: ALGORITHM
 picks the layout on the first page, and the effect on FX 1 to FX 4. An empty slot comes on when you turn up its MIX.
 
 Turn a knob by dragging it up or down, with Shift for small steps; a double click puts it back.
@@ -158,14 +159,13 @@ Turn a knob by dragging it up or down, with Shift for small steps; a double clic
 **Map** and click the value. Every engine has its own four; ↺ brings back the ones it came with. A **macro** works the same way
 and can move several values: each becomes a route in the matrix.
 
-**Settings** also has Bluetooth (**Pair a new device**, over the cable), the tuning and the colours of the screen.
+**Settings** has the master (equalizer, DJ filter, compressor, lo-fi: each drawn as it works), the tempo, MIDI, Bluetooth (**Pair a new device**, over the cable), the tuning and the colours of the screen.
 
 **Modules** shows what is stored on the FM-1, and installs module files from other people. Those are programs: only from someone you trust.
 
 **Simulator**: no FM-1 at hand? Press **Simulator** at the top, on any page
-([or here](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/?mock=1#fm1)). The real firmware runs on a small FM-1 in a
-corner of the page, with sound, and the editor edits it. Drag it by its case or screen to another corner or to the
-foot of the sidebar; double-click there to enlarge it. It works in Safari too, also on an iPhone; a real FM-1 needs Chrome or Edge. From the keyboard: A to ' and the row
+([or here](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/?mock=1#fm1)). The real firmware runs on a small FM-1 at the
+foot of the sidebar, with sound, and the editor edits it. Double-click its case or screen to enlarge it. It works in Safari too, also on an iPhone; a real FM-1 needs Chrome or Edge. From the keyboard: A to ' and the row
 above are the keys, 1 to 0 the buttons FX to SEQ (hold one, as on the FM-1), Z and X the octaves, Space plays, Enter records,
 the arrows choose and turn a knob. **Keys** shows them on the FM-1. What you change on it is gone when you close the page: save sounds to My sounds.
 

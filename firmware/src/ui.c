@@ -1011,7 +1011,7 @@ static uint8_t br_eng = BR_ALL;
 UI_SMALL static int br_match(uint32_t n, uint32_t nf)         /* entry n of the list (nf favourites first) is in the filter */
 {
     uint32_t k;
-#if FELUCCA_MODULES
+#if TUGBOAT_SYNTH
     uint32_t e = preset_at(n, &k);
     if (e < NENGINES && mod_missing(e))
         return 0;                                     /* (its module is not installed) */
@@ -1050,7 +1050,7 @@ UI_SMALL static uint32_t br_walk(uint32_t n, int32_t s)
     }
     return n;
 }
-#if FELUCCA_MODULES
+#if TUGBOAT_SYNTH
 UI_SMALL static uint32_t list_walk(uint32_t n, uint32_t total, int32_t s)   /* s on in the whole list, but for missing sounds */
 {
     uint32_t k, e, guard;
@@ -1150,7 +1150,7 @@ static home_cfg_t home_cfg;
 UI_SMALL static int home_can(uint32_t v)                /* a value a knob can turn without harm? */
 {
     if (v >= 128u) {                                  /* the effects, the tempo, the master */
-        static const uint8_t G[] = {G_BPM, G_SWING, G_TUNE, G_FXLAY, G_FXFB, G_FX1S, G_FX2S, G_FX3S, G_FX4S, G_EQLOW, G_EQMID, G_EQHIGH, G_COMP, G_DUST,
+        static const uint8_t G[] = {G_BPM, G_TUNE, G_FXLAY, G_FXFB, G_FX1S, G_FX2S, G_FX3S, G_FX4S, G_EQLOW, G_EQMID, G_EQHIGH, G_COMP, G_DUST,
                                     G_FILT};
         uint32_t i = v - 128u - G_FX1T;
         if (i < 5u * FX_SLOTS)                        /* a slot's MIX and values, as far as its effect has them */

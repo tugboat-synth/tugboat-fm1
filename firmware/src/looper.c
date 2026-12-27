@@ -219,7 +219,7 @@ static void lp_start(void)                   /* .. starts: the loop from its top
 /* once a block */
 static void lp_block(track_t *t)
 {
-    uint32_t c, i, a, q = LP_Q[(uint32_t)lp_quant % sizeof LP_Q], sw;
+    uint32_t c, i, a, q = LP_Q[(uint32_t)lp_quant % sizeof LP_Q];
     if (lp_change) {
         lp_change = 0;
         lp_release(t);
@@ -240,15 +240,14 @@ static void lp_block(track_t *t)
     }
     if (c - lp_last > LP_TPB)                /* (a start, a jump of the clock) */
         lp_last = c - 1u;
-    sw = q == 96u || q == 48u || q == 24u ? q * (uint32_t)clamp(song.g[G_SWING], 0, 100) / 200u : 0u;
     for (a = lp_last + 1u; (int32_t)(c - a) >= 0; a++) {
         uint32_t pos = (a - lp_a0) % lp_len, from;
         for (i = 0; i < LP_ACT; i++)
             if (lp_act[i].on && !--lp_act[i].left)
                 lp_off(t, i);
-        if (q) {                             /* a line of the grid (every other one late: SWING) .. */
+        if (q) {                             /* a line of the grid .. */
             uint32_t k = pos / q, r = pos - k * q;
-            if (r != ((k & 1u) ? sw : 0u))
+            if (r)
                 continue;
             from = (k * q + lp_len - q / 2u) % lp_len;   /* .. and the notes nearest to it */
         } else

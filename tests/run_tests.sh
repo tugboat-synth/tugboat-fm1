@@ -154,6 +154,8 @@ $SYN -o "$OUT/theme_test" tests/theme_test.c -lm
 run "the screen's colours from the editor: shown, kept, readable, an older firmware's settings" "$OUT/theme_test"
 $SYN -o "$OUT/home_test" tests/home_test.c -lm
 run "HOME's knobs put where you want them: by hand, from the editor, kept, in a backup" "$OUT/home_test"
+$SYN -o "$OUT/rack_test" tests/rack_test.c -lm
+run "built-in synths and effects taken off and put back: silent, not listed, kept" "$OUT/rack_test"
 $SYN -o "$OUT/bt_editor_test" tests/bt_editor_test.c -lm
 run "Bluetooth from the editor: PAIR, OFF, only over the cable" "$OUT/bt_editor_test"
 $SYN -o "$OUT/tugboat_ui_test" tests/tugboat_ui_test.c -lm

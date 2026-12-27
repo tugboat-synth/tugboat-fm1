@@ -661,10 +661,22 @@ No new command. WHEEL's first four values can hold drawbar levels themselves, fr
 
 The editor sets all four. PARAM_DESC gives the ranges below 1000 only. An older firmware clamps such a value to its range.
 
+## RACK (INFO's last byte, bit 3)
+
+Synths and effects that are part of the firmware, taken off and put back. At once, no restart; kept over power-off. Bit *n* is engine *n*, or
+effect type *n* (1 to 21). *u35*: 5 bytes of 7 bits, low first.
+
+| cmd | name | request | reply |
+|---|---|---|---|
+| 107 | RACK | nothing | rc, u35 engines built in, u35 engines off, u35 effects built in, u35 effects off |
+| 107 | RACK | u35 engines off, u35 effects off | the same after the change; rc 1: refused (a number that is not built in). The editor keeps at least one synth |
+
+An engine that is off has the name `MISSING` in INFO. An effect that is off lets the sound through; its name stays in PARAM_DESC.
+
 ## Modules (firmware built with `FELUCCA_MODULES=1`)
 
 On by default ([modules.md](modules.md)). INFO still ends with the protocol version, then **one more byte: what this build
-can do: bit 0 modules, bit 1 Bluetooth (BT), bit 2 HOME**. Without that byte the commands get no reply. Numbers 99 to 103 and 107 to 109 are free. An engine whose module is
+can do: bit 0 modules, bit 1 Bluetooth (BT), bit 2 HOME, bit 3 RACK**. Without that byte the commands get no reply. Numbers 99 to 103, 108 and 109 are free. An engine whose module is
 not installed has the name `MISSING` in INFO.
 
 A page is 256 bytes, counted from the start of the area (flash 0x93000, CPU 0x0208F000). Pages 16 to 511 can be used. *page*,

@@ -21,6 +21,25 @@ knobs and presses its keys. Its screens and lights are recorded from the firmwar
 control map is the same FM-1 from above: point at a control and it does its thing. Every engine has an icon of what it
 is. Colours and the logo come from one place (`assets/brand`) for the pages and the device.
 
+**Every synth and every effect can come off.** **Add or remove** at the top of the editor's Synth and Effects pages has a tick for each. The ones that
+are part of the firmware go and come back at once, without a restart; that makes the lists shorter but frees no memory. The modules
+do free it, and need a restart. One synth always stays. The FM-1 keeps your choice over power-off.
+
+**Effects from a palette.** The effects are at the top of their page, like the synths. Drag one into a slot, or click it to put it in the first
+free one. Drag it back, or press ×, to take it out.
+
+**A calmer editor.** No headings that repeat the sidebar, units and the simulator stay in one place, a thin scrollbar that moves nothing, a short
+Install page, and Undo and Redo as buttons with names (⌘Z works everywhere in the app). The arpeggiator shows its values when it is off.
+
+**One Install page that knows what to do.** It says what is on your FM-1 and offers the update, or says that it is up to date. In the app the flasher is
+part of it: an FM-1 that does not start is noticed in download mode, and this version of Tugboat is chosen already. The flash map shows every
+4 KiB block: hatched where it will be erased and written, filled in as it goes.
+
+**The master is in the settings**, on the FM-1 (GLO) and in the editor, where it is drawn: equalizer and DJ filter, compressor, lo-fi. DUST is now
+LO-FI and FILT is DJ FLT. The global SWING is gone: the arpeggiator has its own.
+
+**Fixed:** an effect put into an empty slot while a note was held could stay silent.
+
 **Four effects, ten layouts.** Each sound has four effect slots. Any slot takes any effect: drive, clippers, fuzz, crusher, filter, phaser,
 flanger, choruses, delays, reverbs, or one you added as a module. There is one delay, one reverb, one chorus and one JUNO chorus at a time.
 A layout says how the four are wired: one after another, side by side, in pairs, or in a loop that feeds back. Each effect has its own mode and
@@ -32,7 +51,7 @@ version look empty to an older one.)
 Hybrid analog, Six-operator FM, Tonewheel organ and so on. The groups with a TYPE are gone.
 
 **Choose which synths are on the FM-1.** 15 of the synths and two extra effects (a ring modulator and a filter that talks) are modules now: the
-editor's Synth and Effects pages add and remove them. Eight synths are always there. The FM-1 restarts when they change. After an update the
+editor's Synth and Effects pages add and remove them. The other eight are part of the firmware. The FM-1 restarts when modules change. After an update the
 editor puts the same ones back by itself, made for the new version: connect the FM-1 to the editor once. Until then only the eight play.
 
 **The editor is laid out like the FM-1.** Its pages carry the names of the buttons: Synth (EDIT), Envelopes (ENV), Modulation (LFO), Scale and
@@ -51,8 +70,8 @@ type, the sound. The tempo is on SELECT while any button is held.
 **All sounds in one list.** The sound's name in the editor's title bar opens every sound of every synth, yours too, by kind, synth or name. ‹ and ›
 step through what the list shows. Undo, redo, compare, randomize and morph are next to it, on every page.
 
-**The simulator is part of the editor.** One press on any page, and an FM-1 with the real firmware floats in a corner: play it,
-edit it, drag it to another corner or into the sidebar, double-click to enlarge it. It works in Safari too, also on an iPhone, with sound. The computer's keyboard works all of it: keys, buttons and knobs.
+**The simulator is part of the editor.** One press on any page, and an FM-1 with the real firmware is at the foot of the sidebar: play it,
+edit it, double-click to enlarge it. It works in Safari too, also on an iPhone, with sound. The computer's keyboard works all of it: keys, buttons and knobs.
 
 **HOME's four knobs are yours.** Put any value on them, for each engine. On the FM-1: turn the value, then hold HOME and turn the
 knob it should be on. In the editor: drag its name onto the knob. A macro takes values the same way there. Kept over power-off, and in a backup.

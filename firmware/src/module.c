@@ -54,7 +54,6 @@ static uint32_t mod_crc(const uint8_t *p, uint32_t n)       /* zlib's CRC-32 */
 static int mod_in(uint32_t a, uint32_t n, uint32_t lo, uint32_t hi) { return a >= lo && a <= hi && n <= hi - a; }
 /* engine number e is a module's: after the built-in ones, or left out of this base (core.h MOD_LEFT) */
 static int mod_place(uint32_t e) { return e < NENGINES && (e >= ENGI_MOD || (MOD_LEFT >> e & 1u)); }
-static int mod_missing(uint32_t e) { return ENGINES[e % NENGINES] == &ENG_NONE; }
 static int mod_id_ok(uint32_t kind, uint32_t id)
 {
     return kind == MODK_ENGINE ? mod_place(id) : id >= MOD_FX_FIRST && id < MOD_FX_FIRST + MOD_FX_N;
