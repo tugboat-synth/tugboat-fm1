@@ -442,6 +442,7 @@ static void t_store(void)
             def[i] = i >= P_E0 ? 0 : TP[i].def;
         for (i = 0; i < P_COUNT; i++)
             v[i] = (int16_t)(i >= P_E0 ? 40 + i : i < UP_E0V ? i * 3 : TP[i].min + (int32_t)(i * 7u) % (TP[i].max - TP[i].min + 1));
+        v[P_ITYPE] &= 15;                              /* (four bits: a sound's INSERT is in its effect slots since 26.1, here always 0) */
         memset(&r, 0, sizeof r);
         r.used = UP_USED, r.ver = UP_VER, r.name[0] = 'N';
         up_rec_set(&r, v);

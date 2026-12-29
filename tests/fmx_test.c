@@ -134,7 +134,8 @@ static void play_patch(const fmx_patch_t *p)
 {
     track_t *t = &trk[0];
     quiet();
-    host_preset(t, ENGI_FMX, 15);                     /* (INIT: PTCH 15, ALG PAT) */
+    host_preset(t, ENGI_FMX, 0);
+    t->p[P_E0] = 15, t->p[P_E6] = 0;                  /* (INIT: PTCH 15, ALG PAT, everything at rest) */
     dry(t);
     t->p[P_E1] = 0;
     run(2);
@@ -232,7 +233,7 @@ static void t_waves(void)
         fmx_patch_t p = one(w, FXM_PM);
         play_patch(&p);
         trk_note_on(&trk[0], 57, 100);
-        run(100);
+        run(200);
         prev[w] = bright(2048, 4096);
         if (w != FXW_NOISE) {
             double f = pitch(2048, 2048);
@@ -253,7 +254,7 @@ static void t_waves(void)
         uint32_t k;
         play_patch(&p);
         trk_note_on(&trk[0], 96, 100);
-        run(100);
+        run(200);                                         /* (at_freq reads 6144 samples) */
         for (k = 1; f0 * k < FS / 2; k++)
             harm += at_freq(2048, 4096, f0 * k);
         for (k = 1; f0 * k + f0 / 2 < FS / 2; k++)
@@ -358,7 +359,8 @@ static void t_peg(void)
     double a, b;
     char w[200];
     quiet();
-    host_preset(t, ENGI_FMX, 10);                       /* FM KICK */
+    host_preset(t, ENGI_FMX, 0);
+    t->p[P_E0] = 10, t->p[P_E6] = 0;                    /* the patch FM KICK (its preset left the library in 26.1) */
     dry(t);
     trk_note_on(t, 36, 120);
     run(100);

@@ -653,6 +653,14 @@ UI_SMALL static const char *lock_label(const track_t *t, uint32_t id)   /* the l
 }
 
 static uint8_t layer_shown;                              /* the screen holds a layer (or a hold) */
+UI_SMALL static void layer_enter(uint32_t id)
+{
+    if (layer_shown != id) {
+        scr_clear(0, 0, 240, 240);
+        ui.force = 1;
+        layer_shown = (uint8_t)id;
+    }
+}
 static const char *layer_sub_shown = "";                 /* the sub line last drawn (the host tests read it) */
 #if TUGBOAT_SYNTH
 /* SEQ held in the shared frame (26.1): the four knobs, 16 steps as two rows of eight, the keybed under them */
@@ -713,7 +721,7 @@ UI_SMALL static void steps_screen(const tile_t *tl, const char *const *lab, cons
         }
         cv_blit(0, Y_GRAPH);
     }
-    frame_foot(pages, ui.step_page, "", "", ui.step_held ? "OCT- CLEAR   OCT+ FILL" : pages > 1u ? "OCT- OCT+ THE BAR" : "A KEY: ITS STEP");
+    frame_foot(pages, ui.step_page, 0, "", ui.step_held ? "OCT- CLEAR   OCT+ FILL" : pages > 1u ? "OCT- OCT+ THE BAR" : "A KEY: ITS STEP");
 }
 #endif
 
@@ -727,11 +735,7 @@ UI_SMALL static void layer_screen_draw(void)
     uint32_t i, layer = ui.layer, sel = song.sel;
     track_t *t = TSEL;
     uint16_t col = TE_COL[sel & 3u];
-    if (!layer_shown) {
-        lcd_fill(0, 0, 240, 240, C_BLACK);
-        ui.force = 1;
-        layer_shown = 1;
-    }
+    layer_enter(3u);
     for (i = 0; i < 4u; i++)
         v[i][0] = 0;
     memset(tl, 0, sizeof tl);
@@ -1064,11 +1068,7 @@ UI_SMALL static void hold_screen_draw(void)
     int32_t ratio = el >= span ? 1000 : (int32_t)(el * 1000u / span);
     uint32_t sig = ui.hold_kind * 7u + (uint32_t)ratio / 20u + ui.hold_trk * 131u;
     char b[24];
-    if (!layer_shown) {
-        lcd_fill(0, 0, 240, 240, C_BLACK);
-        layer_shown = 1;
-        cache = ~sig;
-    }
+    layer_enter(1u);
     if (sig == cache && !ui.force)
         return;
     cache = sig;

@@ -37,9 +37,9 @@ int main(int argc, char **argv)
     bank_resolve(); panel = PANEL_DEFAULT; layers_init(); settings.palette = 4; palette_set(4); host_tracks_init();
     for (i = 0; i < NPART; i++) { set_engine_of(&trk[i], TRK_DEF[i][0]); apply_preset_to(&trk[i], TRK_DEF[i][1]); trk[i].engine = trk[i].eng_req; }
     TSEL->p[P_VOICE] = V_POLY; go_home(); frames(5);
-    open_family(FAM_SCL); frame();
-    for (i = 0; i < 9u; i++) { encs[panel.enc[EN_K4]] = 1; frame(); }
-    check(TSEL->p[P_CHORD] == CHORD_BUILD, "SEL, KNOB 4 to its end: BUILD");
+    open_family(FAM_SCL); frame(); encs[panel.enc[EN_SELECT]] = 1; frame();
+    for (i = 0; i < 9u; i++) { encs[panel.enc[EN_K1]] = 1; frame(); }
+    check(TSEL->p[P_CHORD] == CHORD_BUILD, "SEL > CHORD, KNOB 1 to its end: BUILD");
     ui.hot_t = 0; ui.force = 1; frame(); ppm("chord-build");
     for (i = 0; i < sizeof T / sizeof *T; i++) {
         fm1_in.notes = T[i].k; frames(2);

@@ -28,6 +28,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "tools"))
 import gen_logo  # noqa: E402  (the icons and the logo, from assets/brand)
+from check_controllers import pack  # noqa: E402
 ONLINE = "https://tugboat-synth.github.io/tugboat-fm1/"               # (the offline editor's links)
 
 
@@ -154,9 +155,10 @@ def main(pkg, version, out):
     modules(ed / "modules")
     shutil.copy(HERE / "flasher.js", ed / "flasher.js")        # (the desktop app only: the page loads it there)
     ed_html = (HERE / "editor.html").read_text(encoding="utf-8")
-    for mark in ("/*LIB*/", "/*META*/null", "<!--BANNER-->", "/*FM1-MODEL*/", "/*FM1-PLAY*/", 'download="tugboat-editor.html"'):
+    for mark in ("/*LIB*/", "/*META*/null", "<!--BANNER-->", "/*FM1-MODEL*/", "/*KBD-MODEL*/", "/*KBDS*/{}/*KBDS-END*/", "/*FM1-PLAY*/", 'download="tugboat-editor.html"'):
         if ed_html.count(mark) != 1:
             raise SystemExit(f"editor.html must contain {mark} once; update make_site.py")
+    ed_html = ed_html.replace("/*KBD-MODEL*/", (HERE / "kbd_model.js").read_text(encoding="utf-8")).replace("/*KBDS*/{}/*KBDS-END*/", "/*KBDS*/" + pack() + "/*KBDS-END*/")   # its keyboards: assets/controllers
     dl = f'download="tugboat-editor-{re.sub(r"[^A-Za-z0-9.-]", "-", version)}.html"'
     online = ed_html.replace("/*LIB*/", lib).replace("/*META*/null", meta).replace("<!--BANNER-->", banner)
     model = (HERE / "fm1_model.js").read_text(encoding="utf-8")
@@ -180,6 +182,10 @@ def main(pkg, version, out):
         if page.count(mark) != 1:
             raise SystemExit(f"site/index.html must contain {mark} once; update make_site.py")
     page = page.replace("/*FM1-MODEL*/", model)
+    if re.fullmatch(r"\d\d\.\d+(-beta\d+)?", version):  # the desktop app, in this version's release (.github/workflows/app.yml)
+        page = page.replace("{APP}", f"https://github.com/tugboat-synth/tugboat-fm1/releases/download/v{version}/tugboat-editor-").replace("{VERSION}", version)
+    else:
+        page = re.sub(r"<!--APP-->.*?<!--APP-END-->", "", page, flags=re.S)
     film = HERE.parent / "build" / "film.json"     # what its 3D FM-1 shows (tools/gen_film.py); without it: the boot screen
     page = page.replace("/*FILM*/null/*FILM-END*/", film.read_text(encoding="utf-8") if film.exists() else "null")
     (out / "index.html").write_text(page, encoding="utf-8")

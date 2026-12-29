@@ -33,17 +33,25 @@ def record():
 
 def main(out):
     raw, size = record(), HEAD.size + 2 * PIX
-    clips, screens, seen, pal = {}, [], {}, {}
+    clips, screens, seen = {}, [], {}
     for at in range(0, len(raw), size):
         name, ms, lo, hi, down, keys, *knobs = HEAD.unpack_from(raw, at)
         px = raw[at + HEAD.size:at + size]
         if px not in seen:
             seen[px] = len(screens)
             words = struct.unpack(f">{PIX}H", px)            # the canvas is byte-swapped, as the LCD takes it
-            screens.append(bytes(pal.setdefault(w, len(pal)) if len(pal) < 256 or w in pal else 0 for w in words))
+            screens.append(words)
         clips.setdefault(name.rstrip(b"\0").decode(), []).append([seen[px], ms, lo, hi, down, keys, *knobs])
-    if len(pal) > 255:
-        print(f"film: more than 256 colours ({len(pal)}): some lost", file=sys.stderr)
+    count = {}
+    for s in screens:
+        for w in s:
+            count[w] = count.get(w, 0) + 1
+    keep = sorted(count, key=count.get, reverse=True)       # the 256 used most; a rarer one (an edge's shade) becomes the nearest of them
+    keep, rest = keep[:256], keep[256:]
+    near = lambda a: min(keep, key=lambda b: 4 * ((a >> 11) - (b >> 11)) ** 2 + ((a >> 5 & 63) - (b >> 5 & 63)) ** 2 + 4 * ((a & 31) - (b & 31)) ** 2)
+    pal = {w: i for i, w in enumerate(keep)}
+    to = {**pal, **{w: pal[near(w)] for w in rest}}
+    screens = [bytes(map(to.__getitem__, s)) for s in screens]
     prev, stream = 0, bytearray()
     for s in screens:
         cur = int.from_bytes(s, "little")

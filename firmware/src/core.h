@@ -12,12 +12,34 @@
 #ifndef TUGBOAT_SYNTH
 #define TUGBOAT_SYNTH 1
 #endif
-/* Tugboat 0.5.1 (the crackle hunt): written by the audio interrupt (audio.c), shown in GLO > SYSTEM's CPU column
+/* Tugboat 0.5.1 (the crackle hunt): written by the audio interrupt (audio.c), shown in GLO > MASTER's CPU column
  * (ui_draw.c) */
 static volatile uint32_t diag_late;      /* halves the DMA had already moved past: since power-on */
 static volatile uint8_t diag_stall;      /* a flash erase or write held the interrupts (saving, in silence): the next half is not
                                          * counted as late */
+#if FELUCCA_BENCH                       /* where a block's time goes (tools/bench.py prof): the ticks (24 MHz) since the last mark, to stage k */
+#define PROF_N 14u
+static uint32_t prof_t[PROF_N], prof_m[PROF_N], prof_at;   /* .. and the longest single one */
+static uint16_t prof_r[64][PROF_N], prof_hc[64];        /* the last 64 halves (us per stage), until one voice was shed */
+static uint32_t prof_h, prof_stop;
+static volatile uint32_t prof_c1;                       /* core 1's ticks in this block */
+static __attribute__((noinline)) void prof_mark(uint32_t k)   /* (one copy, in flash: the sound's code in RAM has no room for ten) */
+{
+    uint32_t now = fm1_ticks(), d = now - prof_at;
+    prof_t[k] += d, prof_at = now;
+    if (d > prof_m[k])
+        prof_m[k] = d;
+    prof_r[prof_h & 63u][k] += (uint16_t)(d / FM1_TICKS_PER_US);
+    if (d > 100u * FM1_TICKS_PER_US)
+        prof_hc[prof_h & 63u] |= (uint16_t)(1u << k);
+}
+#define PROF(k) prof_mark(k)
+#else
+#define PROF(k) ((void)0)
+#endif
 static volatile uint32_t diag_peak;      /* the worst half (render + TIMER5 in it), % of its deadline, since shown */
+static volatile uint16_t ext_kb;         /* 26.1: frames the top bar still shows a keyboard: one plays or is there on the MIDI jack, or the editor says so */
+static volatile uint32_t diag_peak_ui;   /* the same, since the top bar last drew it */
 static volatile uint32_t diag_peak_ed;   /* the same, since the editor's last PING (tugboat-flasher) */
 #ifndef NVOICE
 #define NVOICE 8                 /* voices per part, and the budget shared by all parts (Tugboat: -DNVOICE=12 / 16) */
@@ -41,27 +63,28 @@ static inline int voice_poly(int m) { return m == V_POLY || m >= V_PUNI2; }   /*
 #if FELUCCA_SLICE
 #error "SLICE is a groovebox engine (TUGBOAT_SYNTH 0)"
 #endif
-#define TUGBOAT_NENG 10          /* WAVE ACID STRINGS MACRO VPS TERRAIN FMX WSEQ JUNO VECTOR */
+#define TUGBOAT_NENG 11          /* WAVE ACID STRINGS MACRO VPS TERRAIN FMX WSEQ JUNO VECTOR DRUMS */
 #ifndef FELUCCA_MODULES
 #define FELUCCA_MODULES 0        /* engines and effects from the flash (module.c, docs/modules.md): on in felucca.c; here
                                   * the host tests and the browser demo, which cannot run the FM-1's code */
 #endif
-#define MOD_ENG_N 4u             /* .. numbers for engine modules after the built-in ones, */
-#define MOD_FX_N 2u              /* .. for insert modules (P_ITYPE) */
+#define MOD_ENG_N 24u            /* .. numbers for engine modules after the built-in ones, */
+#define ENG_NEW 13u              /*    the first of them: this project's (eng_new.c); without modules (host tests, browser demo) built in */
+#define MOD_FX_N 40u             /* .. for effect modules (P_ITYPE); the project's: fx_mods.h */
 #define MOD_FX_FIRST 12u         /* .. after fx.c's IT_JUNO12 */
 #define ENGI_MOD (13u + TUGBOAT_NENG)
 /* With modules: the engines left out of the program, a bit each; their modules (../modules) keep the numbers. All that can
- * leave: DIGITAL PHASE LOFI VOICE TRIO WHEEL, PHYS NOISE, ACID STRINGS MACRO VPS TERRAIN, JUNO VECTOR.
+ * leave: DIGITAL PHASE LOFI VOICE TRIO WHEEL, PHYS NOISE, ACID STRINGS MACRO VPS TERRAIN, JUNO VECTOR DRUMS.
  * ./build.sh leaves them all out (MOD_LEFT=0: none, MOD_LEFT=160: those of the bits); this line is for the host tests and the
  * browser demo, which have every engine built in */
-#define MOD_LEFT_RACK 0x67CCEEu
+#define MOD_LEFT_RACK 0xE7CCEEu
 #ifndef MOD_LEFT
 #define MOD_LEFT 0u
 #endif
 #if FELUCCA_MODULES
 #define NENGINES (ENGI_MOD + MOD_ENG_N)
 #else
-#define NENGINES (13 + TUGBOAT_NENG)
+#define NENGINES (ENGI_MOD + ENG_NEW)
 #endif
 #define ENGI_WAVE 13u            /* Tugboat 0.2: wavetables (eng_wave.c) */
 #define ENGI_ACID 14u            /*   a 303-style bass line (eng_acid.c) */
@@ -73,6 +96,20 @@ static inline int voice_poly(int m) { return m == V_POLY || m >= V_PUNI2; }   /*
 #define ENGI_WSEQ 20u            /*   wave sequencing (eng_wseq.c, after the Wavestation) */
 #define ENGI_JUNO 21u            /* Tugboat 0.8: the Juno poly and its chorus (eng_juno.c, fx.c juno_chorus) */
 #define ENGI_VECTOR 22u          /*   vector synthesis: four waves, a joystick (eng_vector.c, after the Prophet VS) */
+#define ENGI_PHAT 24u            /* the library of 26.1 (eng_new.c): basses with punch, drop and drive */
+#define ENGI_GRAND 25u           /*   a grand piano */
+#define ENGI_TINES 26u           /*   electric pianos: tines, reeds */
+#define ENGI_CLAVI 27u           /*   clavinet, harpsichord */
+#define ENGI_TAPES 28u           /*   tape keys: flute, strings, choir, brass */
+#define ENGI_FIVE 29u            /*   the five-voice poly: sync, poly mod */
+#define ENGI_OBIE 30u            /*   the big American poly: two-pole filter, brass */
+#define ENGI_BLADE 31u           /*   the Japanese giant: two filters, a swell */
+#define ENGI_LINEAR 32u          /*   attack transients over a synth */
+#define ENGI_SUPER 33u           /*   seven saws */
+#define ENGI_MONO1 34u           /*   the one-oscillator mono: saw, pulse, sub, noise */
+#define ENGI_PIPES 35u           /*   a church organ */
+#define ENGI_MALLET 36u          /*   struck bars and bells */
+#define ENGI_DRUMS 23u           /* 26.1: a drum machine for pads (eng_drums.c, drum_model.c) */
 #else
 #define NENGINES (13 + FELUCCA_SLICE)
 #endif
@@ -85,7 +122,10 @@ static inline int voice_poly(int m) { return m == V_POLY || m >= V_PUNI2; }   /*
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
 
-#define ENG_OUT(n) (FELUCCA_MODULES && (MOD_LEFT >> (n) & 1u))   /* engine n is not in the program (for #if, too) */
+#ifndef ENG_GONE
+#define ENG_GONE 0u              /* .. and those no module brings back (the browser demo: tools/gen_play.py; the host tests keep them) */
+#endif
+#define ENG_OUT(n) ((FELUCCA_MODULES ? MOD_LEFT : ENG_GONE) >> (n) & 1u)   /* engine n is not in the program (for #if, too) */
 
 /* ------------------------------------------------------- parameters --- */
 enum {
@@ -184,7 +224,7 @@ enum { DM_MONO, DM_PING, DM_TAPE };   /* (1.0) G_DMODE */
 #define P_VELF P_SLCR
 #define P_MWDST P_SLRATE
 #define P_ATDST P_SLDEPTH
-enum { MD_OFF, MD_VIB, MD_CUT, MD_SHP, MD_WAH, MD_TREM };
+enum { MD_OFF, MD_VIB, MD_CUT, MD_SHP, MD_WAH, MD_TREM, MD_ROLL };   /* (26.1: ROLL, P_ATDST only: seq.c pz_block) */
 /* Tugboat 0.3: the layer (track 2's sound under or beside track 1's: voice.c layer_*) keeps its settings in track 2's
  * pattern parameters (its sequencer never runs in the synth): MODE (OFF, LAYER, SPLIT), SPLIT (the lowest note of
  * the main sound, stored + 4: a SLOOP default of 64 is C4), OCT (-2..2, stored + 2); its level is track 2's LEVEL */
@@ -198,7 +238,7 @@ enum { LY_OFF, LY_LAYER, LY_SPLIT, LY_MULTI };   /* MULTI (0.6): two parts, the 
 #define MX_SLOTS6 6u
 enum { MS_OFF, MS_LFO1, MS_LFO2, MS_ENV1, MS_ENV2, MS_VEL, MS_KEY, MS_MW, MS_AT, MS_RAND, MS_SLIDE,
        MS_SEQ1, MS_SEQ2, MS_SEQ3, MS_SEQ4,      /* (0.8: the MOD SEQ's four lanes) */
-       MS_LFO3, MS_MAC1, MS_MAC2, MS_MAC3, MS_MAC4, MS_NSRC };   /* (1.0: LFO 3, the macros; 5 bits: the user presets'
+       MS_LFO3, MS_MAC1, MS_MAC2, MS_MAC3, MS_MAC4, MS_BEND, MS_NSRC };   /* (1.0: LFO 3, the macros; 5 bits: the user presets'
                                                 * record keeps 4 of slots 1..6's, the fifth in the bank's tail) */
 #if TUGBOAT_SYNTH
 /* a matrix slot's first parameter (its source; + 1 destination, + 2 amount) */
@@ -212,6 +252,19 @@ static inline int mx_slot_of(uint32_t i, uint32_t *f)
         return *f = (i - P_M7SRC) % 3u, (int)(MX_SLOTS6 + (i - P_M7SRC) / 3u);
     return -1;
 }
+/* 26.1: which of the macros the matrix routes (a bit each): such a macro moves what it is routed to and nothing else */
+static inline uint32_t mac_routed(const int16_t *p)
+{
+    uint32_t k, m = 0;
+    for (k = 0; k < MX_SLOTS; k++) {
+        uint32_t i = mx_pid(k), s = (uint32_t)p[i] - MS_MAC1;
+        if (s < 4u && p[i + 1u] && p[i + 2u])
+            m |= 1u << s;
+    }
+    return m;
+}
+#else
+#define mac_routed(p) ((void)(p), 0u)
 #endif
 #define MSEQ_LANES 4u            /* Tugboat 0.8: the MOD SEQ, per sound: 4 lanes of 16 steps, -8..7 each */
 #define MSEQ_STEPS 16u
@@ -224,12 +277,15 @@ enum { MT_OFF, MT_PITCH, MT_CUT, MT_SHAPE, MT_AMP, MT_PAN, MT_L2RATE, MT_E1, MT_
 #define MT_NFX (MT_COUNT - MT_FX)
 #define MT_OLD MT_E8             /* the last destination 1.0's stores know */
 enum { FO_DIF, FO_IDF, FO_DFI, FO_FDI, FO_IFD, FO_FID, FO_N };   /* P_FXORD: D the DIST, I the INSERT, F the FILTER */
+#ifndef MOD_FX_N
+#define MOD_FX_N 0u              /* (the groovebox has no effect modules) */
+#endif
 #define FX_SLOTS 4u
 /* 26.1: the effects of a sound: four slots, any effect in any of them (fx_slots.c). A slot's TYPE (stored: only ever add
  * at the end; the two modules' at their place) */
 enum { FT_OFF, FT_DRIVE, FT_SOFT, FT_HARD, FT_FOLD, FT_FUZZ, FT_CRUSH, FT_PHASER, FT_FLANGER, FT_MCHOR, FT_JUNO1, FT_JUNO2,
-       FT_JUNO12, FT_FILTER, FT_CHORUS, FT_DELAY, FT_PING, FT_TAPE, FT_ROOM, FT_PLATE, FT_HALL, FT_SHIMMER, FT_MOD1, FT_MOD2,
-       FT_N };
+       FT_JUNO12, FT_FILTER, FT_CHORUS, FT_DELAY, FT_PING, FT_TAPE, FT_ROOM, FT_PLATE, FT_HALL, FT_SHIMMER, FT_MOD1,
+       FT_N = FT_MOD1 + MOD_FX_N };
 /* G_FXLAY: how the slots are wired (> one after the other, | side by side) */
 enum { FL_1234, FL_ALL, FL_1_234, FL_123_4, FL_12_34, FL_12_P34, FL_P12_34, FL_1_P23_4, FL_LOOP, FL_DUB, FL_N };
 enum { FM_INSERT, FM_SEND, FM_BYPASS, FM_N };   /* a slot's MODE, G_FXM(k) */
@@ -577,7 +633,14 @@ static song_t song;
 static inline int layer_multi(void) { return trk[1].p[P_LYMODE] == LY_MULTI; }
 /* the part whose performance controls (bend, mod wheel, pressure, pedal: part_ctl) a track follows: the instrument's,
  * the layer's own in MULTI */
-static inline uint32_t ctl_part(const track_t *t) { return layer_multi() ? (uint32_t)(t - trk) % NPART : 0u; }
+static inline uint32_t ctl_part(const track_t *t) { return t == &trk[2] ? 2u : layer_multi() ? (uint32_t)(t - trk) % NPART : 0u; }
+/* 26.1: the pads (of a MIDI controller): a drum machine of their own on their own channel, part 3 (trk[2]), whatever the
+ * layer or a split does. Kept in its pattern parameters, as the layer's: P_PDMODE, and P_PDCH (its default 64: 10) */
+#define P_PDMODE P_SSWING
+#define P_PDCH P_SGATE
+enum { PD_NEW, PD_ON, PD_OFF };  /* NEW: not set up yet (an older project; ui_synth.c mpads_tick) */
+#define PADS (&trk[2])
+static inline uint32_t pads_ch(void) { return trk[2].p[P_PDCH] >= 1 && trk[2].p[P_PDCH] <= 16 ? (uint32_t)trk[2].p[P_PDCH] : 10u; }
 static inline uint32_t layer_ch(void) { return (uint32_t)(trk[1].p[P_LYCH] < 1 ? 1 : trk[1].p[P_LYCH] > 16 ? 16 : trk[1].p[P_LYCH]); }
 #else
 static inline uint32_t ctl_part(const track_t *t) { return (uint32_t)(t - trk) % NPART; }
@@ -620,8 +683,10 @@ static int is_drum(const track_t *t) { return t == TDRUM; }
 static int trk_silent(const track_t *t)
 {
     uint32_t i = (uint32_t)(t - trk);
-    if (TUGBOAT_SYNTH && i)      /* Tugboat: only the instrument (track 1) sounds, and its layer (track 2) when on */
-        return i != 1u || (trk[1].p[P_LYMODE] != LY_LAYER && trk[1].p[P_LYMODE] != LY_SPLIT && trk[1].p[P_LYMODE] != LY_MULTI);
+#if TUGBOAT_SYNTH
+    if (i)      /* Tugboat: only the instrument (track 1) sounds, its layer (track 2) and the pads (track 3) when on */
+        return i == 2u ? trk[2].p[P_PDMODE] != PD_ON : i != 1u || (trk[1].p[P_LYMODE] != LY_LAYER && trk[1].p[P_LYMODE] != LY_SPLIT && trk[1].p[P_LYMODE] != LY_MULTI);
+#endif
     return t->p[P_MUTE] || (song.solo && !((song.solo >> i) & 1u));
 }
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")   /* slot store before the index update */

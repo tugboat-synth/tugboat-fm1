@@ -7,7 +7,7 @@
 #define MOD_MAGIC 0x444F4D54u    /* "TMOD" */
 #define MOD_PAGE 256u            /* a module starts at a flash page */
 #define MOD_HEAD 64u
-enum { MODK_ENGINE = 1, MODK_INSERT = 2, MODK_SEND = 3, MODK_STEREO = 4 };   /* (the prototype's base takes 1 and 2) */
+enum { MODK_ENGINE = 1, MODK_INSERT = 2, MODK_SEND = 3, MODK_STEREO = 4 };
 /* mod_hdr_t.state: only ever clears bits, so it changes without an erase */
 #define MOD_ST_WRITING 0xFFFFFFFFu
 #define MOD_ST_ON 0xFFFF0000u
@@ -44,6 +44,27 @@ typedef struct {
     const uint16_t *env_exp, *decay_k;
     void *(*arena)(const track_t *t);   /* the part's state (mod_hdr_t.ram bytes or more), cleared when the engine changes */
     uint32_t (*rng)(void);       /* a random number; not from a render on two cores */
+    uint32_t (*beat)(uint32_t *inc);    /* where in the bar, 2^32 a bar; *inc a sample (TEMPO) */
+    /* 26.1-beta14: what many synths are made of, once in the base instead of a copy in each (eng_common.c, fx_common.c, eng_lib.c,
+     * eng_modal.c: the same names, and what they do) */
+    uint32_t (*saw)(int32_t *y, uint32_t n, uint32_t ph, uint32_t inc);
+    uint32_t (*pulse)(int32_t *y, uint32_t n, uint32_t ph, uint32_t inc, uint32_t pw);
+    void (*out)(int32_t *out, const int32_t *y, uint32_t n, const vmod_t *m);
+    void (*ladder)(int32_t *y, uint32_t n, int32_t cut, int32_t res, int32_t *ls);
+    void (*svf_set)(void *c, int32_t cut, int32_t k);
+    void (*svf)(const void *c, void *z, const int32_t *x, int32_t *lp, int32_t *bp, uint32_t n);
+    int32_t (*exp2)(int32_t x);
+    uint32_t (*semi)(uint32_t inc, int32_t st);
+    void (*add_make)(void *a, uint32_t key, int32_t (*amp)(uint32_t key, uint32_t h));
+    void (*add_pair)(const void *a, uint32_t b, int32_t *y, uint32_t n, uint32_t ph, uint32_t inc, int32_t g0, int32_t g1);
+    void (*add_band)(const void *a, uint32_t b, int32_t *y, uint32_t n, uint32_t ph, uint32_t inc, int32_t g0, int32_t g1);
+    void (*add_band2)(const void *a, uint32_t b, int32_t *y, uint32_t n, uint32_t ph, uint32_t inc, const int32_t *g0, const int32_t *g1);
+    void (*md_add)(void *s, uint32_t inc, int32_t dec, int32_t in, int32_t g);
+    void (*md_run)(void *s, int32_t *y, uint32_t n, int32_t bend);
+    void (*up2)(int32_t *z, const int32_t *x, int32_t *y, uint32_t n);      /* the drives: to twice the sample rate, and back */
+    void (*dn2)(int32_t *z, const int32_t *x, int32_t *y, uint32_t n);
+    void (*cut)(int32_t *z, int32_t *l, uint32_t n, int32_t k);
+    void (*gain)(int32_t *g, int32_t to, int32_t *u, uint32_t n, int32_t lim);
 } mod_host_t;
 
 /* A module's own page, declared: the base draws it and handles knobs and keys (docs/modules.md). Checked, not drawn yet */
@@ -67,9 +88,10 @@ typedef struct {
 typedef struct {
     const char *name;
     param_desc_t p[3];           /* A B C, 0..127 each */
-    uint32_t tail;               /* blocks it may ring on after the input ends */
-    /* st: mod_hdr_t.ram bytes, zeroed at the start. INSERT: l in place, r and in 0. SEND: in to l and r, added.
-     * STEREO: l and r in place. All wet: the base mixes and fades */
+    uint32_t tail;               /* blocks it may ring on after the input ends; INSERT: 1 when its sound comes 2 samples late (fx_up2) */
+    /* st: mod_hdr_t.ram bytes, zeroed at the start (over 512: the chorus' or the delay's line, one such effect at a time; not zeroed
+     * again when it rested). INSERT: l the middle, in place, r and in 0. SEND: in to l and r (0 before). STEREO: l and r in place.
+     * All wet: the base mixes and fades */
     void (*run)(void *st, const int16_t *abc, const int32_t *in, int32_t *l, int32_t *r, uint32_t n);
     const mod_ui_t *ui;
 } mod_fx_t;

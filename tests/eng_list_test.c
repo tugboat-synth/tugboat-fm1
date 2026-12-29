@@ -56,7 +56,7 @@ int main(int argc, char **argv)
     for (i = n = 0; i < NENGINES; i++)
         n += eng_listed(i, 0);
     load(0, 0);
-    page(FAM_EDIT, "ENGINE");
+    page(FAM_EDIT, "SYNTH");
     for (i = 0; i < n; i++) {
         seen[t->eng_req]++;
         good = i;

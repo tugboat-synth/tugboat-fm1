@@ -42,11 +42,15 @@ static void um_byte(uint32_t b)
     if (b >= 0xF8u) {                              /* realtime, anywhere (inside a message too): the state is kept */
         if (b == 0xF8u || b == 0xFAu || b == 0xFBu || b == 0xFCu)
             mi_put_rt(b, 1);                       /* (cable 1: from the TRS jack; seq.c mclk_event) */
+        if (b == 0xFEu)
+            ext_kb = 600u;                         /* (26.1: active sensing: there, a few times a second) */
         return;                                    /* (active sensing, reset, undefined: ignored) */
     }
     if (b & 0x80u) {
+        if ((b & 0xE0u) == 0x80u && ext_kb < 18000u)
+            ext_kb = 18000u;                       /* (one without it: some minutes from its last key) */
         if (b == 0xF7u && um.sysex && um.got == 4u && mmc_rt(um.sx))
-            mi_put_rt(mmc_rt(um.sx), 1);           /* MMC stop / play: as STOP / START */
+            mi_put_rt(mmc_rt(um.sx), 3);           /* MMC stop / play / record */
         um.sysex = b == 0xF0u;
         um.st = b < 0xF0u ? (uint8_t)b : 0;        /* system common/SysEx cancel running status */
         um.need = (uint8_t)um_len(b);

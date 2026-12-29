@@ -94,9 +94,9 @@ static const fmx_patch_t FMX_FACTORY[FMX_NFACTORY] = {
          NOOP, NOOP},
         {{0, 127}, {0}, {0, 0, 0, 127}, {0}, {0}, {0}}, {100, 0, 70, 0, 0, 0}, 0, 64, 0, 100, "RING BELLS"},
     {   /* F7: true FM: a half-wave modulator bends the pitch as it modulates (FM mode), a growl */
-        {OP(FXW_SINE, FXM_FM, 1, 0, 120, 0, 80, 90, 30, 30, 0), OP(FXW_HALF, FXM_PM, 1, 0, 100, 10, 70, 70, 40, 60, 10),
-         OP(FXW_SINE, FXM_PM, 2, 0, 80, 0, 60, 40, 30, 60, 20), NOOP, NOOP, NOOP},
-        {{0, 90}, {0, 0, 60}, {0, 0, 90}, {0}, {0}, {0}}, {110, 0, 0, 0, 0, 0}, 0, 64, 0, 100, "TRUE FM"},
+        {OP(FXW_SINE, FXM_FM, 1, 0, 120, 0, 80, 90, 30, 30, 0), OP(FXW_HALF, FXM_PM, 1, 0, 127, 10, 78, 96, 40, 50, 0),
+         OP(FXW_SINE, FXM_PM, 2, 0, 122, 0, 74, 90, 30, 50, 0), NOOP, NOOP, NOOP},
+        {{0, 127}, {0, 0, 100}, {0, 0, 90}, {0}, {0}, {0}}, {110, 0, 0, 0, 0, 0}, 0, 64, 0, 100, "TRUE FM"},
     {   /* F8: a chip lead: SIN8 and a square, a little feedback */
         {OP(FXW_SIN8, FXM_PM, 1, 0, 120, 0, 60, 100, 30, 20, 0), OP(FXW_SQR, FXM_PM, 1, 0, 70, 0, 50, 60, 30, 40, 0),
          NOOP, NOOP, NOOP, NOOP},
@@ -129,9 +129,9 @@ static const fmx_patch_t FMX_FACTORY[FMX_NFACTORY] = {
          NOOP, NOOP},
         {{0, 100}, {0}, {0, 0, 0, 90}, {0}, {0}, {0}}, {100, 0, 70, 0, 0, 0}, 5, 64, 0, 100, "FMX PLUCK"},
     {   /* F15: a wobble bass: a fifth up modulator in true FM, feedback */
-        {OP(FXW_SINE, FXM_PM, 0, 0, 124, 0, 70, 110, 30, 20, 0), OP(FXW_SINE, FXM_FM, 1, 50, 100, 0, 70, 90, 30, 40, 0),
+        {OP(FXW_SINE, FXM_PM, 0, 0, 124, 0, 70, 110, 30, 20, 0), OP(FXW_SINE, FXM_FM, 1, 50, 113, 0, 70, 100, 30, 40, 0),
          NOOP, NOOP, NOOP, NOOP},
-        {{0, 100}, {0, 100}, {0}, {0}, {0}, {0}}, {120, 0, 0, 0, 0, 0}, 0, 64, 0, 100, "FM WOBBLE"},
+        {{0, 112}, {0, 100}, {0}, {0}, {0}, {0}}, {120, 0, 0, 0, 0, 0}, 0, 64, 0, 100, "FM WOBBLE"},
     {   /* F16: init: one sine */
         {OP(FXW_SINE, FXM_PM, 1, 0, 127, 0, 0, 127, 30, 0, 0), NOOP, NOOP, NOOP, NOOP, NOOP},
         {{0}, {0}, {0}, {0}, {0}, {0}}, {110, 0, 0, 0, 0, 0}, 0, 64, 0, 100, "INIT"},
@@ -667,22 +667,11 @@ static void fmx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
 
 static const preset_t FMX_PRESETS[] = {
     /* {PTCH, ALG, MOD, FB, TIME, DTN, VEL, KTRK}, {A D S R} (ownenv: unused), ENV -> FILTER, mono */
-    {"FMX EP", {0, 0, 64, 0, 0, 0, 10, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 40, 20, 35)},
-    {"FMX BELL", {1, 0, 64, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 30, 70)},
     {"SAW FM BASS", {2, 0, 64, 0, 0, 0, 10, 0}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 10, 10)},
     {"FMX BRASS", {3, 0, 64, 0, 0, 0, 10, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 20, 40)},
-    {"FMX ORGAN", {4, 0, 64, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(10, 40, 0, 30)},
-    {"RING BELLS", {5, 0, 64, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 30, 60)},
-    {"TRUE FM GRWL", {6, 0, 64, 0, 0, 0, 10, 0}, {0, 0, 127, 0}, 0, 1, FX(10, 0, 10, 20)},
-    {"CHIP FM LEAD", {7, 0, 64, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 1, FX(0, 10, 20, 20), XP(P_GLIDE + 1, 15)},
-    {"OPL KEYS", {8, 0, 64, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 20, 30)},
+    {"DEEP GROWL", {6, 0, 64, 0, 0, 0, 10, 0}, {0, 0, 127, 0}, 0, 1, FX(10, 0, 10, 20), XP(P_LRATE + 1, 62, P_LD_SHP + 1, 36)},
     {"FMX PAD", {9, 0, 64, 0, 0, 30, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 50, 30, 70)},
-    {"FM KICK", {10, 0, 64, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 0, 10)},
-    {"METAL HIT", {11, 0, 64, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 0, 20, 50)},
-    {"FM SYNC LEAD", {12, 0, 64, 0, 0, 0, 10, 0}, {0, 0, 127, 0}, 0, 1, FX(0, 10, 20, 30), XP(P_GLIDE + 1, 20)},
-    {"FMX PLUCK", {13, 0, 64, 0, 0, 0, 10, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 30, 40)},
     {"FM WOBBLE", {14, 0, 64, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 1, FX(10, 0, 0, 10), XP(P_LRATE + 1, 70, P_LD_SHP + 1, 40)},
-    {"CASCADE", {3, 33, 48, 20, 0, 0, 10, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 20, 40)},
 };
 
 static const engine_t ENG_FMX = {

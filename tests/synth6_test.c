@@ -139,7 +139,7 @@ static void t_storage(void)
             up_rec_set(&r, v);
             up_params(&r, out, def);
             for (i = 0; i < P_COUNT; i++)
-                same &= out[i] == v[i];
+                same &= out[i] == (i == P_ITYPE && v[i] > 15 ? 15 : v[i]);     /* (four bits: the inserts of before the slots) */
         }
         ok(same && r.np == 61u && up_valid(&r) && r.p[52] == 156 && r.p[53] == 40 + P_E0,
            "user presets: the INSERT packed with LFO 2 / ENV 2 / matrix in a record SLOOP reads, back exactly");

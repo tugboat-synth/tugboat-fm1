@@ -27,6 +27,10 @@ static int cpu1_wait(void)
     return -1;
 }
 
+static volatile uint32_t cpu1_q;
+static void cpu1_deal(void) { cpu1_q = 0; }
+static uint32_t cpu1_next(uint32_t core) { (void)core; return fm1_cpu1_take(&cpu1_q); }
+
 /* (clipper-fm1 #46) the job said core 1 read its work wrong (voice.c vs_job): held until power-off, as a wrong job */
 static void cpu1_drop(void)
 {
@@ -100,5 +104,7 @@ static int cpu1_on(void) { return 0; }
 static int cpu1_run(cpu1_job_t fn, uint32_t arg) { (void)fn; (void)arg; return 0; }
 static int cpu1_wait(void) { return 0; }
 static void cpu1_drop(void) {}
+static void cpu1_deal(void) {}
+static uint32_t cpu1_next(uint32_t core) { (void)core; return 0xFFFFu; }   /* (nothing is handed over) */
 static uint32_t cpu1_ticks(void) { return 0; }
 #endif

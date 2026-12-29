@@ -3,7 +3,7 @@
 /* Tugboat's synth interface (TUGBOAT_SYNTH 1), on the harness of tests/ui_pages_test.c (the real UI on a
  * framebuffer, the audio running between frames):
  *   power-on: the instrument plays TUGBOAT; HOME is the synth screen (no tracks; 0.3: no visualiser)
- *   PRESETS browses the sounds, ALGORITHM jumps from kind to kind (and back); not on a page that edits the sound
+ *   ALGORITHM picks the synth, PRESETS one of its sounds, on every page; on the FX pages ALGORITHM picks the effect
  *   one instrument: an old project / the editor selecting another track comes back to track 1; tracks 2..4 and the
  *   drums are silent even with patterns and notes; MIDI plays the instrument on every channel (omni, 10 too)
  *   FX and SAVE held, the keys still play; tapped (or held long), their pages; SAVE opens the SAVE pages (no song);
@@ -61,7 +61,10 @@ static void midi_in(uint32_t st, uint32_t d1, uint32_t d2)    /* a USB-MIDI pack
     mi_w++;
 }
 
-int main(int argc, char **argv)
+#ifndef TUGBOAT_UI_MAIN                               /* (tests/flicker_test.c runs it first) */
+#define TUGBOAT_UI_MAIN main
+#endif
+int TUGBOAT_UI_MAIN(int argc, char **argv)
 {
     uint32_t i;
     int ok = 1;
@@ -78,8 +81,8 @@ int main(int argc, char **argv)
     song.g[G_BPM] = 120;
     sloop_splash(); ppm("tugboat-splash");
     go_home(); ui.force = 1; frames(3);
-    check(ui.home && song.sel == 0 && trk[0].eng_req == ENGI_HYBRID && !strcmp(sound_name(), "TUGBOAT"),
-          "power-on: HOME, the instrument plays TUGBOAT");
+    check(ui.home && song.sel == 0 && trk[0].eng_req == ENGI_HYBRID && !strcmp(sound_name(), "VINTAGE POLY"),
+          "power-on: HOME, the instrument plays VINTAGE POLY");
     key(7); frames(2);                                    /* (a note, for the scope) */
     fm1_in.notes |= 1u << 7; frames(6); ui.force = 1; frame(); ppm("tugboat-home"); fm1_in.notes &= ~(1u << 7); frames(30);
     {   /* the scope: a rising zero in the middle of the 240 samples drawn, whatever the pitch and phase */
@@ -135,25 +138,97 @@ int main(int argc, char **argv)
 
     /* PRESETS and ALGORITHM */
     {
-        uint32_t total, p0 = preset_pos(&total), p1, k0, k1;
+        uint32_t total, p0, p1, at, pos, n, e0 = TSEL->eng_req, e1, pr;
+        n = own_sounds(~0u, &at, &pos);
         encs[panel.enc[EN_PRESET]] = 1; frames(2);
-        p1 = preset_pos(&total);
-        check(p1 == (p0 + 1u) % total, "PRESETS on HOME: the next sound");
-        k0 = kind_at(preset_pos(&total));
-        encs[panel.enc[EN_ALGO]] = 1; frames(2);
-        p1 = preset_pos(&total);
-        k1 = kind_at(p1);
-        check(k1 != k0 && (p1 == 0 || kind_at(p1 - 1u) != k1), "ALGORITHM +1: the first sound of the next kind");
+        own_sounds(~0u, &at, &p1);
+        check(n > 1u && p1 == (pos + 1u) % n && TSEL->eng_req == e0 && ui.brw_t && !ui.brw_eng, "PRESETS on HOME: this synth's next sound");
+        for (i = 0; i < n - 1u; i++) { encs[panel.enc[EN_PRESET]] = 1; frames(1); }
+        own_sounds(~0u, &at, &p1);
+        check(p1 == pos && TSEL->eng_req == e0, "PRESETS goes round this synth's sounds");
+        encs[panel.enc[EN_PRESET]] = 1; frames(2); pr = TSEL->preset;
+        ppm("tugboat-list-sounds");
+        encs[panel.enc[EN_ALGO]] = 1; frames(2); e1 = TSEL->eng_req;
+        ui.force = 1; frame(); ppm("tugboat-list-synths");
+        check(e1 != e0 && ui.brw_t && ui.brw_eng, "ALGORITHM +1: the next synth, its list on the screen");
         encs[panel.enc[EN_ALGO]] = -1; frames(2);
-        check(kind_at(preset_pos(&total)) == k0 && (preset_pos(&total) == 0 || kind_at(preset_pos(&total) - 1u) != k0),
-              "ALGORITHM -1: back to the first sound of the kind before");
-        for (i = 0; i < 12u; i++) { encs[panel.enc[EN_ALGO]] = 1; frames(1); }
-        check(preset_pos(&total) < total, "ALGORITHM round the list: still a sound");
-        open_family(FAM_ENV); frames(2);
-        p0 = preset_pos(&total);
+        check(TSEL->eng_req == e0 && TSEL->preset == pr, "ALGORITHM -1: back, with the sound that synth had");
+        {   uint8_t l[NENGINES]; uint32_t c = find_groups(FB_SYNTH, l, &at);
+            for (i = 0; i < c; i++) { encs[panel.enc[EN_ALGO]] = 1; frames(1); }
+            check(c > 2u && TSEL->eng_req == e0 && TSEL->preset == pr, "ALGORITHM goes round the synths, back to the first one and its sound");
+        }
+        {   /* three knobs, three levels: SELECT how the sounds are grouped, ALGORITHM the group, PRESETS the sound; HOME closes the list */
+            uint8_t l[NENGINES]; uint32_t c, g, j, ng, eng = 0, sn[16]; char nm[40]; uint16_t f0[2];
+            memcpy(f0, fav, sizeof f0); fav[0] = fav[1] = FAV_NONE; fav_at = -1;
+            p0 = preset_pos(&total);
+            encs[panel.enc[EN_ALGO]] = 1; frames(1); encs[panel.enc[EN_ALGO]] = -1; frames(1);
+            encs[panel.enc[EN_SELECT]] = 1; frames(2);
+            check(find_by == FB_KIND && ui.brw_t && ui.home && preset_pos(&total) == p0, "SELECT: by KIND, and the sound stays");
+            encs[panel.enc[EN_SELECT]] = 1; frames(2);
+            check(find_by == FB_MINE && find_group() == FK_USER && preset_pos(&total) == p0, "MINE, with no favourites: one's own sounds");   /* (two, of a stub) */
+            encs[panel.enc[EN_SELECT]] = -1; frames(2);
+            ng = find_groups(FB_KIND, l, &at); g = at; ok = ng > 7u;
+            for (i = 0; i < ng; i++) {
+                c = find_sounds(~0u, &at, &pos); p1 = pos;
+                ok &= find_group() == l[(g + i) % ng] && c && pos < c;
+                snprintf(nm, sizeof nm, "tugboat-find-%s", BANK_KIND[l[(g + i) % ng]]); 
+                for (j = 0; j < c; j++) { encs[panel.enc[EN_PRESET]] = 1; frames(1); ok &= kind_at(preset_pos(&total)) == l[(g + i) % ng]; eng += TSEL->eng_req != e0; }
+                find_sounds(~0u, &at, &pos); ok &= pos == p1;
+                encs[panel.enc[EN_PRESET]] = 2; frames(1); sn[i] = preset_pos(&total);
+                ui.force = 1; frame(); ppm(nm);
+                if (l[(g + i) % ng] == BK_BASS) { uint32_t t = ui.brw_t; find_close(); ui.msg_t = 0; frame(); ppm("tugboat-home-kind"); ui.brw_t = (uint8_t)t; ui.force = 1; frame(); }
+                encs[panel.enc[EN_ALGO]] = 1; frames(2);
+                if (l[(g + i) % ng] == BK_BASS) { ui.force = 1; frame(); ppm("tugboat-find-kinds"); }
+            }
+            check(ok && eng > 20u, "by KIND: ALGORITHM goes round the kinds, PRESETS round a kind's sounds, of any synth");
+            for (i = 0, ok = 1; i < ng; i++) { ok &= preset_pos(&total) == sn[i]; encs[panel.enc[EN_ALGO]] = 1; frames(1); }
+            check(ok, "a kind comes back with the sound it had last");
+            fav[0] = 5, fav[1] = 40; p0 = preset_pos(&total);
+            encs[panel.enc[EN_SELECT]] = 1; frames(2);
+            check(find_by == FB_MINE && find_tabs() == 3u && preset_pos(&total) == p0 && find_group() == FK_FAV, "MINE: the favourites; the sound stays");
+            encs[panel.enc[EN_ALGO]] = 1; frames(2); ok = fav_at == 0;
+            encs[panel.enc[EN_PRESET]] = 1; frames(2); ok &= fav_at == 1; ui.force = 1; frame(); ppm("tugboat-find-MINE");
+            encs[panel.enc[EN_PRESET]] = 1; frames(2);
+            check(ok && fav_at == 0, "ALGORITHM goes into them, PRESETS round them");
+            fav[0] = fav[1] = FAV_NONE; frames(2);
+            check(find_by == FB_MINE && find_group() == FK_USER, "the last favourite removed: one's own sounds");
+            encs[panel.enc[EN_SELECT]] = -1; frames(1);
+            p1 = preset_pos(&total);
+            press(B_HOME); frames(2); ok = !ui.brw_t && find_by == FB_KIND; release(B_HOME); frames(3);
+            check(ok && ui.home && !vis_on && preset_pos(&total) == p1 && find_by == FB_KIND, "HOME closes the list: the sound and the grouping stay");
+            encs[panel.enc[EN_PRESET]] = 1; frames(1); encs[panel.enc[EN_K1]] = 1; frames(1);
+            check(!ui.brw_t, "a knob turned closes it too");
+            open_family(FAM_ENV); frames(2);
+            encs[panel.enc[EN_ALGO]] = 1; frames(1); encs[panel.enc[EN_SELECT]] = -1; frames(1);
+            ok = ui.brw_t && find_by == FB_SYNTH && cur_page()->fam == FAM_ENV;
+            press(B_HOME); frames(2); release(B_HOME); frames(3);
+            check(ok && !ui.home && cur_page()->fam == FAM_ENV, "on ENV: SELECT turns the grouping, HOME closes the list and ENV is there again");
+            find_by = FB_KIND;
+            for (i = 0; i < NPAGES && !(PAGES[i].graph == GR_ENGS); i++) ;
+            ui.home = 0; ui.page = (uint8_t)i; ui.force = 1; frames(2); e1 = TSEL->eng_req; encs[panel.enc[EN_ALGO]] = 1; frames(2);
+            check(TSEL->eng_req != e1 && !ui.brw_t && find_by == FB_KIND, "EDIT > SYNTH: ALGORITHM is the synth, however the list is grouped");
+            find_by = FB_SYNTH; memcpy(fav, f0, sizeof f0);
+            go_home(); frames(2);
+            for (i = 0; i < NENGINES && TSEL->eng_req != e0; i++) { encs[panel.enc[EN_ALGO]] = 1; frames(1); }
+            apply_preset(pr); frames(200);
+        }
+        {   /* the FM-1's keys feel no pressure: LFO on held keys is its menu, and tapped its page, as with no keys down */
+            fm1_in.notes = 1u << 5; events_block(CTL); frames(2); press(B_LFO); events_block(CTL); fm1_ms += 100; frames(2);
+            ok = layer_now() == LY_LFO; release(B_LFO); events_block(CTL); frames(3);
+            check(ok && !part_ctl[0].at && cur_page()->fam == FAM_LFO && !ui.home, "LFO on held keys: its menu and its page, no pressure");
+            fm1_in.notes = 0; go_home();
+            press(B_FX); release(B_FX); frames(3);          /* (down and up before the screen was done) */
+            ok = cur_page()->fam == FAM_FX && !ui.home;
+            press(B_HOME); release(B_HOME); frames(3);
+            check(ok && ui.home, "a tap shorter than a frame counts: FX, then HOME");
+            go_home(); frames(2);
+        }
+        open_family(FAM_ENV); frames(60);
         encs[panel.enc[EN_ALGO]] = 1; frames(2);
-        check(preset_pos(&total) == p0, "on the ENV page (it has no type) ALGORITHM does nothing");
-        {   /* 26.1: ALGORITHM is the type of what the page shows; PRESETS the next sound from any page, OCT- its undo */
+        check(TSEL->eng_req != e0 && !ui.home, "on the ENV page too");
+        encs[panel.enc[EN_ALGO]] = -1; frames(60);
+        p0 = preset_pos(&total);
+        {   /* 26.1: but FX has its own: which effect, which filter; PRESETS the next sound from any page, OCT- its undo */
             int16_t v = TSEL->p[P_FMODEL], d = FT_DELAY;
             uint32_t pg;
             to_page(FAM_FX, "FILTER");
@@ -167,11 +242,14 @@ int main(int argc, char **argv)
             check(ok, "ALGORITHM: FX > FILTER its model, FX 3 its effect; the sound stays");
             frames(60);
             to_page(FAM_ENV, "ENV"); pg = ui.page;
+            n = own_sounds(~0u, &at, &pos);
             encs[panel.enc[EN_PRESET]] = 1; frames(3);
-            ok = preset_pos(&total) == (p0 + 1u) % total && ui.page == pg && !ui.home;
+            own_sounds(~0u, &at, &p1);
+            ok = p1 == (pos + 1u) % n && TSEL->eng_req == e0 && ui.page == pg && !ui.home;
+            ui.force = 1; frame(); ppm("tugboat-list-env");
             press(B_ENV); press(B_OCTDN); release(B_OCTDN); release(B_ENV); frames(3);
             ok &= preset_pos(&total) == p0 && ui.page == pg;
-            check(ok, "PRESETS on the ENV page: the next sound, the page stays; ENV + OCT-: the sound before back");
+            check(ok, "PRESETS on the ENV page: its next sound, the page stays; ENV + OCT-: the sound before back");
         }
         go_home(); frames(2);
     }
@@ -243,7 +321,7 @@ int main(int argc, char **argv)
                 wet += fx_find(2u) >= 0 || fx_find(3u) >= 0;
             }
         set_engine_of(TSEL, ENGI_HYBRID); apply_preset_to(TSEL, 0); frames(3);
-        check(n > 300u && !wet, "every factory sound loads with DLY 0 and REV 0 (dry by default)");
+        check(n > 200u && !wet, "every factory sound loads with DLY 0 and REV 0 (dry by default)");
     }
     /* 1.0 (a comment): the PRESETS page's KNOB 2 filters the list by engine; KNOB 1 and PRESETS stay inside it */
     {
@@ -526,7 +604,7 @@ int main(int argc, char **argv)
     {
         static const struct { uint32_t b, fam, key; const char *n, *page; } B[] = {
             {B_FX, FAM_FX, 3, "FX", "FX 3"}, {B_ENV, FAM_ENV, 2, "ENV", "ENV 2"}, {B_LFO, FAM_LFO, 5, "LFO", "MATRIX"},
-            {B_EDIT, FAM_EDIT, 2, "EDIT", "ENGINE"}, {B_GLO, FAM_GLO, 2, "GLO", "MASTER"}};
+            {B_EDIT, FAM_EDIT, 2, "EDIT", "SYNTH"}, {B_GLO, FAM_GLO, 2, "GLO", "MASTER"}};
         char what[96];
         transport_req = 2; frames(30);
         for (i = 0; i < NELEM(B); i++) {
@@ -684,7 +762,7 @@ int main(int argc, char **argv)
         press(B_EDIT); frames(24); key(KM_BLACK[6]); release(B_EDIT); frames(3);
         ok = !ui.home && !strcmp(cur_page()->title, "VOICE");
         press(B_EDIT); frames(24); key(KM_BLACK[7]); release(B_EDIT); frames(3);
-        ok &= !strcmp(cur_page()->title, "MIX");
+        ok &= !strcmp(cur_page()->title, "SYNTH");
         set_engine_of(t, ENGI_FMX); apply_preset_to(t, 0); go_home(); frames(4);
         press(B_EDIT); frames(24); key(KM_BLACK[3]); release(B_EDIT); frames(3);
         ok &= !strcmp(cur_page()->title, "OP") && xv[X_FOP] == 4;

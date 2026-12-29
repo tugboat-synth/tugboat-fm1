@@ -53,7 +53,7 @@ const full = html;                                  /* (26.1: with the installer
 const proto = html.slice(html.indexOf("/*PROTO-BEGIN*/"), html.indexOf("/*PROTO-END*/"));
 const E = vm.runInNewContext(proto + `
 ;({ frame, unframe, parse, req, Link, parseWav, resample, normalize, rootFromName, buildSlot, LOOP, makeMockDevice, CMD, SMP,
-   CHOP, chopNovelty, chopHits, chopSnap, chopGrid, chopEqual, chopList, chopPick, chopFit, chopZones, wavFile, zipStore, crc32, BARS,
+   CHOP, chopNovelty, chopHits, chopSnap, chopGrid, chopEqual, chopList, chopPick, chopFit, chopZones, wavFile, zipStore, crc32, BARS, MPK, mpkTug, MPK_PADS, MPK_SETS, KL, KL_SETS,
    UP, bank, capturePatch, auditionPatch, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, GM_DRUM, drumName, parseNotes, fmtValue, F, DRUM_LANES, LV_NAMES, emptyDrum, lockable, MICRO, FC, fillGet, fillSet, pack7, unpack7,
    backupCapture, backupRestore, backupObjects, b64enc, b64dec, FM6, KIT, kitPad, kitZones, kitLen, kitBytes, kitFit, kitSplit, kitLaneOf, kitPlace, zipRead, ROLL, SMF, ARR, mockSettings, fm6CartWrite, fm6CartPreset, fm6CartSlots, fm6CartPresets, DSYN, DSYN_MOCK_NAMES, DSYN_MOCK_KITS, HY, FX, WT, SetGate, patchByCount, bkProjFormat, bkDevFormat, bkFwAtLeast, FM1_PORT_ED: FM1_PORT, fm1Ports, parseScl, PAT, TH, MOD })`,
@@ -68,6 +68,44 @@ const E = vm.runInNewContext(proto + `
     && B.get([4, 0, B.put(b)[2], 0]).join("") === "886500000", "drawbars: own bars there and back, the offsets as the firmware's");
   const d = { fmt: E.F.INT ?? 0, min: -8, max: 8 };
   ok(E.fmtValue({ ...d, label: "SUB" }, 1071)[0] === "87" && E.fmtValue({ ...d, label: "TOP" }, 1193)[0] === "432", "drawbars: own values shown as digits");
+}
+
+{ /* the KeyLab mk3: what it sends, and a list on its screen as its rules want it: seven lines, the box where the page has it */
+  const K = E.KL, js = (x) => JSON.stringify(x);
+  ok(js(K.of([0xB0, 91, 66])) === js({ t: "knob", i: 0, d: 2 }) && K.of([0xB0, 104, 60]).d === -4 && K.of([0xB0, 104, 60]).i === 8 && K.of([0xB0, 113, 5]).i === 8 && K.of([0xB0, 116, 60]).d === -1 && K.of([0xB0, 48, 127]).i === 8
+    && K.of([0xB0, 49, 0]).i === 1 && K.of([0x99, 11, 90]).i === 11 && K.of([0x89, 11, 64]).v === 0 && K.of([0xB0, 24, 127]).i === "loop" && K.of([0xB0, 7, 127]) === null, "KeyLab: its knobs, faders, buttons and pads are understood");
+  const sent = {}, scr = { rows: [], n: 0 }, want = { title: "Pads", list: Array.from({ length: 30 }, (_, i) => ["S" + i, i % 6]), at: 0, top: 0, btn: Array.from({ length: 8 }, (_, i) => ["B" + i, [1, 2, 3], !i]), pop: null };
+  let good = true, most = 0;
+  const run = () => { let k = 0; for (let m; (m = K.next(sent, want)) && k < 99; k++) { const b = [...m]; good = good && b[0] === 0xF0 && b.at(-1) === 0xF7 && b.slice(1, -1).every((x) => x < 128) && b[6] !== 0x21; const q = b.slice(6, -1), s = String.fromCharCode(...q.slice(5, q.indexOf(0, 5)));
+    if (q[3] === 0x28) { scr.rows = []; scr.n = q[q.length - 3] * 128 + q[q.length - 2]; } else if (q[3] === 0x15 && q[4] === 3) scr.cur = q[5] * 128 + q[6]; else if (q[3] === 0x15) { scr.rows.push(s); if (scr.rows.length > 7) scr.rows.shift(); } else if (q[3] === 0x16) { scr.rows.unshift(s); if (scr.rows.length > 7) scr.rows.pop(); } } most = Math.max(most, k); return k; };
+  const right = () => { const line = want.at - want.top; return scr.n === want.list.length && js(scr.rows) === js(want.list.slice(want.top, want.top + 7).map((x) => x[0])) && scr.cur === (want.list.length <= 7 ? want.at : line <= 3 ? line : line + want.list.length - 7); };
+  let all = run() === 17 && right() && run() === 0;
+  for (const at of [1, 6, 7, 8, 9, 5, 2, 1, 0, 29, 12, 13]) { want.at = at; want.top = at < want.top ? at : at > want.top + 6 ? at - 6 : want.top; run(); all = all && right(); }
+  want.list = want.list.slice(0, 4); want.at = 2; want.top = 0; run(); all = all && right() && run() === 0;
+  ok(all && good, "KeyLab: its list follows the page's, wherever that goes, and nothing is sent twice"); ok(most < 99, "KeyLab: it comes to rest");
+  want.pop = K.say("A", "1", 5, [0, 0, 0]); want.at = 3; ok(K.next(sent, want)[9] === 0x1E && K.next(sent, want)[9] === 0x15 && !K.next(sent, want), "KeyLab: a value goes before the list, not instead of it");
+  ok(js([...K.btn(3, "Zurück – 5⅓' far too long", [9, 9, 9], true)].slice(22, -2).map((c) => String.fromCharCode(c)).join("")) === js("Zuruck - 5 1"), "KeyLab: plain letters, twelve of them on a button") ;
+  ok(js(K.of([0xB0, 8, 127])) === js({ t: "touch", k: "k", i: 0, v: 127 }) && js(K.of([0xB0, 38, 0])) === js({ t: "touch", k: "k", i: 8, v: 0 }) && js(K.of([0xB0, 28, 127])) === js({ t: "touch", k: "f", i: 0, v: 127 }) && js(K.of([0xB0, 37, 127])) === js({ t: "touch", k: "f", i: 8, v: 127 }), "KeyLab: a finger on a knob or a fader");
+  ok(Object.values(E.KL_SETS).every((l) => l.length === 12 && new Set(l).size === 12), "KeyLab: twelve pads, twelve sounds");
+}
+{ /* the MPK mini Plus's program: only the known fields change, there and back, its colours, its pads are drums of the kit */
+  const M = E.MPK, was = Uint8Array.from({ length: M.LEN }, (_, i) => i * 7 % 128); was[0] = 0;
+  const q = E.mpkTug(M.near("#ffc618"), M.near("#287cff"), 4), now = M.patch(was, q), msg = [...M.put(0, now)], r = M.read(now);
+  const may = new Set([17, 18, 19, 50, 51, 52, 53, 54, 55]);
+  for (let i = 1; i < 17; i++) may.add(i);
+  for (let i = 0; i < 16; i++) for (const k of [0, 3, 4, 5, 6]) may.add(56 + 7 * i + k);
+  for (let i = 168; i < 328; i++) may.add(i);
+  ok(now.length === M.LEN && now.every((x, i) => x < 128 && (x === was[i] || may.has(i))), "controller: a program keeps every byte that is not ours");
+  ok(r.name === "Tugboat" && r.padCh === 9 && r.keyCh === 4 && r.knobs[0].cc === 105 && r.knobs[0].rel === 1 && r.knobs[5].name === "ALGO" && r.knobs[7].name === "TEMPO" && !r.knobs.some((x) => x.name === "LEVEL") && r.at === 2 && now[50] === 1 && now[51] === 12 && now[54] === 13 && now[20] === was[20] && r.pads[0].note === 36 && r.pads[0].off === 6 && r.pads[8].off === 19, "controller: name, channels, knobs, pads and colours");
+  ok(msg.length === 2902 && msg[4] === 0x64 && M.got(msg) === null && M.same(M.got(msg.with(4, 0x67)), now) && !M.same(was, now), "controller: written as read, a write is no answer");
+  const all = Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => [...M.put(n, now)])), bad = all.slice(); bad[3 * 2902 + 500] = 200;
+  ok(M.file(all).length === 8 && M.file(all)[4][0] === 5 && M.same(M.file(all)[4], now) && !M.file(bad) && !M.file(all.slice(0, -1)) && !M.file(Uint8Array.from([...M.put(2, now), ...M.put(2, now)])) && !M.file(M.put(0, now)) && !M.file(new Uint8Array(0)),
+    "controller: a saved copy is read back whole, a damaged one is refused");
+  ok([["#ff0000", 1], ["#1ecc70", 10], ["#ffffff", 32], ["#ff00ff", 25]].every(([c, n]) => M.near(c) === n), "controller: the pads' colour nearest to the screen's");
+  const gen = readFileSync(join(HERE, "../tools/gen_samples.py"), "utf8"), kit = gen.slice(gen.indexOf("GM_KIT = {"), gen.indexOf("GM_ROLE_WORDS")), has = [...kit.matchAll(/\((\d+), (\d+), \d+\)/g)].map((m) => [+m[1], +m[2]]);
+  ok(new Set(E.MPK_PADS).size === 16 && E.MPK_PADS.every((n) => has.some(([a, b]) => n >= a && n <= b)), "controller: every pad is a different sound of the drum kit");
+  const own = E.mpkTug(0, 0, 0, E.MPK_PADS.map((n, i) => ({ note: i ? n : 28, off: i ? 10 : 32 }))), o2 = M.read(M.patch(was, own));
+  ok(o2.pads[0].note === 28 && o2.pads[0].off === 32 && o2.pads[0].on !== 32 && o2.pads[5].off === 10 && Object.values(E.MPK_SETS).every((l) => l.length === 8 && new Set(l).size === 8), "controller: pads of your own, sound and colour; a hit is seen on a white one too");
 }
 
 async function editorMock() {
@@ -559,7 +597,7 @@ async function editorBackup() {
   const info = E.parse[C.INFO](await rq(E.req.info()));
   ok(info.proto >= 6, "backup: INFO protocol v6 or later");
   const ec = readFileSync(join(HERE, "../firmware/src/editor.c"), "utf8");
-  ok(/ED_BK_IDS\[\] = \{0, 1,\n#if !TUGBOAT_SYNTH\n\s*2, 3, 4, 5,\n#endif\n\s*6, 7, 8, 9,\n#if TUGBOAT_SYNTH\n\s*12, 13, 14, 15, 16, 17,\n#endif\n\s*32, 33, 34, 35\}/.test(ec), "backup: the object ids == editor.c ED_BK_IDS (35: USR4, 9: SYN kits, 12 / 13: the user presets' side records / tails, 14: the projects' 1.0 blocks, 15: the loop, 16: the CUSTOM colours, 17: HOME's knobs)");
+  ok(/ED_BK_IDS\[\] = \{0, 1,\n#if !TUGBOAT_SYNTH\n\s*2, 3, 4, 5,\n#endif\n\s*6, 7, 8, 9,\n#if TUGBOAT_SYNTH\n\s*12, 13, 14, 15, 16, 17, 18,\n#endif\n\s*32, 33, 34, 35\}/.test(ec), "backup: the object ids == editor.c ED_BK_IDS (35: USR4, 9: SYN kits, 12 / 13: the user presets' side records / tails, 14: the projects' 1.0 blocks, 15: the loop, 16: the CUSTOM colours, 17: HOME's knobs, 18: the macros' names)");
   await rq(E.req.upStore(3, "BACKUP ME"));
   await rq(E.req.project(1, 2), { timeout: 4000, retries: 0 });
   const s = Int16Array.from({ length: 3000 }, (_, i) => Math.round(8000 * Math.sin(i / 7)));
@@ -669,9 +707,9 @@ function hybridPatch() {
   ok(fx.size === H.SIZE && fx.factory.length === H.NFACTORY, "HYBRID: 128 bytes a patch, as many factory patches as the firmware");
   ok(fx.factory.every((b) => eq(Array.from(H.pack(H.unpack(Uint8Array.from(b)))), b)), "HYBRID: every factory patch unpacks and packs back byte for byte");
   const c = H.unpack(Uint8Array.from(fx.factory[0]));
-  ok(c.name === "TUGBOAT" && H.OSC[c.osc[0].type] === "SUPER" && c.osc[2].coarse === -12 && c.osc[2].reset && H.FLT[c.flt[0].type] === "LP24"
-    && H.SRC[c.mod[0].src] === "M1" && H.DST[c.mod[0].dst] === "CUT" && c.mod[0].amt === 50 && H.SRC[c.mod[3].via] === "MW",
-    "HYBRID: TUGBOAT reads as hybrid_patches.h writes it (signed values, flags, the matrix)");
+  ok(c.name === "VINTAGE" && H.OSC[c.osc[0].type] === "SAW" && H.OSC[c.osc[2].type] === "PULSE" && c.osc[2].coarse === -12 && H.FLT[c.flt[0].type] === "LP24"
+    && H.SRC[c.mod[0].src] === "M1" && H.DST[c.mod[0].dst] === "CUT" && c.mod[0].amt === 50 && H.SRC[c.mod[2].via] === "MW",
+    "HYBRID: VINTAGE reads as hybrid_patches.h writes it (signed values, flags, the matrix)");
   ok(fx.names.every((n, i) => H.unpack(Uint8Array.from(fx.factory[i])).name === n), "HYBRID: every name");
   ok(H.MOCK_FACTORY.length === fx.factory.length && H.MOCK_FACTORY.every((b, i) => eq(Array.from(b), fx.factory[i])) && eq(H.MOCK_NAMES, fx.names),
     "HYBRID: the mock's factory patches are the firmware's");
@@ -797,7 +835,9 @@ async function btAndHome() {
   const C = E.CMD, bt = async (op) => E.parse[C.BT](await link.request(E.req.bt(op))), home = async (r) => E.parse[C.HOME](await link.request(r));
   const info = E.parse[C.INFO](await link.request(E.req.info()));
   const b0 = await bt(0), b1 = await bt(1), b2 = await bt(2), b3 = await bt(3);
-  ok(info.caps === 14 && b0.state === 0 && !b0.rc && b1.state === 4 && b1.secs > 55 && b2.state === 3 && b3.state === 0 && b1.name.startsWith("Tugboat"), "bluetooth through the mock: off, PAIR for a minute, on, off");
+  const fv = async (...x) => { const r = E.parse[C.FAVS](await link.request(E.req.favs(...x))); return [r.rc, r.k, r.what, r.slot, r.name].join(); }, f0 = await fv(3), f1 = await fv(3, { what: 24, slot: 0, name: "REESE" }), f2 = await fv(3), f3 = await fv(3, { what: 126 });
+  ok(f0 === "0,3,126,0," && f1 === "0,3,24,0,REESE" && f2 === f1 && f3 === f0 && js(E.req.favs(3, { what: 24, slot: 0, name: "AB" })) === js([103, [3, 24, 0, 65, 66]]) && js(E.req.favs(5, { what: 127, slot: 9 })) === js([103, [5, 127, 9]]), "FAVS: a favourite read, put and taken away, as editor_rack.c takes it");
+  ok(info.caps === 78 && b0.state === 0 && !b0.rc && b1.state === 4 && b1.secs > 55 && b2.state === 3 && b3.state === 0 && b1.name.startsWith("Tugboat"), "bluetooth through the mock: off, PAIR for a minute, on, off");
   const rk = async (...a) => E.parse[C.RACK](await link.request(E.req.rack(...a))), k0 = await rk(), k1 = await rk(1 << 12, 1 << 5), k2 = await rk(0, 1), i1 = E.parse[C.INFO](await link.request(E.req.info()));
   ok(k0.rc === 0 && k0.engOff === 0 && k0.fxOff === 0 && k0.eng >>> 12 & 1 && k1.rc === 0 && k1.engOff === 1 << 12 && k1.fxOff === 1 << 5 && k2.rc === 1 && k2.engOff === 1 << 12 && i1.engines[12] === "MISSING"
     && (await rk(0, 0)).engOff === 0, "rack through the mock: a synth and an effect taken off, a bad number refused, both back");
@@ -805,7 +845,7 @@ async function btAndHome() {
   ok(!h0.rc && js(h0.at) === js(h0.own) && js(h1.at[2]) === "[1,8]" && js(h1.own) === js(h0.own) && js(h2.at[0]) === "[0,9]" && bad.rc === 1 && js(h3.at) === js([[0, 9], ...h0.own.slice(1)]),
     "HOME's knobs through the mock: the engine's own, a global and an LFO's rate put on them, nonsense refused, back again");
   const src = (f) => readFileSync(join(HERE, "../firmware/src/" + f), "utf8");
-  ok(/enum \{ ED_BT = 105 \}/.test(src("editor_bt.c")) && C.BT === 105 && /enum \{ ED_HOME = 106 \}/.test(src("editor_home.c")) && C.HOME === 106 && /RESTORE: \[[^\]]*\b17\]/.test(readFileSync(join(HERE, "editor.html"), "utf8")), "the numbers are the firmware's; a backup has HOME's knobs");
+  ok(/enum \{ ED_BT = 105 \}/.test(src("editor_bt.c")) && C.BT === 105 && /enum \{ ED_HOME = 106 \}/.test(src("editor_home.c")) && C.HOME === 106 && /RESTORE: \[[^\]]*\b17, 18\]/.test(readFileSync(join(HERE, "editor.html"), "utf8")), "the numbers are the firmware's; a backup has HOME's knobs");
 }
 
 /* ------------------------------------- editor v5 (SLOOP 2.0): lanes, levels, ratchets --- */
@@ -824,14 +864,14 @@ async function editorV5() {
     && names.indexOf("ED_MICRO_GET") + 1 === C.MICRO_GET && names.indexOf("ED_MICRO_SET") + 1 === C.MICRO_SET
     && names.indexOf("ED_FILL_GET") + 1 === C.FILL_GET && names.indexOf("ED_FILL_SET") + 1 === C.FILL_SET
     && /ED_FM6_GET = 68, ED_FM6_PUT, ED_FM6_LIST, ED_FM6_ERASE/.test(ec) && C.FM6_GET === 68 && C.FM6_ERASE === 71
-    && /#define ED_PROTO \(TUGBOAT_SYNTH \? 17u : 11u\)/.test(ec) && /ed_b\(ED_PROTO\);/.test(ec)
+    && /#define ED_PROTO \(TUGBOAT_SYNTH \? 18u : 11u\)/.test(ec) && /ed_b\(ED_PROTO\);/.test(ec)
     && /enum \{ ED_FMX_GET = 90, ED_FMX_PUT, ED_FMX_STORE \};/.test(readFileSync(join(HERE, "../firmware/src/editor_fmx.c"), "utf8"))
     && C.FMX_GET === 90 && C.FMX_STORE === 92
-    && /enum \{ ED_MSEQ_GET = 93, ED_MSEQ_PUT, ED_TUNE_GET, ED_TUNE_PUT \};/.test(readFileSync(join(HERE, "../firmware/src/editor_fmx.c"), "utf8"))
-    && C.MSEQ_GET === 93 && C.MSEQ_PUT === 94 && C.TUNE_GET === 95 && C.TUNE_PUT === 96 && C.RESTART === 98
+    && /enum \{ ED_MSEQ_GET = 93, ED_MSEQ_PUT, ED_TUNE_GET, ED_TUNE_PUT, ED_KBD = 99 \};/.test(readFileSync(join(HERE, "../firmware/src/editor_fmx.c"), "utf8"))
+    && C.MSEQ_GET === 93 && C.MSEQ_PUT === 94 && C.TUNE_GET === 95 && C.TUNE_PUT === 96 && C.RESTART === 98 && C.KBD === 99
     && /enum \{ ED_HY_GET = 77, ED_HY_PUT \};/.test(readFileSync(join(HERE, "../firmware/src/editor_hybrid.c"), "utf8")) && C.HY_GET === 77 && C.HY_PUT === 78
     && /enum \{ ED_DSYN_LIST = 72, ED_DSYN_GET, ED_DSYN_PUT, ED_DSYN_STORE, ED_DSYN_PLAY \};/.test(readFileSync(join(HERE, "../firmware/src/editor_dsyn.c"), "utf8"))
-    && C.DSYN_LIST === 72 && C.DSYN_PLAY === 76, "v5..v17: command numbers and INFO == editor.c / editor_dsyn.c / editor_hybrid.c / editor_fmx.c");
+    && C.DSYN_LIST === 72 && C.DSYN_PLAY === 76, "v5..v18: command numbers and INFO == editor.c / editor_dsyn.c / editor_hybrid.c / editor_fmx.c");
   const enumNames = (id) => (new RegExp(`${id}\\[\\] = \\{([^}]*)\\}`).exec(pc) || [])[1]
     .replace(/#if TUGBOAT_SYNTH[\s\S]*?#endif/g, "").replace(/\/\*.*?\*\//g, "").split(",").map((x) => x.trim().replace(/"/g, "")).filter(Boolean);
   const chord = E.parse[C.DESC](await rq(E.req.desc(0, 49)));
@@ -842,7 +882,7 @@ async function editorV5() {
       const l = new E.Link((d) => o.send(d), { timeout: 300 }); i.onmidimessage = (e) => l.receive(e.data); return l.request(E.req.desc(0, 49)); })()).names.at(-1) === "BUILD"
     && gd.map((d) => d.label).join() === "DUST,DUCK,FILT,ROLL,NEW" && gd[3].names.join() === enumNames("N_ROLL").join() && gd[3].def === 1
     && /\[G_DUST\] = PD\(TUGBOAT_SYNTH \? "LO-FI" : "DUST", F_PCT, 0, 127, 0\)/.test(pc) && /\[G_FILT\] = PD\("FILT", F_FILT, -64, 63, 0\)/.test(pc)
-    && /\[G_ROLL\] = PE\("ROLL", N_ROLL, 1\)/.test(pc) && /\[G_NEWPRJ\] = PE\("NEW", N_GO, 0\)/.test(pc),
+    && /\[G_ROLL\] = PE\("ROLL", N_ROLL, 1\)/.test(pc) && /\[G_NEWPRJ\] = PE\(TUGBOAT_SYNTH \? "ALL" : "NEW", N_GO, 0\)/.test(pc),
     "v5: CHORD, DUST, DUCK, FILT, ROLL, NEW (mock == params.c)");
   /* the value formats (params.c fmt_value) */
   const fv = (fmt, v, max = 127, min = 0) => E.fmtValue({ fmt, min, max, names: [] }, v).join("");
@@ -1223,10 +1263,10 @@ sys.stdout.buffer.write(hd+t1+b'MTrk'+struct.pack('>I',len(tr))+tr)`);
 /* ------------------------------------- SLOOP 2.5: the DRUM SYNTH page (v10) --- */
 async function editorDsyn() {
   const { DSYN } = E, C = E.CMD;
-  const dsc = readFileSync(join(HERE, "../firmware/src/drum_synth.c"), "utf8");
+  const dsc = ["drum_model.c", "drum_synth.c"].map((f) => readFileSync(join(HERE, "../firmware/src/" + f), "utf8")).join("");
   const st = (/typedef struct \{([\s\S]*?)\} dsnd_t;/.exec(dsc) || [, ""])[1].replace(/\/\*[\s\S]*?\*\//g, "");
   const fields = [...st.matchAll(/(?:u?int8_t)\s+([^;]+);/g)].flatMap((m) => m[1].split(",").map((x) => x.trim()));
-  ok(js(fields) === js(DSYN.FIELDS) && DSYN.SIZE === 22, "dsyn: the 22 fields in dsnd_t's order (drum_synth.c)");
+  ok(js(fields) === js(DSYN.FIELDS) && DSYN.SIZE === 22, "dsyn: the 22 fields in dsnd_t's order (drum_model.c)");
   const ln = ((/DS_LANE_NOTE\[DS_LANES\] = \{([^}]*)\}/.exec(dsc) || [, ""])[1]).split(",").map((x) => +x.trim());
   ok(js(ln) === js(DSYN.LANE_NOTE) && DSYN.LANES_N.length === 16, "dsyn: the lanes' notes == DS_LANE_NOTE");
   ok(/sizeof\(dsu_bank_t\) == 1464u/.test(dsc) && /DSU_MAGIC 0x31555344u/.test(dsc) && DSYN.BANK_SIZE === 1464, "dsyn: backup object 9 == dsu_bank_t (1464 bytes, DSU1)");
@@ -1551,13 +1591,13 @@ print(json.dumps([[m.hex(), bm.place(m, bm.MOD_BASE + 0x2300, bm.ON).hex()] for 
   const info = async () => E.parse[E.CMD.INFO](await rq(E.req.info())), code = async (p) => { try { await p; return 0; } catch (e) { return e.rc; } };
   const names = (l) => l.items.filter((i) => i.state === 1).map((i) => i.name + (i.runs ? "*" : "")).join();
   const i0 = await info();
-  ok(i0.caps === 15 && i0.engines[7] === "MISSING", "modules: INFO's caps; an engine without its module is MISSING");
+  ok(i0.caps === 79 && i0.engines[7] === "MISSING", "modules: INFO's caps; an engine without its module is MISSING");
   let seen = 0;
   for (const f of files) await MOD.install(rq, f, { prog: (x) => { seen = x; } });
   let l = await MOD.list(rq);
   ok(names(l) === "DRAWBAR,FORMANT,RING,VPS" && seen === 1 && l.free === 496 - 13 - 17 - 2 - 9, "modules: added, all pages counted");
   ok((await info()).engines[7] === "WHEEL" && names(await MOD.list(rq)) === "DRAWBAR*,FORMANT*,RING*,VPS*", "modules: they run after a restart");
-  ok(await code(MOD.install(rq, ring)) === MOD.RC.USED && await code(MOD.install(rq, bent(ring, 6, 0x1102))) === 8, "modules: a number in use, a number of the base: refused");
+  ok(await code(MOD.install(rq, ring)) === MOD.RC.USED && await code(MOD.install(rq, bent(ring, 6, 0x3F02))) === 8, "modules: a number in use, a number of the base: refused");
   m.sim.play(true);
   ok(await code(MOD.remove(rq, l.items[0].page)) === MOD.RC.BUSY, "modules: not while the song plays");
   m.sim.play(false);
@@ -1596,17 +1636,41 @@ function editorTabs() {
   const panels = [...html.matchAll(/<section class="panel" id="p-(\w+)" data-tab="(\w+)"/g)].map((x) => [x[1], x[2]]);
   const TABS = JSON.parse((/const TABS = (\[[^\]]*\]);/.exec(html) || [])[1] || "[]");
   const VIEWS = ["env", "lfo", "keys", "arp", "effects"];                 /* (parts of one sound: in Synth's panel) */
-  ok(tabs.length === 16 && js(tabs) === js(TABS) && js(panels.map((x) => x[1]).sort()) === js(TABS.filter((x) => !VIEWS.includes(x)).sort()) && panels.every(([a, b]) => a === b),
+  { const n = E.parse[E.CMD.HOME]([2, 0, 7, 0, 3, 67, 85, 84, 1, 5, 83, 87, 69, 76, 76, 0, 0, 0, 5, 83, 72, 80, 49, 43]), k = E.parse[E.CMD.PADS]([0, 23, 3, 0]);
+    ok(js(n.names) === js([{ own: false, name: "CUT" }, { own: true, name: "SWELL" }, { own: false, name: "" }, { own: false, name: "SHP1+" }]) && js(E.req.macName(1, "AB")) === js([E.CMD.HOME, [3, 1, 65, 66]])
+      && js(k) === js({ rc: 0, engine: 23, preset: 3, user: 0 }) && js(E.req.pads(23, 3)) === js([109, [23, 3]]), "HOME 2 and 3 (the macros' names) and PADS, as editor_home.c and editor_rack.c send them"); }
+  ok(tabs.length === 19 && js(tabs) === js(TABS) && js(panels.map((x) => x[1]).sort()) === js(TABS.filter((x) => !VIEWS.includes(x)).sort()) && panels.every(([a, b]) => a === b),
     `editor: ${tabs.length} tabs, one panel each, the parts of a sound share Synth's (${tabs.join(" ")})`);
   ok(/localStorage\.setItem\(TAB_KEY/.test(html) && /try \{ localStorage/.test(html) && /history\.replaceState\([^)]*"#" \+ name\)/.test(html)
     && /addEventListener\("hashchange"/.test(html), "editor: last tab in localStorage (try/catch) and in the URL hash");
   /* what goes on by itself after an update */
-  const auto = vm.runInNewContext((/^const mKey = .*$/m.exec(html) || [""])[0] + "\n" + (/^function modAuto[\s\S]*?^}/m.exec(html) || [""])[0] + "\n(items, cat) => { const w = modAuto(items, cat); return w && [...w].sort().join(); }");
-  const mod = (kind, id, rc = 0) => ({ kind, id, rc, state: 1 }), all = [mod(1, 1), mod(1, 2), mod(2, 9), mod(2, 10)];
+  const auto = vm.runInNewContext((/^const mKey = .*$/m.exec(html) || [""])[0] + "\n" + (/^const modNewer = [\s\S]*?^const modOld = .*$/m.exec(html) || [""])[0] + "\n" + (/^const modLib = [\s\S]*?^}/m.exec(html) || [""])[0] + "\nconst MOD = { pages: (n) => Math.ceil(n / 256) };\n(items, cat, pages) => { const w = modAuto(items, cat, pages); return w && [...w].sort().join(); }");
+  const mod = (kind, id, rc = 0) => ({ kind, id, rc, state: 1, size: 256 }), all = [mod(1, 1), mod(1, 2), mod(2, 9), mod(2, 10)];
   ok(auto([], all) === "1:1,1:2,2:10,2:9", "modules: an FM-1 that never had any gets all of them");
   ok(auto([mod(2, 9, 6)], all) === "1:1,1:2,2:9", "modules: only an effect of an older firmware (26.1-beta8): the synths come along");
   ok(auto([mod(1, 2, 6), mod(2, 9, 6)], all) === "1:2,2:9", "modules: a choice of synths and effects stays that choice");
   ok(auto([mod(1, 2), mod(2, 9)], all) === null && auto([mod(2, 9)], all) === null, "modules: all made for this firmware: nothing is changed");
+  {   /* the library of 26.1-beta14, and what does not fit beside it */
+    const s = (kind, id, size, extra) => ({ kind, id, size, name: "M" + id, version: 1, ...(extra ? { extra } : {}) }), cat = [s(1, 2, 2560), s(1, 17, 2560, true), s(1, 18, 2560, true), s(1, 24, 2560), s(2, 12, 2560), s(2, 14, 2560)];
+    ok(auto([], cat, 100) === "1:2,1:24,2:12,2:14" && auto([mod(1, 2, 6), mod(1, 17, 6), mod(1, 18, 6)], cat, 45) === "1:17,1:18,1:2,1:24" && auto([mod(1, 24, 6), mod(2, 12, 6)], cat, 100) === "1:24,2:12",
+      "modules: a fresh FM-1 gets all but the extra ones; an older one keeps what it had, the extra too, and gets the library once as far as it fits");
+  }
+  {
+    const nums = (x) => (x || "").split(",").map((v) => +v.trim()), fw = nums((/DR_KEY\[27\] = \{([^}]*)\}/.exec(readFileSync(join(HERE, "../firmware/src/seq.c"), "utf8")) || [])[1]), page = nums((/DRM_KEY = \[([^\]]*)\]/.exec(html) || [])[1]);
+    ok(fw.length === 27 && js(fw) === js(page), "editor: the drum machine on the FM-1's keys == seq.c DR_KEY");
+  }
+  const as = (m, name, version, size) => ({ ...m, name, version, size });
+  ok(auto([as(mod(1, 2), "A", 1, 80), mod(2, 9)], [as(mod(1, 2), "A", 1, 88), mod(2, 9)]) === "1:2,2:9" && auto([as(mod(1, 2), "B", 1, 80)], [as(mod(1, 2), "A", 1, 88)]) === null
+    && auto([as(mod(1, 2), "A", 2, 80)], [as(mod(1, 2), "A", 1, 88)]) === null, "modules: one of ours that changed is renewed; another maker's and a newer one stay");
+  ok(auto([as(mod(1, 2), "A", 1, 88)], [as(mod(1, 2), "A", 0x10007, 88)]) === "1:2" && auto([as(mod(1, 2), "A", 0x10007, 88)], [as(mod(1, 2), "A", 0x10003, 88)]) === "1:2"
+    && auto([as(mod(1, 2), "A", 0x10007, 88)], [as(mod(1, 2), "A", 0x10007, 88)]) === null && auto([as(mod(1, 2), "A", 0x20001, 88)], [as(mod(1, 2), "A", 0x10007, 88)]) === null,
+    "modules: a change that keeps the size is seen too; the same one and a newer one stay");
+  {   /* old and new versions that do not fit side by side (seen on an FM-1 with 26.1-beta14) */
+    const off = vm.runInNewContext((/^const mKey = .*$/m.exec(html) || [""])[0] + "\n" + (/^function modFirstOff[\s\S]*?^}/m.exec(html) || [""])[0]
+      + "\nconst MOD = { pages: (n) => Math.ceil(n / 256) };\n(l, k, n) => modFirstOff(l, k, n).map(mKey).join();");
+    const l = { first: 16, pages: 116, items: [as(mod(1, 1), "A", 1, 40 * 256), as(mod(1, 2), "B", 1, 10 * 256), { ...as(mod(1, 1), "A", 1, 40 * 256), state: 2 }] };
+    ok(off(l, ["1:1", "1:3"], 50) === "" && off(l, ["1:1", "1:3"], 51) === "1:1", "modules: the old versions go first only when old and new do not fit together");
+  }
   /* every string key the page uses is defined */
   const tb = html.slice(html.indexOf("const TEXT = {"), html.indexOf("\n};", html.indexOf("const TEXT = {")) + 2);
   const TEXT = vm.runInNewContext(tb.replace("const TEXT =", "(") + ")");
@@ -1696,16 +1760,16 @@ function editorTugboatPages() {
     && !missP.length && !missG.length && js(notOn) === js([P.P_DIST, P.P_CHOR, P.P_DLY, P.P_REV, P.P_MUTE, P.P_TFLT, P.P_ITYPE, P.P_IA, P.P_IB, P.P_IC, P.P_IMIX, P.P_FXORD].sort((a, b) => a - b)) && all0.length === new Set(all0).size,
     `editor: Tugboat 26.1's pages hold every value of the device's (params.c PAGES; not on one: MUTE and what the four slots replaced${missP.length || missG.length ? `; missing P ${missP} G ${missG}` : ""}${notOn.length !== 12 ? `; off the pages ${notOn}` : ""})`);
   const title = (id, s) => (L.flatMap((g) => g.pages).find((x) => x[1] === s && x[2].includes(id)) || [])[0];
-  ok(title(P.P_FMODEL, 0) === "FILTER" && title(P.P_VELF, 0) === "MOD" && title(P.P_VINT, 0) === "VOICE 2" && title(P.P_SLOOP, 0) === "SPICE"
-    && title(G.G_EQLOW, 1) === "EQ+COMP" && title(G.G_SYNC, 1) === "SYSTEM"
+  ok(title(P.P_FMODEL, 0) === "FILTER" && title(P.P_VELF, 0) === "TOUCH" && title(P.P_VINT, 0) === "VOICE 2" && title(P.P_SLOOP, 0) === "SPICE"
+    && title(G.G_EQLOW, 1) === "EQ+COMP" && title(G.G_SYNC, 1) === "TEMPO"
     && !L.some((g) => g.pages.some((x) => x[0] === "SLICER" || x[0] === "DRUMS"))
-    && title(P.P_SPREAD, 0) === "VOICE 2" && title(P.P_LEVEL, 0) === "MIX" && title(P.P_L3MODE, 0) === "LFO 3" && title(P.P_E2LOOP, 0) === "ENV 2"
+    && title(P.P_SPREAD, 0) === "VOICE 2" && title(P.P_LEVEL, 0) === "SYNTH" && title(P.P_L3MODE, 0) === "LFO 3" && title(P.P_E2LOOP, 0) === "ENV 2"
     && title(P.P_MAC3, 0) === "MACROS" && title(P.P_M7SRC, 0) === "MATRIX 7" && title(P.P_M12AMT, 0) === "MATRIX 12"
     && title(G.G_FXLAY, 1) === "FX" && title(G.G_FX3T, 1) === "FX 3" && title(G.G_FXFB, 1) === "FX MORE" && title(G.G_FX1S, 1) === "FX MODE" && X.LAYOUT(119, 35).some((g) => g.pages.some((x) => x[0] === "INSERT")) && !X.LAYOUT(118).some((g) => g.pages.some((x) => /^FX PATH/.test(x[0]))) && X.LAYOUT(91).flatMap((g) => g.pages).filter((x) => /^MATRIX/.test(x[0])).length === 6,
-    "editor: ... grouped as the device (FILTER MODL, LFO > MOD, VOICE 2 VINTG, SPICE LOOP, EQ+COMP, SYSTEM; 1.0: VOICE 2 SPREAD, LFO 3, ENV 2 LOOP, MACROS, MATRIX 7..12; 26.1: FX, FX 1..4, FX MODE, older: INSERT; 0.9's: 6 slots)");
+    "editor: ... grouped as the device (FILTER MODL, LFO > TOUCH, VOICE 2 VINTG, SPICE LOOP, EQ+COMP, TEMPO; 1.0: VOICE 2 SPREAD, LFO 3, ENV 2 LOOP, MACROS, MATRIX 7..12; 26.1: FX, FX 1..4, FX MODE, older: INSERT; 0.9's: 6 slots)");
   /* the labels the device shows and DESC does not (params.c track_desc) */
   const pcs = (re) => ((re.exec(pc) || [])[1] || "").match(/"[^"]*"/g).map((x) => x.slice(1, -1));
-  const amode = pcs(/N_AMODE\[\] = \{([^}]*)\}/), itype = pcs(/N_ITYPE\[\] = \{([^}]*)\}/), irate = pcs(/N_IRATE\[\] = \{([^}]*)\}/);
+  const amode = pcs(/N_AMODE\[\] = \{([^}]*)\}/), itype = pcs(/N_ITYPE\[\] = \{([^}#]*)#/), irate = pcs(/N_IRATE\[\] = \{([^}]*)\}/);
   const insc = [...((/INS_DESC\[4\]\[3\] = \{([\s\S]*?)\n\};/.exec(pc) || [])[1] || "").matchAll(/PU\("([^"]+)"/g)].map((x) => x[1]);
   ok(amode.indexOf("TURNG") === X.AM_TURING && itype.length === X.INS_NTYPE && itype[9] === "JUNO1" && js(irate) === js(X.INS_RATE)
     && js(insc) === js(X.INS_DESC.flat().map((x) => x[0])),

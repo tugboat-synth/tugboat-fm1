@@ -593,7 +593,7 @@ UI_SMALL static int proj_import(project_t *q, const void *b, int n)
 typedef struct {
     uint32_t magic, sum;                             /* the project it belongs to: its sum */
     int8_t m[PROJ_X10_CK + 1u];                      /* as in track 3's nudges */
-    uint8_t rsv[3];
+    uint8_t snd[3];                                  /* 26.1: which factory sounds they are (snd_mark; before: 0) */
     uint32_t chk;                                    /* proj_hash of the bytes before */
     /* 26.1, after it (an older version reads the 72 bytes before): both sounds' MX_NEW bytes (core.h), 0 (a beta's CHAIN) */
     uint8_t e[2u * MX_NEW + 1u], ersv;
@@ -615,11 +615,69 @@ UI_SMALL static int proj_x10_valid(const proj_x10_t *x)
 {
     return x->magic == PROJ_X10_MAGIC && x->chk == proj_hash(x, PROJ_X10_V1 - 4u) && proj_x10_ok(x->m);
 }
+/* which factory sound a track has: the presets' numbers move from version to version, so a mark of its name goes with the
+ * project (1..255; 0: none, or an older version's) */
+static uint8_t snd_kept[NPART];                      /* (the marks as loaded, while a synth is not in) */
+UI_SMALL static uint8_t name_mark(const char *s)
+{
+    uint32_t h = 7u;
+    while (*s)
+        h = h * 31u + (uint8_t)*s++;
+    return (uint8_t)(h % 255u + 1u);
+}
+UI_SMALL static uint8_t snd_mark(const track_t *t)
+{
+    const engine_t *e = ENGINES[t->eng_req % NENGINES];
+    return t->preset < e->npresets ? name_mark(e->presets[t->preset].name) : 0u;
+}
+/* the number of a loaded sound (its values are in): the one with its mark, or, without a mark, with just its values; the
+ * pads' values that a project has no place for (PROJ_E0 .. P_E0) are that sound's */
+UI_SMALL static void proj_sound(track_t *t, uint32_t k, uint32_t was, uint32_t mark)
+{
+    const engine_t *e = ENGINES[t->eng_req % NENGINES];
+    uint32_t i, j, at = PRESET_NONE;
+    snd_kept[k] = (uint8_t)mark;
+    if (mod_missing(t->eng_req)) {
+        t->preset = (uint8_t)was;
+        return;
+    }
+    for (j = 0; j <= e->npresets && was != PRESET_NONE; j++) {   /* (the number it had first) */
+        const preset_t *pr = &e->presets[i = j ? j - 1u : was % (e->npresets ? e->npresets : 1u)];
+        uint32_t n = 0;
+        if (!e->npresets)
+            break;
+        if (mark ? name_mark(pr->name) != mark : 0)
+            continue;
+        while (!mark && n < 8u && t->p[P_E0 + n] == pr->e[n])
+            n++;
+        if (!mark && (n < 8u || t->p[P_ATK] != pr->env[0] || t->p[P_DEC] != pr->env[1] || t->p[P_SUS] != pr->env[2] || t->p[P_REL] != pr->env[3]))
+            continue;
+        at = i;
+        break;
+    }
+    t->preset = (uint8_t)at;
+    if (k == 2u && at != PRESET_NONE) {
+        int16_t v[P_E0];
+        memcpy(v, t->p, sizeof v);
+        v[P_VOICE] = e->presets[at].mono ? V_LEGATO : V_POLY;
+        preset_extras(v, &e->presets[at]);
+        memcpy(&t->p[PROJ_E0], &v[PROJ_E0], (P_E0 - PROJ_E0) * sizeof v[0]);
+    }
+}
+UI_SMALL static void proj_marks(const proj_x10_t *x)   /* the block of a project already loaded (a backup): its sounds' names */
+{
+    uint32_t k;
+    for (k = 0; k < NPART; k++)
+        if (x->snd[k])
+            proj_sound(&trk[k], k, trk[k].preset == PRESET_NONE ? 0u : trk[k].preset, x->snd[k]);
+}
 UI_SMALL static void proj_x10_seal(proj_x10_t *x, uint32_t sum)
 {
+    uint32_t i;
     x->magic = PROJ_X10_MAGIC;
     x->sum = sum;
-    x->rsv[0] = x->rsv[1] = x->rsv[2] = 0;
+    for (i = 0; i < NPART; i++)
+        x->snd[i] = mod_missing(trk[i].eng_req) ? snd_kept[i] : snd_mark(&trk[i]);
     x->chk = proj_hash(x, PROJ_X10_V1 - 4u);
     x->ersv = 0;
     x->echk = proj_hash(x, PROJ_X10_V2 - 4u);
@@ -766,8 +824,15 @@ UI_SMALL static void proj_apply(const project_t *p, int all)
                 v = d->def;                             /* (there, theirs were not stored) */
             }
 #endif
-            t->p[i] = (int16_t)desc_clamp(d, v);
+            t->p[i] = (int16_t)(k < NPART && i >= P_E0 && mod_missing(e) ? v : desc_clamp(d, v));   /* (its synth is not in,
+                                                         * as after an update: as they were, until it is back) */
         }
+#if TUGBOAT_SYNTH
+        if (k < NPART) {
+            const proj_x10_t *x = &proj_x10s[proj_x10_at(p)];
+            proj_sound(t, k, s->preset, p->rsv[0] == TUGBOAT_PROJ_MARK && proj_x10_valid(x) && x->sum == p->sum ? x->snd[k] : 0u);
+        } else
+#endif
         t->preset = (uint8_t)(s->preset == PRESET_NONE ? PRESET_NONE :   /* (26.1: a sound whose TYPE was changed) */
                               ENGINES[e]->npresets ? (s->preset == 0xFFu ? 0u : s->preset) % ENGINES[e]->npresets : 0u);
         arp_snd[k % NTRK] = (uint8_t)t->p[P_AMODE];     /* (1.0) a loaded project's arp is its sounds': the next sound
@@ -1064,7 +1129,13 @@ UI_SMALL static void autosave_resume(void)              /* power-on: the project
  * bits SLOOP uses) nor in the payload (whose length older versions check): the favourites (ui.c fav), USB RATE and
  * CLOCK OUT (seq.c clk_out),
  * with a magic and a CRC. SLOOP 2.7 writes its own (its theme first): each firmware takes only its own back */
+#if TUGBOAT_SYNTH
+#define CLIP_SIDE_MAGIC 0x39504C43u                  /* "CLP9": 26.1's list of sounds (bank.h). fav holds places in it: count up when it changes */
+#define CLIP_SIDE_OLD(m) ((m) == 0x37504C43u || (m) == 0x38504C43u)   /* "CLP7", "CLP8": another list. All is taken but the factory sounds among its favourites */
+#else
 #define CLIP_SIDE_MAGIC 0x37504C43u                  /* "CLP7" */
+#define CLIP_SIDE_OLD(m) 0
+#endif
 typedef struct {
     uint32_t magic;
     uint8_t usb_rate, clk_out, flags, mch;           /* (1.0) flags: bit 0 STEP ADVANCE OFF (0 before 1.0: ON), bits
@@ -1103,13 +1174,32 @@ _Static_assert(sizeof(clip_side_t) == 44u && sizeof(side2_t) <= ST_SIDE_MAX, "th
 static side2_t side_out, side_saved;
 static bt_cfg_t bt_out, bt_saved;                    /* Bluetooth's part (panel.c bt_cfg), the settings object's tail */
 #if TUGBOAT_SYNTH
-static home_cfg_t home_saved;                        /* .. then HOME's knobs (ui.c); a version before reads its part only */
+static home_cfg_t home_saved, home2_saved;                        /* .. then HOME's knobs (ui.c); a version before reads its part only */
 static struct {
     bt_cfg_t bt;
     home_cfg_t home;
     rack_cfg_t rack;                                 /* .. then what is taken off (engines.c rack_cfg), the same way */
+    mac_names_t mac;                                 /* .. then the macros' names (params.c) */
+    home_cfg_t home2;                                /* .. then HOME's knobs of the engines from 32 on */
 } tail_out;
 static rack_cfg_t rack_saved;
+static uint32_t mac_saved;                           /* (its CRC: that is enough) */
+UI_SMALL static void mac_fill(mac_names_t *r)
+{
+    *r = mac_names;
+    r->magic = MN_MAGIC;
+    r->crc = st_crc32(r, sizeof *r - 4u);
+}
+UI_SMALL static int mac_valid(const mac_names_t *r)
+{
+    uint32_t i;
+    if (r->magic != MN_MAGIC || r->crc != st_crc32(r, sizeof *r - 4u))
+        return 0;
+    for (i = 0; i < MN_N; i++)
+        if (r->n[i].s[MN_LEN] || r->n[i].mac > 3u)
+            return 0;
+    return 1;
+}
 UI_SMALL static void rack_fill(rack_cfg_t *r)
 {
     *r = rack_cfg;
@@ -1117,9 +1207,9 @@ UI_SMALL static void rack_fill(rack_cfg_t *r)
     r->crc = st_crc32(r, sizeof *r - 4u);
 }
 UI_SMALL static int rack_valid(const rack_cfg_t *r) { return r->magic == RACK_MAGIC && r->crc == st_crc32(r, sizeof *r - 4u); }
-UI_SMALL static void home_fill(home_cfg_t *h)
+UI_SMALL static void home_fill(home_cfg_t *h, int two)
 {
-    *h = home_cfg;
+    *h = two ? home_cfg2 : home_cfg;
     h->magic = HOME_MAGIC;
     h->crc = st_crc32(h, sizeof *h - 4u);
 }
@@ -1138,8 +1228,8 @@ UI_SMALL static void side_fill(side2_t *s)                    /* what the side r
     clip_side_t *r = &s->a;
     memset(s, 0, sizeof *s);
     r->magic = CLIP_SIDE_MAGIC;
-    r->usb_rate = (uint8_t)(usb_rate % 3u);
-    r->clk_out = (uint8_t)((clk_out != 0u) | (midi_bend % 25u) << 1 | (midi_breath % 3u) << 6);   /* (1.0: bits 1..5
+    r->usb_rate = (uint8_t)(usb_rate % 3u + 3u * (TUGBOAT_SYNTH ? find_by : 0u));   /* (26.1: and how the sounds are grouped) */
+    r->clk_out = (uint8_t)((clk_out != 0u) | (midi_bend % 26u) << 1 | (midi_breath % 3u) << 6);   /* (1.0: bits 1..5
                                                                                             * the bend range, 6..7 EWI) */
     r->flags = (uint8_t)((step_adv_off != 0u) | (midi_out_ch & 15u) << 1 |   /* (bit 5, LOCAL: 0, side_take) */
                          (midi_cc_out != 0u) << 6 | (midi_pc_off != 0u) << 7);
@@ -1159,10 +1249,14 @@ UI_SMALL static void side_fill(side2_t *s)                    /* what the side r
 UI_SMALL static void side_take(const side2_t *s)              /* a side record read back: each part when it checks out */
 {
     const clip_side_t *r = &s->a;
-    if (r->magic == CLIP_SIDE_MAGIC && r->crc == st_crc32(r, sizeof *r - 4u)) {
+    uint32_t i;
+    if ((r->magic == CLIP_SIDE_MAGIC || CLIP_SIDE_OLD(r->magic)) && r->crc == st_crc32(r, sizeof *r - 4u)) {
         usb_rate = (uint8_t)(r->usb_rate % 3u);
+#if TUGBOAT_SYNTH
+        find_by = (uint8_t)(r->usb_rate / 3u % 3u);
+#endif
         clk_out = (uint8_t)(r->clk_out & 1u);
-        midi_bend = (uint8_t)(((r->clk_out >> 1) & 31u) % 25u);
+        midi_bend = (uint8_t)(((r->clk_out >> 1) & 31u) % 26u);
         midi_breath = (uint8_t)((r->clk_out >> 6) % 3u);
         step_adv_off = (uint8_t)(r->flags & 1u);
         /* LOCAL (bit 5) is not taken back: it is ON at every power-on (#39, #42). CC 122 from a DAW or a controller set
@@ -1171,7 +1265,12 @@ UI_SMALL static void side_take(const side2_t *s)              /* a side record r
         midi_pc_off = (uint8_t)(r->flags >> 7);
         midi_out_ch = (uint8_t)((r->flags >> 1) & 15u);
         midi_in_ch = (uint8_t)(r->mch <= 16u ? r->mch : 0u);
-        memcpy(fav, r->fav, sizeof fav);
+        if (r->magic == CLIP_SIDE_MAGIC)
+            memcpy(fav, r->fav, sizeof fav);
+        else                                             /* (the player's own sounds are where they were) */
+            for (i = 0; i < FAV_N; i++)
+                if (r->fav[i] != FAV_NONE && r->fav[i] & FAV_USER)
+                    fav[i] = r->fav[i];
     }
 #if TUGBOAT_SYNTH
     if (s->tu.magic == TUNE_SIDE_MAGIC && s->tu.crc == st_crc32(&s->tu, sizeof s->tu - 4u)) {
@@ -1276,6 +1375,7 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
 #if FELUCCA_FLASH
     persist_t p;
     uint32_t f = irq_save();
+    fav_live();
     flash_ok = FL_JEDEC_OK(FL_FAR(fl_jedec_ram)());      /* a known 1 MiB part (fm1_flash_id.h), else stay RAM-only */
     irq_restore(f);
     if (!flash_ok)
@@ -1330,10 +1430,17 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
 #if TUGBOAT_SYNTH
                 if (st_tail_load(OBJ_SETTINGS, &tail_out, sizeof tail_out) == 0 && home_valid(&tail_out.home))
                     home_cfg = tail_out.home;
-                home_fill(&home_saved);
+                home_fill(&home_saved, 0);
+                if (home_valid(&tail_out.home2))
+                    home_cfg2 = tail_out.home2;
+                home_fill(&home2_saved, 1);
                 if (rack_valid(&tail_out.rack))      /* (nothing, or an older version's: all of it is there) */
                     rack_cfg = tail_out.rack;
                 rack_fill(&rack_saved);
+                if (mac_valid(&tail_out.mac))
+                    mac_names = tail_out.mac;
+                mac_fill(&tail_out.mac);
+                mac_saved = tail_out.mac.crc;
 #endif
             }
         } else if (n == (int)(8u + sizeof(panel_t)) && p.magic == 0x50455231u) {   /* "PER1": palette, panel */
@@ -1394,8 +1501,10 @@ UI_SMALL static int settings_write(const persist_t *p)
     bt_fill(&bt_out);
 #if TUGBOAT_SYNTH
     tail_out.bt = bt_out;
-    home_fill(&tail_out.home);
+    home_fill(&tail_out.home, 0);
+    home_fill(&tail_out.home2, 1);
     rack_fill(&tail_out.rack);
+    mac_fill(&tail_out.mac);
     st_tail = &tail_out;
     st_tail_len = sizeof tail_out;
 #else
@@ -1410,7 +1519,9 @@ UI_SMALL static int settings_write(const persist_t *p)
     bt_saved = bt_out;
 #if TUGBOAT_SYNTH
     home_saved = tail_out.home;
+    home2_saved = tail_out.home2;
     rack_saved = tail_out.rack;
+    mac_saved = tail_out.mac.crc;
 #endif
     dsu_dirty = 0;
     return 0;
@@ -1458,13 +1569,15 @@ UI_SMALL static void settings_save(void)
     side_fill(&side_out);
     bt_fill(&bt_out);
 #if TUGBOAT_SYNTH
-    home_fill(&tail_out.home);
+    home_fill(&tail_out.home, 0);
+    home_fill(&tail_out.home2, 1);
     rack_fill(&tail_out.rack);
+    mac_fill(&tail_out.mac);
 #endif
     if (!memcmp(&p, &persist_saved, sizeof p) && !memcmp(&side_out, &side_saved, sizeof side_out) &&
 #if TUGBOAT_SYNTH
-        !memcmp(&tail_out.home, &home_saved, sizeof home_saved) &&
-        !memcmp(&tail_out.rack, &rack_saved, sizeof rack_saved) &&
+        !memcmp(&tail_out.home, &home_saved, sizeof home_saved) && !memcmp(&tail_out.home2, &home2_saved, sizeof home2_saved) &&
+        !memcmp(&tail_out.rack, &rack_saved, sizeof rack_saved) && tail_out.mac.crc == mac_saved &&
 #endif
         !memcmp(&bt_out, &bt_saved, sizeof bt_out))
         return;                                    /* unchanged: no erase cycle (0.7: the side record too) */
@@ -1703,15 +1816,15 @@ UI_SMALL static void sections_flush(void)                        /* main loop */
         }
         srec_done = 0;
     }
-    if ((uint32_t)song.g[G_SYNC] != lights_sync) {      /* GLO > SYSTEM > SYNC: kept with the settings */
+    if ((uint32_t)song.g[G_SYNC] != lights_sync) {      /* GLO > TEMPO > SYNC: kept with the settings */
         lights_sync = (uint8_t)song.g[G_SYNC];
         settings_later = 1;
     }
-    if ((uint32_t)(song.g[G_MIDI] != 0) != lights_mout) {   /* GLO > SYSTEM > MIDI: the same */
+    if ((uint32_t)(song.g[G_MIDI] != 0) != lights_mout) {   /* GLO > MIDI 2 > NOTES: the same */
         lights_mout = (uint8_t)(song.g[G_MIDI] != 0);
         settings_later = 1;
     }
-    if ((uint32_t)(song.g[G_ROUTE] != 0) != lights_min) {   /* GLO > SYSTEM > IN: the same */
+    if ((uint32_t)(song.g[G_ROUTE] != 0) != lights_min) {   /* GLO > TEMPO > MIDI: the same */
         lights_min = (uint8_t)(song.g[G_ROUTE] != 0);
         settings_later = 1;
     }

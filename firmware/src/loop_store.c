@@ -43,7 +43,7 @@ UI_SMALL static uint32_t ls_pack(ls_hdr_t *h)
     if (lp_n && lp_len) {
         for (i = 0; i < lp_cnt && i < LP_MAX; i++) {
             const lp_ev_t *e = &lp_ev[i];
-            uint32_t w = e->t | (uint32_t)e->d << 14 | (uint32_t)e->lay << 28, v = e->note | (uint32_t)e->vel << 7;
+            uint32_t w = e->t | (uint32_t)e->d << 14 | (uint32_t)e->lay << 28, v = (e->note & 127u) | (uint32_t)e->vel << 7 | (e->pad ? 3u : (uint32_t)(e->note >> 7) | (uint32_t)e->own << 1) << 14;
             if (e->lay >= lp_n || e->d == LP_OPEN)
                 continue;
             b[0] = (uint8_t)w, b[1] = (uint8_t)(w >> 8), b[2] = (uint8_t)(w >> 16), b[3] = (uint8_t)(w >> 24);
@@ -81,7 +81,7 @@ UI_SMALL static int ls_ok(const ls_hdr_t *h, const uint8_t *b)   /* its notes b,
         return -1;
     for (i = 0; i < h->n; i++, b += 6) {
         uint32_t t = (b[0] | (uint32_t)b[1] << 8) & 0x3FFFu, d = ((uint32_t)b[1] >> 6 | (uint32_t)b[2] << 2 | (uint32_t)b[3] << 10) & 0x3FFFu;
-        if (t >= h->len || !d || d > h->len || (uint32_t)(b[3] >> 4) >= h->layers || (b[5] & 0xC0u) || !(b[4] >> 7 | b[5] << 1))
+        if (t >= h->len || !d || d > h->len || (uint32_t)(b[3] >> 4) >= h->layers || !((b[4] >> 7 | b[5] << 1) & 127u))
             return -1;
     }
     return 0;
@@ -103,7 +103,9 @@ UI_SMALL static void loop_set(const ls_hdr_t *h, const uint8_t *b)   /* a checke
         e->t = (uint16_t)((b[0] | (uint32_t)b[1] << 8) & 0x3FFFu);
         e->d = (uint16_t)(((uint32_t)b[1] >> 6 | (uint32_t)b[2] << 2 | (uint32_t)b[3] << 10) & 0x3FFFu);
         e->lay = (uint8_t)(b[3] >> 4);
-        e->note = b[4] & 127u;
+        e->pad = b[5] >> 6 == 3u;                            /* (bits 14, 15: LP_PART, own; both: LP_PAD) */
+        e->note = (uint8_t)((b[4] & 127u) | (e->pad ? 0u : (b[5] & 0x40u) << 1));
+        e->own = b[5] >> 7 && !e->pad;
         e->vel = (uint8_t)((b[4] >> 7 | b[5] << 1) & 127u);
     }
     lp_cnt = h->n;

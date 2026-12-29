@@ -92,7 +92,8 @@ static void run(const char *name, int sine, int32_t master, int usb, int H, int 
         memset(&t->v[i], 0, sizeof t->v[i]);
     t->nmono = 0, t->mono_note = 0;
     song.master_q12 = (uint32_t)master;
-    host_preset(t, 0, 3);                               /* ANALOG 808 SLIDE */
+    host_preset(t, 0, 0);                               /* ANALOG 808 BOOM, made into the old 808 SLIDE: DRV 72, DIST 30 */
+    t->p[P_E6] = 72, t->p[P_DIST] = 30, t->p[P_DEC] = 118, t->p[P_REL] = 60, t->p[P_ED_PIT] = 12;
     if (sine) {
         t->p[P_E0] = 3, t->p[P_E1] = 0, t->p[P_E2] = 0, t->p[P_E3] = 0, t->p[P_E4] = 127, t->p[P_E5] = 0;
         t->p[P_E6] = 0, t->p[P_DIST] = 0, t->p[P_ED_PIT] = 0;

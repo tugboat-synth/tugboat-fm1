@@ -42,7 +42,8 @@ def main(out):
     with tempfile.TemporaryDirectory() as tmp:
         obj = Path(tmp) / "play.o"
         subprocess.run([cc, "--target=wasm32", "-O2", "-w", "-ffreestanding", "-fno-builtin-memset", "-fno-builtin-memcpy", "-msimd128",
-                        "-ffunction-sections", "-fdata-sections", "-DTUGBOAT_SYNTH=1", "-Iweb/play/include", "-Ibuild/gen",
+                        "-ffunction-sections", "-fdata-sections", "-DTUGBOAT_SYNTH=1", "-DENG_GONE=0x470808u",
+                        "-Iweb/play/include", "-Ibuild/gen",
                         "-Ifirmware/src", "-Ifirmware/hal", "-c", "web/play/play.c", "-o", obj], cwd=ROOT, check=True)
         subprocess.run([ld, "--no-entry", "--gc-sections", "--strip-all", "-z", "stack-size=262144", "--allow-undefined",
                         *(f"--export=play_{e}" for e in EXPORTS), obj, "-o", out], cwd=ROOT, check=True)

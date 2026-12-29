@@ -1,0 +1,30 @@
+{
+  "about": [
+    "What the controls of a keyboard do, synth by synth. One table for the FM-1 (tools/gen_controls.py) and the editor (tools/gen_brand.py).",
+    "default: every synth; a synth's own entry replaces the lines it names.",
+    "x, y: a stick, left to right and down to up (CC 12, 13). aux: a second pedal (CC 4, 66, 67). faders: nine, left to right. knobs: the first ones of nine, in the editor.",
+    "ENV A..FILTER, MACRO 1..4: every synth's envelope and macros; other names are the synth's own values, as its screen writes them.",
+    "'CUT': from its lowest to its highest. 'CUT ~40': 40 % of the way up from where it is, and back when let go (~-40: down).",
+    "'ROTOR 2|1': one end sets 2, the other 1, and the middle leaves it ('ROTOR 0|': only the one end). 'MOD': the mod wheel. 'BARS': the organ's nine drawbars."
+  ],
+  "default": {
+    "x": "MACRO 2 ~50",
+    "y": "MACRO 1 ~50",
+    "aux": "MOD",
+    "faders": ["ENV A", "ENV D", "ENV S", "ENV R", "ENV2 A", "ENV2 D", "ENV2 S", "ENV2 R", "ENV FILTER"]
+  },
+  "JUNO": {"x": "CUT ~40", "y": "MOD"},
+  "HYBRID": { "x": "M2 ~100", "y": "M1 ~100" },
+  "WHEEL": { "x": "ROTOR 2|1", "y": "ROTOR 0|", "aux": "ROTOR 1|2", "faders": "BARS", "knobs": ["DRIVE", "PERC", "CLICK", "ROTOR"] },
+  "PIPES": { "faders": ["16FT", "FLUTE", "PRINC", "MIXTR", "REED", "CELST", "CHIFF", "WIND", "ENV R"] },
+  "STRINGS": { "faders": ["16'", "8'", "4'", "ENS", "CUT", "RES", "ENV A", "ENV S", "ENV R"] },
+  "GRAND": { "aux": "HAMMR ~-50" },
+  "TINES": { "aux": "TREM" },
+  "CLAVI": { "aux": "CUT" },
+  "MALLET": { "aux": "MOTOR" },
+  "VECTOR": { "x": "X ~70", "y": "Y ~70" },
+  "TERRAIN": { "x": "X ~70", "y": "Y ~70" },
+  "VOICE": { "x": "VOWEL ~100" },
+  "VPS": { "x": "D ~70", "y": "V ~70" },
+  "WAVE": { "x": "POS ~100" }
+}

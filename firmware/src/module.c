@@ -14,8 +14,13 @@
 #define MOD_PTR(a) ((const void *)(uintptr_t)(a))
 #endif
 #define MOD_FIRST (FM_MODULES + 0x1000u)   /* the first sector: left alone (the package has its mark there) */
-#define MOD_RAM_LEN 0x5000u      /* for modules that run from RAM */
-#define MOD_INS_RAM 512u         /* an insert's state: ins_t.line (fx.c) */
+#ifndef MOD_RAM_LEN                /* (tests/module_test.c: larger, for what LLVM makes of a module) */
+#if defined(FELUCCA_BENCH) && FELUCCA_BENCH
+#define MOD_RAM_LEN 0x08C0u      /* (a test build's own code needs 24 B of it) */
+#else
+#define MOD_RAM_LEN 0x0900u      /* for modules that run from RAM */
+#endif
+#endif
 #define MOD_LIST_N 64u           /* (all of them, and as many damaged or removed ones) */
 #define MOD_UP(n) (((n) + MOD_PAGE - 1u) & ~(MOD_PAGE - 1u))   /* whole pages */
 enum { MOD_OK, MOD_ENONE, MOD_EHEAD, MOD_ESTATE, MOD_ESIZE, MOD_ECRC, MOD_EABI, MOD_EKIND, MOD_EID, MOD_ELINK, MOD_ERAM,
@@ -28,12 +33,17 @@ static struct { uint32_t off; uint8_t rc; } mod_list[MOD_LIST_N];   /* what the 
 static uint32_t mod_n;
 static const mod_engine_t *mod_eng[NENGINES];
 static const mod_fx_t *mod_fx[MOD_FX_N];
+static uint8_t fxm_kind[MOD_FX_N];
+static uint32_t fxm_ram[MOD_FX_N];
 
 static const char *N_ITYPE[MOD_FX_FIRST + MOD_FX_N], *N_FXT[FT_N];  /* the effects (params.c): a module's name goes in */
 
 static void *mod_arena(const track_t *t) { return eng_arena_of(t, t->engine); }
+#include "eng_modal.c"           /* what the modules share: module.h mod_host_t */
 const mod_host_t mod_host __attribute__((section(".modhost"), used)) = {
-    MOD_ABI, sizeof(mod_host_t), SINE, TANH_Q15, SVF_G, PITCH_OCT, LEVEL_Q12, LFO_INC, ENV_LIN, ENV_EXP, DECAY_K, mod_arena, rng,
+    MOD_ABI, sizeof(mod_host_t), SINE, TANH_Q15, SVF_G, PITCH_OCT, LEVEL_Q12, LFO_INC, ENV_LIN, ENV_EXP, DECAY_K, mod_arena, rng, mod_beat,
+    hy_saw_run, hy_pulse_run, nw_out, nw_ladder, (void *)fx_svf, (void *)nw_svf, fx_exp2, nw_semi,
+    (void *)add_make, (void *)add_pair, (void *)add_band, (void *)add_band2, (void *)md_add, (void *)md_run, fx_up2, fx_dn2, fx_cut, fx_gain,
 };
 
 static uint32_t mod_crc(const uint8_t *p, uint32_t n)       /* zlib's CRC-32 */
@@ -58,7 +68,7 @@ static int mod_id_ok(uint32_t kind, uint32_t id)
 {
     return kind == MODK_ENGINE ? mod_place(id) : id >= MOD_FX_FIRST && id < MOD_FX_FIRST + MOD_FX_N;
 }
-static uint32_t mod_ram_max(uint32_t kind) { return kind == MODK_ENGINE ? sizeof(eng_arena_t) : MOD_INS_RAM; }
+static uint32_t mod_ram_max(uint32_t kind) { return kind == MODK_ENGINE ? sizeof(eng_arena_t) : kind == MODK_INSERT ? MOD_INS_RAM : MOD_DLY_RAM; }
 
 /* is there a head at p, with a size that fits into room (bytes to the area's end)? Then its pages are taken, whatever
  * its state */
@@ -81,7 +91,7 @@ static int mod_fits(const mod_hdr_t *h, uint32_t off)
     uint32_t ram = MOD_ADDR(mod_ram);
     if (h->abi != MOD_ABI || h->layout != MOD_LAYOUT || h->need > sizeof(mod_host_t))
         return MOD_EABI;
-    if (h->kind != MODK_ENGINE && h->kind != MODK_INSERT)
+    if (!h->kind || h->kind > MODK_STEREO)
         return MOD_EKIND;
     if (!mod_id_ok(h->kind, h->id))
         return MOD_EID;
@@ -132,6 +142,17 @@ static int mod_param_ok(const param_desc_t *d)
         for (k = 0; k <= d->max; k++)
             if (d->min < 0 || !mod_data(&d->names[k], sizeof d->names[k]) || !mod_text(d->names[k], 15u))
                 return 0;
+    if (d->fmt == F_INT && d->names) {                        /* (its names share the range, 0 ends them) */
+        for (k = 0; k <= 16; k++) {
+            if (!mod_data(&d->names[k], sizeof d->names[k]))
+                return 0;
+            if (!d->names[k])
+                return k > 0;
+            if (!mod_text(d->names[k], 7u))
+                return 0;
+        }
+        return 0;
+    }
     return !d->names || d->fmt == F_ENUM;                   /* (names over an F_INT's range: not in ABI 0) */
 }
 static int mod_ui_ok(const mod_ui_t *u, uint32_t np)
@@ -192,7 +213,7 @@ static int mod_desc_ok(uint32_t kind, const void *d, uint32_t lo, uint32_t hi)
 }
 
 /* checked: into the tables. d in [lo, hi) */
-static int mod_register(uint32_t kind, uint32_t id, const void *d, uint32_t lo, uint32_t hi)
+static int mod_register(uint32_t kind, uint32_t id, uint32_t ram, const void *d, uint32_t lo, uint32_t hi)
 {
     if (kind == MODK_ENGINE ? mod_eng[id] != 0 : mod_fx[id - MOD_FX_FIRST] != 0)
         return MOD_EID;                                     /* (two with one number: the first stays) */
@@ -203,6 +224,7 @@ static int mod_register(uint32_t kind, uint32_t id, const void *d, uint32_t lo, 
         ENGINES[id] = mod_eng[id]->eng;
     } else {
         mod_fx[id - MOD_FX_FIRST] = d;
+        fxm_kind[id - MOD_FX_FIRST] = (uint8_t)kind, fxm_ram[id - MOD_FX_FIRST] = ram;
         N_ITYPE[id] = N_FXT[FT_MOD1 + (id - MOD_FX_FIRST)] = mod_fx[id - MOD_FX_FIRST]->name;
     }
     return MOD_OK;
@@ -224,11 +246,11 @@ static void mod_boot(int skip, uint32_t pc, uint32_t rets)
             if (h.link != MOD_ADDR(p)) {                    /* it runs from RAM */
                 uint32_t at = h.link - MOD_ADDR(mod_ram);
                 memcpy(mod_ram + at, p, h.size);
-                rc = mod_register(h.kind, h.id, MOD_PTR(h.desc), h.link, h.link + h.size);
+                rc = mod_register(h.kind, h.id, h.ram, MOD_PTR(h.desc), h.link, h.link + h.size);
                 if (rc == MOD_OK)
                     mod_ram_used = (at + h.size + 7u) & ~7u;
             } else {
-                rc = mod_register(h.kind, h.id, MOD_PTR(h.desc), h.link, h.link + h.size);
+                rc = mod_register(h.kind, h.id, h.ram, MOD_PTR(h.desc), h.link, h.link + h.size);
                 if (rc == MOD_OK)
                     mod_code_hi = h.link + h.size;
             }

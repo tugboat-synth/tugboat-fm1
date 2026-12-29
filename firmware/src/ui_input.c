@@ -28,6 +28,26 @@ UI_SMALL static void led_put(uint8_t *nl, uint32_t id, int on)
         nl[q >> 3] |= (uint8_t)(1u << (q & 7u));
 }
 
+/* Lights never jump: on in two frames, off in four, and what used to blink breathes (level 2..8 of fm1_led_level, a wave of ms) */
+UI_SMALL static uint32_t led_wave(uint32_t ms)
+{
+    uint32_t x = fm1_ms % ms * 16u / ms;
+    return 2u + (x < 8u ? 8u - x : x - 8u) * 6u / 8u;
+}
+UI_SMALL static void led_fade(const uint8_t *nl, uint32_t wave_led, uint32_t wave)
+{
+    static uint8_t lv[FM1_NCOL][8];
+    uint32_t c, r;
+    for (c = 0; c < FM1_NCOL; c++)
+        for (r = 1; r < 5u; r++) {
+            uint32_t to = !(nl[c] >> r & 1u) ? 0u : (c << 3 | r) == wave_led ? wave : 8u, v = lv[c][r];
+            if (v == to)
+                continue;
+            v = v < to ? (v + 4u < to ? v + 4u : to) : v > to + 2u ? v - 2u : to;
+            fm1_led_level(c, r, lv[c][r] = (uint8_t)v);
+        }
+}
+
 static const uint8_t FAM_BTN[FAM_COUNT] = {B_HOME, B_ENV, B_LFO, B_FX, B_SCL, B_EDIT, B_GLO, B_SAVE,
                                            B_ARP, B_SEQ, B_HOME};   /* button of each page family (TRACKS: HOME) */
 
@@ -106,7 +126,7 @@ UI_SMALL static uint32_t erase_lanes(const track_t *t)   /* EDIT erase, drum tra
 
 UI_SMALL static uint32_t keys_lit(void)
 {
-    uint32_t m = 0, i, blink = (fm1_ms / 125u) & 1u;
+    uint32_t m = 0, i, blink = (fm1_ms / 250u) & 1u;   /* (led_fade: it comes and goes, twice a second) */
     track_t *t = TSEL;
 #if TUGBOAT_SYNTH                                   /* 26.1: a menu on the keys: what is in force (the rest dim) */
     if (km_layer(ui.layer) && ui.layer != LY_SCALE) {
@@ -117,7 +137,7 @@ UI_SMALL static uint32_t keys_lit(void)
     switch (ui.layer) {
     case LY_FX:
         return punch.req >= 0 ? 1u << key_of_white((uint32_t)punch.req) : 0u;
-    case LY_STEP: {                                /* the steps that play; the playhead blinks */
+    case LY_STEP: {                                /* the steps that play, and the playhead */
         uint32_t len = trk_len(t);
         for (i = 0; i < 16u; i++) {
             uint32_t idx = ui.step_page * 16u + i, on;
@@ -125,7 +145,7 @@ UI_SMALL static uint32_t keys_lit(void)
                 continue;
             on = is_drum(t) ? dstep_has(&t->dstep[idx], pen_lane) : step_on(&t->step[idx]);
             if (song.playing && idx == t->seq_idx)
-                on = !on || blink;
+                on = !on;                   /* the playhead: the other way round, still */
             if (on)
                 m |= 1u << key_of_white(i);
         }
@@ -162,7 +182,7 @@ UI_SMALL static uint32_t keys_lit(void)
                 continue;
             on = dstep_has(&TDRUM->dstep[idx], drum_lane);
             if (song.playing && idx == TDRUM->seq_idx)
-                on = !on || blink;
+                on = !on;                   /* the playhead: the other way round, still */
             if (on)
                 m |= 1u << key_of_white(i);
         }
@@ -227,17 +247,21 @@ UI_SMALL static void ui_leds(void)
 {
     uint8_t nl[FM1_NCOL] = {0}, dl[FM1_NCOL] = {0}, bl[FM1_NCOL] = {0};
     uint32_t k, c, keys, guide, back;
+    uint32_t wl = 0xFFu, wv = 8u;                  /* the button that breathes, and how lit it is */
     static uint8_t ready;
     if (!ready) {
         led_pos_init();
         ready = 1;
     }
-    led_put(nl, panel.btn[ui.layer != LY_PLAY ? LAYER_BTN[ui.layer] : cur_btn()],
-            ly_lock == LY_PLAY || ((fm1_ms / 300u) & 1u) != 0u || (fm1_in.buttons & ly_bit[ly_lock % LY_COUNT]) != 0u);   /* locked: blinks */
+    k = panel.btn[ui.layer != LY_PLAY ? LAYER_BTN[ui.layer] : cur_btn()];
+    led_put(nl, k, 1);
+    if (ly_lock != LY_PLAY && !(fm1_in.buttons & ly_bit[ly_lock % LY_COUNT]))
+        wl = led_pos[k], wv = led_wave(1200u);     /* locked */
     led_put(nl, panel.btn[B_PLAY], play_led() || (song.playing && !song.rec && ft_on) ||
                                       (ci_on && ci_u % BEAT_U < BEAT_U / 4u));   /* (the count-in's beats) */
-    led_put(nl, panel.btn[B_REC], song.rec != 0u || ft_on || (rec_wait && ((fm1_ms / 125u) & 1u)) ||
-                                     (ui.hold_kind == 1u && ((fm1_ms / 60u) & 1u)));   /* blinks: armed; fast: clearing */
+    led_put(nl, panel.btn[B_REC], song.rec != 0u || ft_on || rec_wait || ui.hold_kind == 1u);
+    if (ui.hold_kind == 1u || (rec_wait && !song.rec && !ft_on))
+        wl = led_pos[panel.btn[B_REC]], wv = led_wave(ui.hold_kind == 1u ? 400u : 800u);   /* armed; quicker: clearing */
     if (is_drum(TSEL)) {                           /* the drum track: OCT- / OCT+ lit while ghost / hard */
         led_put(nl, panel.btn[B_OCTDN], (fm1_in.buttons & dyn_bit[0]) != 0u);
         led_put(nl, panel.btn[B_OCTUP], (fm1_in.buttons & dyn_bit[1]) != 0u);
@@ -253,14 +277,19 @@ UI_SMALL static void ui_leds(void)
         led_put(dl, 14u + k, (int)((guide >> k) & 1u));
         led_put(bl, 14u + k, (int)((back >> k) & 1u));
     }
+#if TUGBOAT_SYNTH
+    if (part_ctl[0].at > 8u && ui.layer == LY_PLAY)   /* (26.1) aftertouch at work, from a keyboard: LFO, its page */
+        led_put(nl, panel.btn[B_LFO], 1);
+#endif
     if (lights_lvl)                                /* menu LIGHTS: every button glows, the lit ones stay full */
         for (k = 0; k < NB; k++)
             led_put(bl, panel.btn[k], 1);
     for (c = 0; c < FM1_NCOL; c++) {
         fm1_led[c] = nl[c];
         fm1_led_dim[c] = dl[c];
-        fm1_led_bg[c] = (uint8_t)(bl[c] & ~nl[c]);
+        fm1_led_bg[c] = bl[c];                     /* (under a lit one the timer leaves it out) */
     }
+    led_fade(nl, wl, wv);
     fm1_led_bg_ns = LIGHTS_NS[lights_lvl % LIGHTS_N];
 }
 
@@ -546,6 +575,83 @@ UI_SMALL static int home_assign(void)
     }
     return done;
 }
+/* the matrix's destination of a value (v as home_cfg has it), 0: none (the editor's mxDest) */
+UI_SMALL static uint32_t mx_dest_of(uint32_t v)
+{
+    static const uint8_t T[][2] = {{P_ATK, MT_ATK}, {P_DEC, MT_DEC}, {P_REL, MT_REL}, {P_LRATE, MT_L1RATE}, {P_L2RATE, MT_L2RATE},
+                                   {P_L3RATE, MT_L3RATE}, {P_PAN, MT_PAN}, {P_LEVEL, MT_AMP}};
+    uint32_t i;
+    if (v >= 128u) {
+        i = v - 128u - G_FX1T;
+        if (v - 128u == G_FXFB)
+            return MT_FXFB;
+        return i >= 5u * FX_SLOTS || !(i % 5u) || i % 5u == 4u ? 0u :
+               (i % 5u == 1u ? MT_FXM : i % 5u == 2u ? MT_FXA : MT_FXB) + i / 5u;
+    }
+    if (v > P_E0 && v <= P_E0 + 8u)
+        return MT_E1 + v - 1u - P_E0;
+    for (i = 0; i < NELEM(T); i++)
+        if (v == T[i][0] + 1u)
+            return T[i][1];
+    return 0;
+}
+/* a source of the matrix onto a destination, or off it again. -1 off, 1 on, 0 no slot free */
+UI_SMALL static int mx_toggle(uint32_t src, uint32_t dst)
+{
+    int16_t *p = TSEL->p;
+    uint32_t k;
+    for (k = 0; k < MX_SLOTS; k++)
+        if ((uint32_t)p[mx_pid(k)] == src && (uint32_t)p[mx_pid(k) + 1u] == dst) {
+            p[mx_pid(k)] = p[mx_pid(k) + 2u] = 0;
+            return -1;
+        }
+    for (k = 0; k < MX_SLOTS; k++)
+        if (!p[mx_pid(k)] && !p[mx_pid(k) + 2u]) {
+            p[mx_pid(k)] = (int16_t)src, p[mx_pid(k) + 1u] = (int16_t)dst, p[mx_pid(k) + 2u] = 32;
+            return 1;
+        }
+    return 0;
+}
+/* HOME held and a controller's wheel moved, or a key pressed in: it moves the value turned last too; once more: not any
+ * more. What the wheel did by itself (LFO > TOUCH: WHEEL, AFTER) gives way; the pitch wheel's own: GLO > MIDI > BEND */
+UI_SMALL static int wheel_assign(void)
+{
+    static uint8_t held, done, mw0, base;
+    static const char *const N[3][2] = {{"WHEEL: ", "WHEEL OFF: "}, {"BEND: ", "BEND OFF: "}, {"PRESS: ", "PRESS OFF: "}};
+    static const uint8_t SRC[3] = {MS_MW, MS_BEND, MS_AT};
+    const part_ctl_t *c = &part_ctl[0];
+    uint32_t i, on, dst;
+    int r;
+    if (!((fm1_in.buttons >> panel.btn[B_HOME]) & 1u) || is_drum(TSEL)) {
+        held = 0;
+        return 0;
+    }
+    on = (uint32_t)(c->mw > mw0 + 32 || c->mw + 32 < mw0) | (uint32_t)(c->bend > 12000 || c->bend < -12000) << 1 | (uint32_t)(c->at > 48u) << 2;
+    if (!held) {                                        /* (what was already moved does not count) */
+        held = 1, mw0 = c->mw, done = base = (uint8_t)(on & 6u);
+        return 0;
+    }
+    for (i = 0; i < 3u; i++) {
+        if (!((on & ~(uint32_t)done) >> i & 1u))
+            continue;
+        done |= (uint8_t)(1u << i);
+        dst = mx_dest_of(home_last);
+        if (!home_last || !dst) {
+            ui_message(home_last ? "NOT FOR A WHEEL" : "TURN A VALUE FIRST");
+            continue;
+        }
+        r = mx_toggle(SRC[i], dst);
+        if (r > 0 && i != 1u)
+            TSEL->p[i ? P_ATDST : P_MWDST] = MD_OFF;
+        if (r)
+            ui_say(N[i][r < 0], home_name(home_last));
+        else
+            ui_message("MATRIX FULL");
+        sync_reload = 1;
+        ui.force = 1;
+    }
+    return (done & ~base) != 0;
+}
 #endif
 UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
 {
@@ -569,6 +675,8 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
             br_step(steps);
         } else if (slot == 1u && !is_drum(TSEL)) {
             br_filter_step(steps > 0 ? 1 : -1);
+        } else if (TUGBOAT_SYNTH && slot == 2u) {           /* (26.1) KNOB 3: the kind of sound */
+            preset_kind_jump(steps);
         } else if (slot == 3u && !is_drum(TSEL)) {          /* (0.7) KNOB 4: FAV, right adds the sound, left removes it */
             fav_toggle(steps > 0);
         }
@@ -622,7 +730,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         *vp = 0;
         ui.arm = (uint8_t)id;
         ui.arm_t = 90;
-        ui_say("AGAIN: ", d->label);
+        ui_say(TUGBOAT_SYNTH && id != G_LOAD && id != G_SAVE ? "AGAIN: CLEARS " : "AGAIN: ", d->label);
         return;
     }
     ui.arm = 0;
@@ -676,15 +784,17 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
 }
 
 #if TUGBOAT_SYNTH
-UI_SMALL static void edit_alg(int32_t steps)                    /* ALGORITHM: the page's type (params.c page_alg) */
+UI_SMALL static void edit_alg(int32_t steps)                    /* ALGORITHM: which effect, layout, filter, operator; else the synth */
 {
     int16_t *vp;
     uint32_t id = 0;
     const page_t *pg = cur_page();
     const param_desc_t *d = page_alg(pg, &vp, &id);
     int32_t old, i;
-    if (!d || !vp || d->max <= d->min)
+    if (ui.home || ui.brw_t || !d || !vp || d->max <= d->min) {   /* (the list open: its groups, on any page) */
+        synth_step(steps);
         return;
+    }
     old = *vp;
     if (pg->scope == SC_GLOBAL && id >= G_FX1T && id <= G_FX4T) {   /* an effect: the next one this slot may take, its values
                                                          * where it starts (params.c) */
@@ -828,9 +938,11 @@ UI_SMALL static void seq_entry(uint32_t pressed)
 /* HOME: tap on release, hold 0.7 s fires once. t0 = press time | 1,
  * bit 1 = fired (or swallowed: then the release is no tap either) */
 enum { BT_NONE, BT_TAP, BT_HOLD };
-UI_SMALL static uint32_t btn_hold(uint32_t *t0, uint32_t label, uint32_t now, int hold_ok)
+UI_SMALL static uint32_t btn_hold(uint32_t *t0, uint32_t label, uint32_t now, int hold_ok, uint32_t pressed)
 {
     uint32_t tap;
+    if (!*t0 && (pressed & ~fm1_in.buttons) >> panel.btn[label] & 1u)
+        return BT_TAP;                                    /* (down and up again within one frame) */
     if ((fm1_in.buttons >> panel.btn[label]) & 1u) {
         if (!*t0)
             *t0 = (now | 1u) & ~2u;
@@ -950,6 +1062,8 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
     }
     for (l = LY_FX; l < (TUGBOAT_SYNTH ? LY_COUNT : LY_ENV); l++) {
         uint32_t d = (fm1_in.buttons & ly_bit[l]) != 0u;
+        if ((*pressed & ly_bit[l]) && !d && !down[l] && !ui.menu && !ui.confirm)
+            layer_tap(l);                                 /* (down and up again within one frame) */
         if (d && !down[l]) {
             t0[l] = now;
 #if TUGBOAT_SYNTH
@@ -1169,7 +1283,7 @@ UI_SMALL static void holds_input(uint32_t pressed, uint32_t now_ms)
 UI_SMALL static void ui_input(void)
 {
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
-    uint32_t home = btn_hold(&ui.home_t0, B_HOME, now, 1);
+    uint32_t home = btn_hold(&ui.home_t0, B_HOME, now, 1, pressed);
     int32_t s;
     int layered;
     if (TUGBOAT_SYNTH && song.sel)                      /* Tugboat: one instrument (an editor, an old project) */
@@ -1182,7 +1296,7 @@ UI_SMALL static void ui_input(void)
         ui_input_ms = fm1_ms;
     fm6_poll();                                         /* FM6: PTCH turned -> its patch */
 #if TUGBOAT_SYNTH
-    if (home_assign()) {                                /* HOME + KNOB 1..4: what that knob turns on HOME */
+    if (home_assign() | wheel_assign()) {               /* HOME + KNOB 1..4, or a wheel: what it moves */
         home_eat = 1;                                   /* (letting go is no tap) */
         home = BT_NONE;
         if (ui.menu == 4)
@@ -1206,6 +1320,7 @@ UI_SMALL static void ui_input(void)
         }
     }
     kb_grid = (uint8_t)grid_keys_on();                  /* (seq.c: the keys are the grid's steps) */
+    kb_menu = (uint8_t)(TUGBOAT_SYNTH && ui.menu == 1 ? mi_rows() : 0u);
     midi_entry();                                       /* (1.0: the NOTES page's MIDI notes: read every frame) */
     if (ui.menu) {                                      /* HOME / REC taps do nothing here */
         punch.hold = 0;
@@ -1215,6 +1330,15 @@ UI_SMALL static void ui_input(void)
     }
     if (!on_notes_page())
         ui.sheet = 0;                                   /* (1.0: the sheet is the NOTES page's) */
+#if TUGBOAT_SYNTH
+    if (ui.brw_t && pressed) {                          /* the list: HOME closes it; another page's button too */
+        uint32_t hb = 1u << panel.btn[B_HOME];
+        if (pressed & hb)
+            home_eat = 1;           /* (letting go is no tap: the page under it stays) */
+        if (pressed & ~(1u << panel.btn[B_OCTDN] | 1u << panel.btn[B_OCTUP] | 1u << panel.btn[B_PLAY]))
+            find_close();
+    }
+#endif
     layered = layers_input(notes, &pressed, home);
     if (home_eat && !((fm1_in.buttons >> panel.btn[B_HOME]) & 1u)) {   /* (the HOME that unlocked: let go) */
         if (home == BT_TAP)
@@ -1355,22 +1479,18 @@ UI_SMALL static void ui_input(void)
         uint32_t total, cur = preset_pos(&total);
         if (is_drum(TSEL))
             TDRUM->p[P_E0] = (int16_t)clamp(TDRUM->p[P_E0] + s, 0, DRUM_KITS - 1);
-        else if (!ui.home && cur_page()->graph == GR_BROWSE)
+        else if (!ui.home && !ui.brw_t && cur_page()->graph == GR_BROWSE)
             br_step(s);                                 /* (1.0: the PRESETS page: its engine filter) */
 #if TUGBOAT_SYNTH
         else if (total)
-            preset_go(list_walk(cur, total, s));        /* (past the sounds whose module is not installed) */
+            sound_step(s);                              /* (26.1: this synth's sounds; ALGORITHM: another synth) */
 #endif
         else if (total)
             preset_go((uint32_t)(((int32_t)cur + s % (int32_t)total + (int32_t)total) % (int32_t)total));
     }
 #if TUGBOAT_SYNTH
-    if ((s = panel_enc(EN_ALGO)) != 0) {
-        if (ui.home || cur_fam() == FAM_SAVE)
-            preset_kind_jump(s);                        /* Tugboat: ALGORITHM, the kind of sound (BASS, KEYS, PAD...) */
-        else
-            edit_alg(s);                                /* (26.1) elsewhere the type of what the page shows */
-    }
+    if ((s = panel_enc(EN_ALGO)) != 0)
+        edit_alg(s);
 #else
     if ((s = panel_enc(EN_ALGO)) != 0 && !ft_on)     /* ALGORITHM: the selected track, on every page (not in a take) */
         track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
@@ -1382,7 +1502,7 @@ UI_SMALL static void ui_input(void)
         for (k = 0; k < 4u; k++)
             panel_enc(EN_K1 + k);
     }
-    if ((s = panel_enc(EN_SELECT)) != 0 && (rec_wait || ft_on || !(page_walk(s) || home_walk(s)))) {   /* SELECT: HOME's groups, the pages of the
+    if ((s = panel_enc(EN_SELECT)) != 0 && (rec_wait || ft_on || !(find_walk(s) || page_walk(s) || home_walk(s)))) {   /* SELECT: HOME's groups, the pages of the
                                                      * family shown, else (and on the REC screen) the tempo */
         song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
         ui.bpm_t = 40;                              /* the header's BPM lights up; no message over the header */
@@ -1396,6 +1516,8 @@ UI_SMALL static void ui_input(void)
             (pg->graph == GR_USER && k == 0u)) {     /* (not an empty column, nor "DRUM TRACK") */
             ui.hot_col = (uint8_t)k;
             ui.hot_t = 40;
+            if (ui.brw_t)
+                find_close();                           /* (the value turned, not the list) */
         }
         if (ui.home) {
             int16_t *vp;

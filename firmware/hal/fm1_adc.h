@@ -5,6 +5,8 @@
  *
  *   fm1_adc_init()        both pins analog inputs, no pulls
  *   fm1_adc_read(ch)      0..1023, -1 on timeout
+ *   fm1_adc_start(ch)     .. without waiting: fm1_adc_done() is -1 until it is there. Once the audio runs, only its interrupt
+ *                         uses the ADC (audio.c knob_tick)
  */
 #pragma once
 #include <stdint.h>
@@ -26,15 +28,29 @@ static void fm1_adc_init(void)
     FM1_PR(FM1_PB, FM1_DIR) |= m;
 }
 
-static int32_t fm1_adc_read(uint32_t ch)
+static void fm1_adc_start(uint32_t ch)
 {
-    uint32_t t, v;
     FM1_ADC_CON = 0;
     if (FM1_WLA_CON0 & (1u << 14))
         FM1_WLA_CON0 &= ~(1u << 14);
     FM1_ADC_CON = 0xF04Eu | ((ch & 0xFu) << 8);
     FM1_ADC_CON |= 0x10u;
     FM1_ADC_CON |= 0x40u;
+}
+static int32_t fm1_adc_done(void)
+{
+    int32_t v = -1;
+    if (FM1_ADC_CON & 0x80u) {
+        v = (int32_t)(FM1_ADC_RES & 0x3FFu);
+        FM1_ADC_CON = 0x40u;
+        FM1_ADC_CON = 0;
+    }
+    return v;
+}
+static int32_t fm1_adc_read(uint32_t ch)
+{
+    uint32_t t, v;
+    fm1_adc_start(ch);
     for (t = 0; t < 20000u; t++)
         if (FM1_ADC_CON & 0x80u)
             break;

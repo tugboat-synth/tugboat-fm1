@@ -141,6 +141,17 @@ static int32_t vs_tmp[2][CTL] __attribute__((aligned(8)));
 #include "eng_vector.c"
 #define ENG_AT_22 ENG_VECTOR
 #endif
+/* DRUMS: a drum machine for pads (26.1) */
+#if ENG_OUT(23)
+#define ENG_AT_23 ENG_NONE
+#define DRUMS_MORE 0
+#else
+#include "eng_drums.c"
+#define ENG_AT_23 ENG_DRUMS
+#endif
+#if !FELUCCA_MODULES
+#include "eng_new.c"            /* the library of 26.1: with modules they are all modules */
+#endif
 #endif
 
 typedef union {
@@ -149,7 +160,7 @@ typedef union {
 #if !ENG_OUT(10)
     uint32_t phys[PHYS_ARENA / 4u];      /* eng_phys.c: two SYMP slots or three small ones */
 #endif
-#if FELUCCA_MODULES
+#if TUGBOAT_SYNTH
     uint32_t module[8600u / 4u];         /* what an engine module may ask for: PHYS needs the most */
 #endif
     hy_part_t hybrid;                    /* eng_hybrid.c: the voices */
@@ -217,8 +228,11 @@ static const engine_t *ENGINES_CONST ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_AT_1
                                                     &ENG_AT_17, &ENG_AT_18,                /* 17, 18 */
                                                     &ENG_FMX, &ENG_WSEQ,                   /* 19, 20 */
                                                     &ENG_AT_21, &ENG_AT_22,                /* 21, 22 */
+                                                    &ENG_AT_23,                            /* 23 */
 #if FELUCCA_MODULES
-                                                    &ENG_NONE, &ENG_NONE, &ENG_NONE, &ENG_NONE,   /* 23 .. (ENGI_MOD) */
+                                                    [ENGI_MOD ... NENGINES - 1u] = &ENG_NONE,      /* 24 .. */
+#else
+                                                    ENG_NEW_LIST
 #endif
 #endif
 };
@@ -243,12 +257,25 @@ static const eng_more_t ENG_MORE[NENGINES] = {
     [ENGI_TERRAIN] = {TERRAIN_MORE},
     [ENGI_FMX] = {MODF_TWO_CORES, 0, fmx_spread, 0},
     [ENGI_WSEQ] = {MODF_TWO_CORES, 0, wseq_spread, 0},
-    [ENGI_JUNO] = {JUNO_MORE}, [ENGI_VECTOR] = {VECTOR_MORE},
+    [ENGI_JUNO] = {JUNO_MORE}, [ENGI_VECTOR] = {VECTOR_MORE}, [ENGI_DRUMS] = {DRUMS_MORE},
+#if !FELUCCA_MODULES
+    ENG_NEW_MORES
+#endif
 #endif
 };
+#if TUGBOAT_SYNTH
+#include "mod_clock.h"
 #if FELUCCA_MODULES
-_Static_assert(ENGI_MOD == 23u && MOD_ENG_N == 4u, "ENGINES[]: a place per module number");
+_Static_assert(ENGI_MOD == 24u && MOD_ENG_N >= ENG_NEW, "a place per module number");
 #include "module.c"
+#else
+#include "fx_mods.c"
+#endif
+static uint32_t fxm_line(int32_t k)
+{
+    return !mod_fx[k] || fxm_ram[k] <= MOD_INS_RAM ? 0u : fxm_ram[k] <= MOD_CHO_RAM ? 1u : 2u;
+}
+static int fxm_rings(int32_t ty) { return ty >= FT_MOD1 && ty < FT_N && mod_fx[ty - FT_MOD1] && fxm_kind[ty - FT_MOD1] == MODK_SEND; }
 #endif
 #if TUGBOAT_SYNTH
 /* 26.1: what is built in can be taken off the FM-1 as a module can (editor_rack.c): it is not listed and does not play, its
@@ -256,11 +283,12 @@ _Static_assert(ENGI_MOD == 23u && MOD_ENG_N == 4u, "ENGINES[]: a place per modul
 #define RACK_MAGIC 0x314B4352u                        /* "RCK1" */
 typedef struct { uint32_t magic, eng, fx, crc; } rack_cfg_t;
 static rack_cfg_t rack_cfg;
-#define RACK_NE (NENGINES < 23u ? NENGINES : 23u)            /* (the module numbers after them: always modules) */
-#define RACK_ENG (((1u << RACK_NE) - 1u) & ~(FELUCCA_MODULES ? MOD_LEFT : 0u))   /* the engines in this program */
+#define RACK_NE (NENGINES < 24u ? NENGINES : 24u)            /* (the module numbers after them: always modules) */
+#define RACK_ENG (((1u << RACK_NE) - 1u) & ~(FELUCCA_MODULES ? MOD_LEFT : ENG_GONE))   /* the engines in this program */
 #define RACK_FX ((1u << FT_MOD1) - 2u)                       /* the effects in it */
-#define rack_no_fx(ty) (rack_cfg.fx & RACK_FX & 1u << (ty))
+#define rack_no_fx(ty) ((ty) < FT_MOD1 && (rack_cfg.fx & RACK_FX & 1u << (ty)))
 static const engine_t *rack_own[RACK_NE];                    /* those off, to put back */
+static int32_t desc_clamp(const param_desc_t *d, int32_t v);
 static void rack_set(uint32_t eng, uint32_t fx)
 {
     uint32_t e, i, k;
@@ -271,8 +299,12 @@ static void rack_set(uint32_t eng, uint32_t fx)
             continue;
         if (off)
             rack_own[e] = ENGINES[e], ENGINES[e] = &ENG_NONE;
-        else
+        else {
+            for (i = 0; i < NPART; i++)                      /* (values kept while it was off, from another version maybe) */
+                for (k = 0; k < 8u && trk[i].eng_req == e; k++)
+                    trk[i].p[P_E0 + k] = (int16_t)desc_clamp(&rack_own[e]->edit[k], trk[i].p[P_E0 + k]);
             ENGINES[e] = rack_own[e], rack_own[e] = 0;
+        }
         for (i = 0; i < NPART; i++)                          /* its voices end: their state is the other one's */
             for (k = 0; k < NVOICE && trk[i].engine == e; k++) {
                 voice_t *v = &trk[i].v[k];
@@ -294,7 +326,8 @@ static const eng_more_t *eng_more(uint32_t e)
 }
 #if TUGBOAT_SYNTH
 _Static_assert(ENGI_WAVE == 13u && ENGI_ACID == 14u && ENGI_STRINGS == 15u && ENGI_MACRO == 16u && ENGI_VPS == 17u &&
-               ENGI_TERRAIN == 18u && ENGI_FMX == 19u && ENGI_WSEQ == 20u && ENGI_JUNO == 21u && ENGI_VECTOR == 22u,
+               ENGI_TERRAIN == 18u && ENGI_FMX == 19u && ENGI_WSEQ == 20u && ENGI_JUNO == 21u && ENGI_VECTOR == 22u &&
+               ENGI_DRUMS == 23u,
                "ENGINES[] order (Tugboat)");
 /* (eng_wave.c) the table of the instrument: track 1's, else its layer's (one table in RAM: two WAVE sounds share
  * track 1's); while a sound fades out after a change (voice.c sound_fade_begin) its table stays */

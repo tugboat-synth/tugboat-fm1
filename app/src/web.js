@@ -11,9 +11,11 @@
     x.send(JSON.stringify([String(text ?? ""), String(def ?? "")]));
     return JSON.parse(x.responseText);
   };
-  window.confirm = (m) => ask("confirm", m);
-  window.prompt = (m, d) => ask("prompt", m, d);
-  window.alert = (m) => { ask("alert", m); };
+  if (!/Windows/.test(navigator.userAgent)) {           /* (Windows' web view has all three) */
+    window.confirm = (m) => ask("confirm", m);
+    window.prompt = (m, d) => ask("prompt", m, d);
+    window.alert = (m) => { ask("alert", m); };
+  }
 
   let access = null, started = null;
   const ports = new Map();                              /* by kind + id: the same object when a device comes back */

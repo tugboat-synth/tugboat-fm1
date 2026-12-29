@@ -26,14 +26,7 @@ static const uint16_t TE_DIM[4] = {RGB(14, 40, 86), RGB(10, 66, 38), RGB(86, 66,
 #endif
 #define TE_DRUM TE_COL[3]
 
-UI_SMALL static void te_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)     /* filled circle */
-{
-    int32_t y, x;
-    for (y = -r; y <= r; y++)
-        for (x = -r; x <= r; x++)
-            if (x * x + y * y <= r * r + r)
-                cv_pset(cx + x, cy + y, c);
-}
+#define te_disc cv_disc                                  /* (gfx.c) */
 /* a dial: a 270-degree ring (lit up to the value), a pointer; ratio 0..1000, -1 = a plain ring */
 UI_SMALL static void te_dial(int32_t cx, int32_t cy, int32_t r, int32_t ratio, uint16_t c, uint16_t dim)
 {
@@ -626,6 +619,14 @@ UI_SMALL static void rec_rows(uint32_t rt, uint32_t take, uint32_t y0, uint32_t 
     cv_blit(0, y0);
 }
 
+/* what waits for you breathes, it does not blink: 0..8 and back once a second */
+UI_SMALL static uint32_t ui_wave(void)
+{
+    uint32_t x = fm1_ms % 1024u >> 6;
+    return x < 8u ? x : 16u - x;
+}
+UI_SMALL static uint16_t ui_breath(uint16_t a, uint16_t b) { return mix565(a, b, (int32_t)ui_wave() * 32); }
+
 /* REC armed (stopped: waiting for the first note, or PLAY), its count-in, or a free take running
  * (seq.c). Armed, the dials say how it records: KNOB 1 MODE free / tempo (an empty project),
  * KNOB 2 LENGTH (1, 2 or 4 bars), KNOB 3 START note / count (ui_input.c rec_knobs). The four tracks
@@ -635,12 +636,12 @@ UI_SMALL static void rec_screen_draw(void)
     static uint32_t head, body, rows, foot, dials;
     static uint8_t layout;
     uint32_t sig, take = ft_on, empty = take || project_empty(), rt = take ? ft_trk % NTRK : song.sel;
-    uint32_t blink = (fm1_ms / 250u) & 1u, secs = take ? ft_t * CTL / FS : 0u, bars = 0, bpm = 0;
+    uint32_t blink = ui_wave(), secs = take ? ft_t * CTL / FS : 0u, bars = 0, bpm = 0;
     uint32_t lay = take ? 1u : 2u, free = empty && !rec_tempo && !take, count = ci_on;
     if (take)
         bars = ft_fit(ft_t, &bpm);
     if (!rec_shown || lay != layout) {
-        lcd_fill(0, 0, 240, 240, C_BLACK);
+        scr_clear(0, 0, 240, 240);
         ui.force = 1;
     }
     rec_shown = 1;
@@ -653,7 +654,7 @@ UI_SMALL static void rec_screen_draw(void)
             uint32_t n = secs > 99u ? 99u : secs;
             body = sig;
             cv_begin(240, 106, C_BLACK);
-            te_disc(18, 30, 9, blink ? TE_RED : TE_DIM[3]);
+            te_disc(18, 30, 9, ui_breath(TE_DIM[3], TE_RED));
             if (n >= 10u)
                 te_digit(36, 4, 32, 56, 7, n / 10u, C_WHITE);
             te_digit(76, 4, 32, 56, 7, n % 10u, C_WHITE);
@@ -699,7 +700,7 @@ UI_SMALL static void rec_screen_draw(void)
             cv_text(144, 14, &FONT_S, "count-in", TE_G4);
             cv_text(144, 34, &FONT_S, "rec: cancel", TE_G3);
         } else {
-            te_disc(28, 30, 18, blink ? TE_RED : TE_DIM[3]);
+            te_disc(28, 30, 18, ui_breath(TE_DIM[3], TE_RED));
             te_disc(28, 30, 7, C_BLACK);
             cv_text(60, 6, &FONT_S, L1[m], C_WHITE);
             cv_text(60, 24, &FONT_S, L2[m], TE_G4);

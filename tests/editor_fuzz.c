@@ -950,7 +950,7 @@ static void round_trip(void)
     if (trk[0].p[P_LEVEL] <= 0)
         trk[0].p[P_LEVEL] = TP[P_LEVEL].def;
     proj_capture(&rt_a);
-    (void)st_save(OBJ_AUTOSAVE, &rt_a, sizeof rt_a);
+    (void)proj_st_save(OBJ_AUTOSAVE, &rt_a);              /* (with the sounds' names, as the FM-1 does) */
     scramble_light();
     {   /* (at power-on nothing sounds: autosave_resume switches the engines at once) */
         uint32_t k, v;

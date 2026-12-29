@@ -771,12 +771,13 @@ static void mi_put_rt(uint32_t st, uint32_t cable)
     }
 }
 /* MMC (MIDI Machine Control, the transport buttons of controllers such as the MPK mini): F0 7F <device> 06 <command> F7;
- * s: the 4 bytes after F0. Stop (1) as STOP, play (2) and deferred play (3) as START; else 0 */
+ * s: the 4 bytes after F0. Stop (1) as STOP, play (2) and deferred play (3) as START, record (6) as F9; else 0.
+ * Into the ring as realtime, cable + 2: a button, which works without SYNC too (seq.c) */
 static uint32_t mmc_rt(const uint8_t *s)
 {
-    if (s[0] != 0x7Fu || s[2] != 0x06u || s[3] < 1u || s[3] > 3u)
+    if (s[0] != 0x7Fu || s[2] != 0x06u || s[3] < 1u || (s[3] > 3u && s[3] != 6u))
         return 0;
-    return s[3] == 1u ? 0xFCu : 0xFAu;
+    return s[3] == 1u ? 0xFCu : s[3] == 6u ? 0xF9u : 0xFAu;
 }
 static void sysex_byte(uint8_t b)
 {
@@ -830,7 +831,7 @@ static void sysex_byte(uint8_t b)
         else if (usb.sx_len == 6u && usb.sysex[1] == 0x7Eu && usb.sysex[3] == 0x06u && usb.sysex[4] == 0x01u)
             usb.id_req = 1;
         else if (usb.sx_len == 6u && mmc_rt(usb.sysex + 1))
-            mi_put_rt(mmc_rt(usb.sysex + 1), 0);
+            mi_put_rt(mmc_rt(usb.sysex + 1), 2);
 #if FELUCCA_OTA
         else if (usb.sx_len == 6u && usb.sysex[1] == 0x22 && usb.sysex[2] == 0x24 && usb.sysex[3] == 0x35 &&
                  usb.sysex[4] == 0x7F)

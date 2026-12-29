@@ -19,7 +19,11 @@
  * or slow. Single trigger: it only strikes on a note that starts while no other key of the
  * part is held (legato playing gets none). With PERC on the 1' bar is silent and, at normal
  * level, the bars drop by ~3 dB, as on the real circuit.
- * CLICK: a short burst of high-passed noise at the key contact (half as loud at the release).
+ * CLICK: what makes it on the real thing. A key closes nine contacts, one a bar, a little one after another, and each
+ * cuts straight into a wheel that is already turning: the steps are the click. CLICK: how far apart they close (up to
+ * ~3 ms); 0: they fade in. A little high-passed noise with it, and at the release.
+ * WHEELS: they never stop. A partial starts where its wheel is by the part's clock, so two keys on the same wheel
+ * (C3's 4' and C4's 8', or its 2 2/3' and G4's 8') add up as one, and no two strikes of a chord differ in level by chance.
  * DRIVE: a per-voice soft overdrive (tanh); for chord growl add the track's DIST.
  * ROTR: a cheap rotary speaker effect: two rotors (a low one and a high one, split by partial
  * frequency at ~800 Hz) that spin SLOW or FAST and ramp between the speeds (the high rotor in
@@ -68,21 +72,25 @@ static const char *const N_DRW_ROTR[] = {"OFF", "SLOW", "FAST"};
 
 /* partial frequency / note frequency, as a shift-and-add of the note's increment; FOLD_LIM:
  * the note increment above which the partial would pass DRW_FOLD */
+static const int8_t DRW_SEMI[DRW_NP] = {-12, 7, 0, 12, 19, 24, 28, 31, 36};     /* the wheel a bar borrows, from its key */
 static const uint32_t DRW_FOLD_LIM[DRW_NP] = {
     DRW_FOLD * 2u, DRW_FOLD / 3u * 2u, DRW_FOLD, DRW_FOLD / 2u, DRW_FOLD / 3u, DRW_FOLD / 4u, DRW_FOLD / 5u,
     DRW_FOLD / 6u, DRW_FOLD / 8u,
 };
+/* the fifths and the third are the keyboard's, not pure ones: a bar has no wheel of its own, it borrows the one of the key a
+ * twelfth (or a seventeenth) up. So a chord's notes share wheels, and nothing beats that does not on the real thing */
+static inline uint32_t drw_mul(uint32_t x, uint32_t r, uint32_t sh) { return (uint32_t)((((uint64_t)x * r >> (30 - sh)) + 1u) >> 1); }
 static inline uint32_t drw_ratio(uint32_t k, uint32_t x)
 {
     switch (k) {
     case 0: return x >> 1;
-    case 1: return x + (x >> 1);
+    case 1: return drw_mul(x, 1608794974u, 1u);
     case 2: return x;
     case 3: return x << 1;
-    case 4: return x * 3u;
+    case 4: return drw_mul(x, 1608794974u, 2u);
     case 5: return x << 2;
-    case 6: return x * 5u;
-    case 7: return x * 6u;
+    case 6: return drw_mul(x, 1352829926u, 3u);
+    case 7: return drw_mul(x, 1608794974u, 3u);
     default: return x << 3;
     }
 }
@@ -104,6 +112,8 @@ typedef struct {                 /* per part, once per block (drawbar_block) */
     int32_t rsp[2];              /* rotor speeds (phase increment per block) */
     int32_t rwet;                /* rotary amount, Q15 (ramps on / off) */
     int32_t am[2];               /* this block's amplitude, Q15, per rotor */
+    uint32_t now;                /* samples since the start */
+    int32_t lag[2];              /* how far the rotor's Doppler has moved the sound, samples Q16 */
     int32_t fm[2];               /* this block's pitch offset, Q16 of the increment, per rotor */
 } drw_trk_t;
 
@@ -113,7 +123,9 @@ typedef struct {                 /* per voice */
     int32_t perc;                /* percussion envelope, Q15 */
     int32_t clk;                 /* click envelope, Q15 */
     int32_t nz, hp;              /* click noise state, its high-pass state */
-    uint8_t gate, init;
+    uint8_t gate, init, set;     /* set: the wheels' phases are this note's */
+    uint8_t at[DRW_NP];          /* the sample its contact closes, from the note's start; 255: it has */
+    int32_t age;
 } drw_vc_t;
 
 #ifndef DRW_T                    /* (../modules/drawbar.c: in the part's arena) */
@@ -159,6 +171,22 @@ static int32_t drw_level(const int16_t *p, uint32_t k)
     return clamp(d, 0, 8);
 }
 
+/* bar i to v: all nine become the sound's own (the HOME page, a controller's fader) */
+static void __attribute__((unused, noinline)) drw_put(int16_t *p, uint32_t i, int32_t v)
+{
+    int32_t b[9];
+    uint32_t e, k;
+    for (k = 0; k < 9u; k++)
+        b[k] = drw_level(p, k);
+    b[i % 9u] = clamp(v, 0, 8);
+    for (e = 0; e < 4u; e++) {
+        int32_t r = 0;
+        for (k = DRW_CNT[e]; k-- > 0u;)
+            r = r * 9 + b[DRW_AT[e] + k];
+        p[P_E0 + e] = (int16_t)(DRW_OWN + r);
+    }
+}
+
 #if !ENG_OUT(7)
 /* once per block, before the voices: bar gains, percussion, click, drive, the rotors */
 static void drawbar_block(track_t *t)
@@ -182,7 +210,8 @@ static void drawbar_block(track_t *t)
     T->pk = perc ? (int32_t)(3u + ((perc - 1u) & 1u)) : DRW_NP;   /* 2ND: 4', 3RD: 2 2/3' */
     T->plev = perc == 3u || perc == 4u ? 12000 : 24000;
     T->pdec = perc >= 5u ? 65457u : 65219u;             /* tau 0.6 s / 0.15 s */
-    T->clk = p[P_E5] * 180;
+    T->now += CTL;
+    T->clk = p[P_E5] * 70;
     if (p[P_E6]) {                                      /* y = 6 / (2 + g) tanh(g x / 2) */
         T->dg = 256 + p[P_E6] * 6;                      /* 1 .. 4 */
         T->dcomp = (6 * 256 * 256) / (512 + T->dg);
@@ -205,6 +234,7 @@ static void drawbar_block(track_t *t)
     for (k = 0; k < 2u; k++) {
         T->am[k] = 32767 - mulq15(T->rwet, 32767 - T->am[k]);
         T->fm[k] = mulq15(T->fm[k], T->rwet);
+        T->lag[k] += T->fm[k] * (int32_t)CTL;
     }
 }
 
@@ -225,6 +255,11 @@ static void drawbar_note_on(track_t *t, voice_t *v)
     V->clk = 32767;
     V->hp = 0;
     V->gate = 1;
+    V->set = 0, V->age = 0;
+    for (k = 0; k < DRW_NP; k++) {
+        V->gp[k] = 0;
+        V->at[k] = (uint8_t)((((uint32_t)noise32(&V->nz) >> 24) * (uint32_t)t->p[P_E5]) >> 8);
+    }
 }
 
 static void drawbar_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -240,36 +275,53 @@ static void drawbar_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     perc1 = (int32_t)(((uint32_t)V->perc * T->pdec) >> 16);
     for (k = 0; k < DRW_NP; k++) {
         uint32_t x = m->inc, inc, ph = V->ph[k];
-        int32_t g1 = T->g[k], g0 = V->gp[k], r;
+        int32_t g1 = T->g[k], g0 = V->gp[k], r, wheel = v->note + DRW_SEMI[k];
         if ((int32_t)k == T->pk)
             g1 += mulq15(T->plev, perc1);
         while (x > DRW_FOLD_LIM[k])                     /* fold back above ~6 kHz */
-            x >>= 1;
+            x >>= 1, wheel -= 12;
         inc = drw_ratio(k, x);
         r = inc < DRW_XOVER;                            /* 1: the low rotor */
         g1 = mulq15(g1, T->am[r]);
         inc += (uint32_t)((int32_t)(inc >> 16) * T->fm[r]);
         V->gp[k] = g1;
+        if (!V->set)                                    /* where the wheel is now */
+            ph = drw_ratio(k, x) * T->now + (uint32_t)(((int64_t)drw_ratio(k, x) * T->lag[r]) >> 16) + (uint32_t)wheel * 0x9E3779B9u;
+        if (V->at[k] != 255u && t->p[P_E5] > 0) {       /* the contact: open, or it closes in this block */
+            int32_t c = (int32_t)V->at[k] - V->age;
+            V->gp[k] = 0;
+            if (c < (int32_t)n) {
+                for (i = (uint32_t)c, V->ph[k] = ph + inc * n, ph += inc * i; i < n; i++) {
+                    ph += inc;
+                    acc[i] += (SINE[ph >> 22] * g1) >> 15;
+                }
+                V->gp[k] = g1, V->at[k] = 255u;
+            } else {
+                V->ph[k] = ph + inc * n;
+            }
+            continue;
+        }
         if (!g0 && !g1) {
             V->ph[k] = ph + inc * n;
             continue;
         }
         if (g0 == g1) {
-            for (i = 0; i < n; i++) {
+            EACH4(i, n, {
                 ph += inc;
                 acc[i] += (SINE[ph >> 22] * g1) >> 15;
-            }
+            })
         } else {                                        /* gain ramp over the block (CTL = 32) */
             int32_t gq = g0 << 5, dg = g1 - g0;
-            for (i = 0; i < n; i++) {
+            EACH4(i, n, {
                 ph += inc;
                 gq += dg;
                 acc[i] += (SINE[ph >> 22] * (gq >> 5)) >> 15;
-            }
+            })
         }
         V->ph[k] = ph;
     }
     V->perc = perc1;
+    V->set = 1, V->age += (int32_t)n;
     /* key click: high-passed noise, at the key contact and (half) at the release */
     if (V->gate && !v->gate) {
         V->gate = 0;
@@ -296,30 +348,30 @@ static void drawbar_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         for (i = 0; i < n; i++)
             acc[i] = (softclip((acc[i] * dg) >> 9) * dcomp) >> 8;
     }
-    for (i = 0; i < n; i++)                             /* acc: Q15 with headroom to 4.0 */
-        out[i] += mulq15(mulq15(acc[i] >> 1, amp_at(m, i)), VOICE_FS) << 1;
+    clk0 = m->amp1 - m->amp0, clk1 = clk0 < 0 ? CTL - 1 : 0;   /* (dsp.c amp_at, step by step) */
+    EACH4(i, n, {                                       /* acc: Q15 with headroom to 4.0 */
+        out[i] += mulq15(mulq15(acc[i] >> 1, m->amp0 + (clk1 >> CTL_LOG2)), VOICE_FS) << 1;
+        clk1 += clk0;
+    })
 }
 
 static const preset_t DRAWBAR_PRESETS[] = {
     /* name, {REG, SUB, BODY, TOP, PERC, CLICK, DRIVE, ROTR}, {A D S R}, fenv, mono */
     {"SOUL ORGAN", {3, 0, 0, 0, 0, 25, 10, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 22)},
     {"GOSPEL", {6, 0, 0, 0, 1, 60, 40, 2}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 0, 30)},
-    {"JAZZ ORGAN", {4, 0, 0, 0, 2, 50, 8, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 22)},
+    {"JAZZ ORGAN", {4, 0, 0, 0, 4, 60, 8, 0}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 22)},
     {"DIRTY B3", {5, 0, 0, 0, 0, 60, 90, 2}, {0, 64, 127, 40}, 0, 0, FX(30, 0, 6, 20)},
     /* 90s house: the percussive organ that plays bass lines and chords */
-    {"HOUSE ORGN", {13, 2, 0, 1, 1, 80, 22, 0}, {0, 60, 96, 22}, 0, 0, FX(0, 10, 12, 18)},
+    {"HOUSE ORGAN", {13, 2, 0, 1, 1, 80, 22, 0}, {0, 60, 96, 22}, 0, 0, FX(0, 10, 12, 18)},
     /* SLOOP 2.5: {REG, SUB, BODY, TOP, PERC, CLICK, DRIVE, ROTR} */
     {"ROCK ORGAN", {7, 0, 0, 0, 0, 50, 80, 2}, {0, 64, 127, 40}, 0, 0, FX(20, 0, 6, 20)},
     {"CHAPEL", {12, 0, 0, 0, 0, 10, 0, 1}, {20, 64, 127, 60}, 0, 0, FX(0, 0, 0, 50)},
-    {"REGGAE ORG", {2, 0, 0, 0, 0, 60, 10, 0}, {0, 52, 0, 24}, 0, 0, FX(0, 0, 10, 15)},
+    {"REGGAE ORGAN", {2, 0, 0, 0, 0, 60, 10, 0}, {0, 52, 0, 24}, 0, 0, FX(0, 0, 10, 15)},
 #if TUGBOAT_SYNTH
     /* Tugboat 0.3 */
-    {"JAZZ PERC", {4, 0, 0, 0, 2, 40, 10, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 24)},
-    {"FULL ORGAN", {15, 0, 0, 0, 0, 40, 30, 2}, {0, 64, 127, 40}, 0, 0, FX(10, 0, 0, 26)},
-    {"SOFT FLUTE", {0, 0, 0, 0, 0, 10, 0, 1}, {20, 64, 127, 50}, 0, 0, FX(0, 0, 0, 30)},
-    {"BLUES ORGN", {5, 0, 0, 0, 1, 60, 50, 1}, {0, 64, 127, 40}, 0, 0, FX(20, 0, 0, 24)},
-    {"STRING ORG", {11, 0, 0, 0, 0, 20, 0, 1}, {30, 64, 127, 60}, 0, 0, FX(0, 20, 0, 40)},
-    {"REED ORGAN", {10, 0, 0, 0, 0, 20, 20, 0}, {0, 64, 127, 40}, 0, 0, FX(0, 10, 0, 30)},
+    /* 26.1: a 60s combo organ (bright, no rotor), a ballad's Hammond with the rotor slow */
+    {"COMBO ORGAN", {11, 0, 2, 2, 0, 10, 24, 0}, {0, 64, 127, 12}, 0, 0, FX(0, 0, 0, 16), XP(P_LRATE + 1, 78, P_LD_PIT + 1, 1)},
+    {"PALE ORGAN", {5, -2, -1, 1, 4, 24, 26, 1}, {2, 64, 127, 46}, 0, 0, FX(0, 0, 0, 40)},
 #endif
 };
 

@@ -27,10 +27,10 @@ static const char *const VIS_NAME[VIS_N] = {"OSCILLOSCOPE", "SPECTRUM", "SPECTRO
 #define VIS_FFT 512u
 #define VIS_SG_W 48u                                /* spectrogram: 48 columns of 5 px, 72 rows of 3 px */
 #define VIS_SG_H 72u
-static int16_t vis_re[VIS_FFT] __attribute__((section(".pool"))), vis_im[VIS_FFT] __attribute__((section(".pool")));
+static int16_t vis_re[VIS_FFT] __attribute__((section(".lowram"))), vis_im[VIS_FFT] __attribute__((section(".lowram")));
 static int16_t vis_l[VIS_FFT], vis_r[VIS_FFT];      /* this frame's scope snapshot */
 _Static_assert(VIS_FFT == SCOPE_N, "scope_snap copies SCOPE_N");
-static uint8_t vis_sg[VIS_SG_H][VIS_SG_W] __attribute__((section(".pool")));
+static uint8_t vis_sg[VIS_SG_H][VIS_SG_W] __attribute__((section(".lowram")));
 static uint8_t vis_lj[3][256][2];                   /* Lissajous: the last three frames' points */
 static struct {
     int32_t scale, ljscale, peak;                   /* auto-scales (smoothed peaks), this frame's peak */
@@ -77,30 +77,10 @@ static int32_t vis_lvl(int32_t a)
 /* ---- drawing helpers (canvas coordinates; cv_oy picks the band) ---- */
 static void vis_ellipse(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t c)
 {
-    int32_t y;
-    if (rx < 1 || ry < 1)
-        return;
-    for (y = -ry; y <= ry; y++) {
-        int32_t w = 0;
-        while (w <= rx && (w * w) * (ry * ry) + (y * y) * (rx * rx) <= (rx * rx) * (ry * ry))
-            w++;
-        if (w)
-            cv_rect(cx - w + 1, cy + y, 2 * w - 1, 1, c);
-    }
+    if (rx > 0 && ry > 0)
+        cv_ell(cx, cy, rx * 256 + 128, ry * 256 + 128, 0, c);
 }
-static void vis_circle(int32_t cx, int32_t cy, int32_t r, uint16_t c)  /* an outline */
-{
-    int32_t x = r, y = 0, e = 1 - r;
-    while (x >= y) {
-        cv_pset(cx + x, cy + y, c), cv_pset(cx - x, cy + y, c), cv_pset(cx + x, cy - y, c), cv_pset(cx - x, cy - y, c);
-        cv_pset(cx + y, cy + x, c), cv_pset(cx - y, cy + x, c), cv_pset(cx + y, cy - x, c), cv_pset(cx - y, cy - x, c);
-        y++;
-        if (e < 0)
-            e += 2 * y + 1;
-        else
-            e += 2 * (y - --x) + 1;
-    }
-}
+static void vis_circle(int32_t cx, int32_t cy, int32_t r, uint16_t c) { cv_ell(cx, cy, r * 256 + 128, r * 256 + 128, 256, c); }   /* an outline */
 static void vis_thick(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)   /* 2 px */
 {
     cv_line(x0, y0, x1, y1, c);
@@ -345,20 +325,17 @@ static void vis_update(void)
 static void vis_scope(void)
 {
     uint32_t i0 = scope_trig(vis_l), i;             /* the wave stands still */
-    int32_t py = 0;
+    cv_curve_t hi = {.fat = 0}, lo = {.fat = 0}, cu = {.fat = 1};
     cv_rect(0, 120, 240, 1, C_LINE);
     for (i = 0; i < 240u; i += 40u)
         cv_rect((int32_t)i, 116, 1, 9, C_LINE);
     for (i = 0; i < 240u; i++) {
-        int32_t y = 120 - vis_l[i0 + i] * 100 / (vs.scale ? vs.scale : 1);
-        y = clamp(y, 2, 237);
-        if (i) {
-            cv_line((int32_t)i - 1, py - 1, (int32_t)i, y - 1, TE_DIM[0]);
-            cv_line((int32_t)i - 1, py + 2, (int32_t)i, y + 2, TE_DIM[0]);
-            vis_thick((int32_t)i - 1, py, (int32_t)i, y, TE_COL[0]);
-        }
-        py = y;
+        int32_t y = 120 * 256 - vis_l[i0 + i] * 25600 / (vs.scale ? vs.scale : 1);
+        y = clamp(y, 2 * 256, 237 * 256);
+        cu_to(&hi, (int32_t)i, y - 256, TE_DIM[0]), cu_to(&lo, (int32_t)i, y + 512, TE_DIM[0]);
+        cu_to(&cu, (int32_t)i, y, TE_COL[0]);
     }
+    cu_end(&hi), cu_end(&lo), cu_end(&cu);
 }
 static void vis_spectrum(void)
 {
@@ -581,7 +558,7 @@ static void vis_draw(void)
     uint32_t pass;
     if (!vis_shown_last || ui.force) {
         vis_shown_last = 1;
-        lcd_fill(0, 0, 240, 240, C_BLACK);
+        scr_clear(0, 0, 240, 240);
     } else if (ui.frame & 1u) {
         return;
     }

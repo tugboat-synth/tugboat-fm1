@@ -29,8 +29,10 @@ static void random_loop(uint32_t cnt, uint32_t layers)
     lp_drop();
     lp_len = (1u + rn(LP_MAXBARS)) * LP_BAR;
     for (i = 0; i < cnt; i++) {
-        lp_ev[i] = (lp_ev_t){(uint16_t)rn(lp_len), (uint16_t)(1u + rn(lp_len)), (uint16_t)rn(65536), (uint8_t)rn(128),
-                             (uint8_t)(1u + rn(127)), (uint8_t)rn(layers), (uint8_t)rn(2)};
+        lp_ev[i] = (lp_ev_t){(uint16_t)rn(lp_len), (uint16_t)(1u + rn(lp_len)), (uint16_t)rn(65536), (uint8_t)rn(256),   /* (128 up: the layer's, LP_PART) */
+                             (uint8_t)(1u + rn(127)), (uint8_t)rn(layers), (uint8_t)rn(2), 0};
+        lp_ev[i].own = !(lp_ev[i].note & LP_PART) && rn(2);
+        lp_ev[i].pad = !(lp_ev[i].note & LP_PART) && !lp_ev[i].own && rn(2);
         if (!i) lp_ev[i].t = (uint16_t)(lp_len - 1u), lp_ev[i].d = (uint16_t)lp_len, lp_ev[i].vel = lp_ev[i].note = 127, lp_ev[i].lay = (uint8_t)(layers - 1u);
     }
     lp_cnt = cnt, lp_top = (uint8_t)layers, lp_n = (uint8_t)layers;
@@ -220,7 +222,7 @@ int main(void)
             off_on();
             bad |= lp_n > LP_LAYERS || lp_cnt > LP_MAX || (lp_n && (!lp_len || lp_len % LP_BAR || lp_len > LP_MAXBARS * LP_BAR)) ||
                    lp_level < 0 || lp_level > 127 || lp_quant < 0 || lp_quant > 5 || song.g[G_BPM] < 40 || song.g[G_BPM] > 240;
-            for (j = 0; j < lp_cnt; j++) bad |= lp_ev[j].t >= lp_len || !lp_ev[j].d || lp_ev[j].d > lp_len || lp_ev[j].lay >= lp_n || lp_ev[j].note > 127 || !lp_ev[j].vel;
+            for (j = 0; j < lp_cnt; j++) bad |= lp_ev[j].t >= lp_len || !lp_ev[j].d || lp_ev[j].d > lp_len || lp_ev[j].lay >= lp_n || lp_ev[j].vel > 127 || !lp_ev[j].vel;
         }
         check(!bad, "impossible values under right checksums: refused");
     }

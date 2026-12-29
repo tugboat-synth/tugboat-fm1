@@ -80,29 +80,29 @@
     function unitPart(d, still) {
       const line = (text) => el("p", { class: "now" }, el("b", { text }));
       if (d) {
-        const bad = d.partial ? "A write was not finished. Keep it switched on and install again below, or restore the backup." : d.ok ? "" : "Its firmware: " + d.app;
+        const bad = d.partial ? "The last write didn't finish. Leave it on and install again below, or restore a backup." : d.ok ? "" : "Its firmware: " + d.app;
         return [line(d.model + (s.sim ? " (simulated)" : "") + ", in download mode"),
           p(`Firmware: ${d.firmware} · Bootloader: ${d.bootloader}`, "dim"), bad && p(bad, "flwarn"),
-          !d.certain && el("div", { class: "flbox" }, el("h3", { text: "Which model is this?" }),
-            p("It could not be told for certain. Firmware or a bootloader for the wrong model can make the unit unusable: choose only if you are sure.", "flwarn"),
+          !d.certain && el("div", { class: "flbox" }, el("h3", { text: "Which model do you have?" }),
+            p("We can't tell which model this is. The wrong firmware can break it, so only choose if you are sure.", "flwarn"),
             el("ul", {}, ...d.evidence.map((e) => el("li", { text: e }))),
-            el("div", { class: "bar" }, button("It is an FM-1", choose("fm1"), "", still), button("It is an SMK-37", choose("smk37"), "", still))),
-          el("div", { class: "bar" }, button("Restart the unit", () => send("restart"), "", still || d.partial))];
+            el("div", { class: "bar" }, button("FM-1", choose("fm1"), "", still), button("SMK-37", choose("smk37"), "", still))),
+          el("div", { class: "bar" }, button("Restart it", () => send("restart"), "", still || d.partial))];
       }
-      if (s.phase === "connecting") return [line("Reading the flash"), p("Do not unplug it or switch it off.")];
-      if (s.multiple) return [line("More than one unit is in download mode"), p("Connect only one.")];
-      if (s.found) return [line(s.sim ? "A simulated unit is in download mode" : "A unit is in download mode"),
-        p("Connecting reads its whole flash and writes nothing." + (MAC ? " macOS asks for an administrator's password, as only an administrator may use this USB mode." : "")),
+      if (s.phase === "connecting") return [line("Reading the FM-1"), p("Don't unplug it or switch it off.")];
+      if (s.multiple) return [line("More than one device is in download mode"), p("Connect only one.")];
+      if (s.found) return [line(s.sim ? "A simulated FM-1 is in download mode" : "Found an FM-1 in download mode"),
+        p("Connecting only reads it and changes nothing." + (MAC ? " macOS will ask for your password." : "")),
         el("div", { class: "bar" }, button("Connect", () => send("connect"), "pri", still))];
-      if (s.midi) return [line("The FM-1 is connected and running"),
-        p("To back it up or install on it, it has to restart into download mode. The sound stops; save what you are working on first. Nothing is written, and switching it off and on brings it back." + (MAC ? " macOS then asks for an administrator's password." : "")),
-        el("div", { class: "bar" }, button("Restart into download mode", () => send("download_mode"), "pri", still))];
-      if (s.busy) return [line("Waiting for the unit to restart"), p("This takes up to 20 seconds." + (MAC ? " If macOS asks about a removable volume, choose Allow: that is the unit." : ""))];
-      return [line("No FM-1 found"), p("Connect it with a USB data cable and switch it on. If its firmware does not start: with Tugboat's bootloader or m-bootloader, hold REC while switching it on.")];
+      if (s.midi) return [line("FM-1 connected"),
+        p("To back it up, the FM-1 has to restart in download mode. Save your sound first. To cancel, turn the FM-1 off and on." + (MAC ? " macOS will ask for your password." : "")),
+        el("div", { class: "bar" }, button("Restart in download mode", () => send("download_mode"), "pri", still))];
+      if (s.busy) return [line("Waiting for the FM-1 to restart"), p("This takes up to 20 seconds." + (MAC ? " If macOS asks about a removable volume, click Allow." : ""))];
+      return [line("No FM-1 found"), p("Connect it with a USB cable and switch it on. If it doesn't start and has Tugboat's bootloader or m-bootloader, hold REC while you switch it on.")];
     }
 
     function jobPart(plan, still) {
-      const file = { restore: ["restore", "Choose a backup"], firmware: ["firmware", "Choose a package (.fwsc)"] }[s.mode];
+      const file = { restore: ["restore", "Choose a backup"], firmware: ["firmware", "Choose a firmware file (.fwsc)"] }[s.mode];
       const boot = Object.keys(s.marks).some((at) => at < 4), kib = plan ? plan.count * 4 : 0, write = plan && plan.kind === "write";
       const name = { backup: "Save a backup", restore: "Restore", firmware: "Install" }[s.mode];
       const out = [
@@ -110,13 +110,13 @@
         file && el("div", { class: "bar" }, button(s.files[file[0]] ? "Choose another" : file[1], () => send("file"), s.files[file[0]] || (s.mode === "firmware" && ours()) ? "" : "pri", still),
           el("span", { text: s.files[file[0]] || "" })),
         s.mode === "restore" && el("div", { class: "bar" }, el("label", { class: "flkeep" },
-          el("input", { type: "checkbox", checked: s.keepBoot, disabled: still, onchange: choose("keepboot") }), "Keep the bootloader that is on the unit")),
+          el("input", { type: "checkbox", checked: s.keepBoot, disabled: still, onchange: choose("keepboot") }), "Keep the current bootloader")),
         s.mode === "backup" && el("div", { class: "bar" }, button("Open the backups folder", () => send("folder")),
           s.last && el("span", { class: "dim", text: `Last: ${s.last.name}, ${s.last.time}` })),
       ];
       if (!plan || plan.kind === "need" || s.phase !== "ready") return out;
-      if (plan.kind === "refused") return [...out, el("div", { class: "flbox" }, el("h3", { text: "This cannot be done" }), p(plan.title, "flbad"))];
-      if (write && !plan.count) return [...out, p("Nothing to write: it is on the unit already.")];
+      if (plan.kind === "refused") return [...out, el("div", { class: "flbox" }, el("h3", { text: "This won't work" }), p(plan.title, "flbad"))];
+      if (write && !plan.count) return [...out, p("Nothing to do, the FM-1 already has this.")];
       const box = el("div", { class: "flbox" }, el("h3", { text: plan.title }),
         write && p(`Changes ${kib} KiB (${plan.count} of 256 sectors): ${plan.ranges}`),
         ...plan.notes.map((n) => p(n, "dim")), ...plan.warnings.map((w) => p(w, "flwarn")));
@@ -127,12 +127,12 @@
         return [...out, box];
       }
       const risk = [
-        s.mode === "restore" && "The unit goes back to this backup. Firmware, sounds and settings that are not in it are lost.",
-        s.mode === "firmware" && "The firmware on the unit is replaced.",
-        boot && "This writes the bootloader, the part that starts the unit. If the power or the cable fails while it is written, the unit may not start again, not even in download mode: repairing that needs extra hardware.",
+        s.mode === "restore" && "This replaces everything on the FM-1 with the backup. Anything not in the backup is lost.",
+        s.mode === "firmware" && "This replaces the firmware.",
+        boot && "This also replaces the bootloader, which starts the FM-1. If it loses power or the cable comes loose now, it may not start again and you will need extra hardware to repair it.",
       ].filter(Boolean);
-      box.append(el("h3", { text: "Write to the unit?" }), ...risk.map((t) => p(t, boot || s.mode === "restore" ? "flbad" : "")),
-        p((s.recovery ? `The backup of this session is ${s.recovery}.` : "A full backup is saved first.") + " Everything written is checked. Keep the cable in and the unit on until it is done."),
+      box.append(el("h3", { text: "Are you sure?" }), ...risk.map((t) => p(t, boot || s.mode === "restore" ? "flbad" : "")),
+        p((s.recovery ? `Your backup is ${s.recovery}.` : "A full backup is saved first.") + " Don't unplug the cable or switch it off until it's done."),
         el("div", { class: "bar" }, el("button", { text: "Cancel", class: "flask", onclick: () => { asking = 0; draw(); } }),
           button(name + " now", () => { asking = 0; send("start", { plan: plan.id }); draw(); }, boot || s.mode === "restore" ? "flrisk" : "pri", still || !plan.ready)));
       return [...out, box];
@@ -172,12 +172,12 @@
       part(legend, [s.regions, hatch], () => [...s.regions.map(([r]) => {
         const [name, color] = AREA[r] || [r, "#33333a"];
         return el("span", {}, el("i", { style: "--c:" + color }), name);
-      }), hatch && el("span", {}, el("i", { class: "hatch" }), "Will be erased and written"), el("span", { class: "dim", text: "One square: 4 KiB" })].filter(Boolean));
+      }), hatch && el("span", {}, el("i", { class: "hatch" }), "Will be written"), el("span", { class: "dim", text: "One square is 4 KiB" })].filter(Boolean));
       part(modes, [s.mode, still], () => MODES.map(([k, t]) => el("button", { text: t, "aria-pressed": String(s.mode === k), disabled: still, onclick: choose(k) })));
       part(job, [s.phase, s.mode, s.files, s.keepBoot, s.last, plan, still, asking, s.recovery], () => jobPart(plan, still));
       const on = s.phase === "connecting" || s.phase === "working";
-      const text = s.phase === "connecting" ? "Reading" : s.mode === "backup" ? "Saving the backup" : s.stage[3] === "active" ? "Checking what was written"
-        : s.stage[2] === "active" ? "Writing. Do not unplug the unit, switch it off or close this app." : "Saving a backup first";
+      const text = s.phase === "connecting" ? "Reading" : s.mode === "backup" ? "Saving the backup" : s.stage[3] === "active" ? "Checking"
+        : s.stage[2] === "active" ? "Writing. Don't unplug it, switch it off or close this app." : "Saving a backup first";
       part(run, [on, text, s.alert, failed, plan && plan.kind, s.busy], () => runPart(on, text));
       if (on) run.querySelector("progress").value = s.pct;
       const lines = s.log.join("\n");

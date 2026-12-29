@@ -48,6 +48,8 @@ static uint32_t walk_edit(int *saw_op)
     return n;
 }
 
+/* the first patch (PTCH 0): plain sines, operator 2 at ratio 14 */
+static void fmx_ep(track_t *t) { apply_preset_to(t, 0); t->p[P_E0] = 0; }
 int main(int argc, char **argv)
 {
     uint32_t i, n_other, n_fmx;
@@ -67,7 +69,7 @@ int main(int argc, char **argv)
     n_other = walk_edit(&saw);
     ok(!saw, "FMX pages: not on another engine (EDIT walks past them)");
     set_engine_of(t, ENGI_FMX);
-    apply_preset_to(t, 0);                              /* FMX EP */
+    fmx_ep(t);
     frames(4);
     n_fmx = walk_edit(&saw);
     ok(saw && n_fmx == n_other + 6u, "FMX pages: on FMX, six more pages in EDIT (OP, OP 2, OP ENV, ROUTE, FMX, STORE)");
@@ -114,7 +116,7 @@ int main(int argc, char **argv)
     knob(1, 1);                                         /* STORE (no flash in the harness) */
     ok(!xv[X_FSTORE], "STORE: the action back to 0 (here: no flash)");
     /* a sound loaded: its patch again */
-    apply_preset_to(t, 0);
+    fmx_ep(t);
     frames(4);
     ok(fmx_cur[0].op[1].wave == FXW_SINE && fmx_cur[0].mod[2][4] == 0, "a sound loaded: its patch from PTCH again (the edits not stored go)");
     /* leaving FMX on one of its pages: back to EDIT 1 */

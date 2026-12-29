@@ -21,7 +21,7 @@ UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENG
 /* at most 5 characters, and no wider than maxw */
 UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int32_t maxw)
 {
-    str_cpy(d, src, is_eng_name(src) ? 8 : 6);           /* engine names are kept whole */
+    str_cpy(d, src, is_eng_name(src) ? 8 : TUGBOAT_SYNTH && maxw >= 54 ? 7 : 6);   /* engine names are kept whole */
     while (d[0] && text_w(f, d) > maxw)
         d[str_len(d) - 1u] = 0;
 }
@@ -112,43 +112,116 @@ UI_SMALL static void draw_head(void)
     }
     cv_blit(0, Y_HEAD);
 }
+UI_SMALL static void scr_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
+{
+    scr_drawn(x, y, w, h);
+    lcd_fill(x, y, w, h, scr_p < SCR_END ? mix565(C_BLACK, c, (int32_t)scr_k(y)) : c);
+}
+/* the end of a frame: what was to be cleared and nothing was drawn on turns black (gfx.c scr_clear), band by band */
+UI_SMALL static void scr_end(void)
+{
+    uint32_t y0 = 0, y1, i, k;
+    for (; scr_nc && y0 < 240u; y0 = y1) {
+        for (y1 = 240u, i = 0; i < scr_nc + scr_nd; i++) {   /* a band: down to the next edge */
+            const scr_rect_t *q = i < scr_nc ? &scr_c[i] : &scr_d[i - scr_nc];
+            uint32_t a = q->y, b = a + q->h;
+            y1 = a > y0 && a < y1 ? a : b > y0 && b < y1 ? b : y1;
+        }
+        for (k = 0; k < scr_nc; k++) {
+            uint32_t x = scr_c[k].x, end = x + scr_c[k].w;
+            if (scr_c[k].y > y0 || (uint32_t)scr_c[k].y + scr_c[k].h <= y0)
+                continue;
+            while (x < end) {
+                uint32_t to = end, at = x;
+                for (i = 0; i < scr_nd; i++) {
+                    const scr_rect_t *q = &scr_d[i];
+                    if (q->y > y0 || (uint32_t)q->y + q->h <= y0 || (uint32_t)q->x + q->w <= x)
+                        continue;
+                    if (q->x <= x)
+                        x = (uint32_t)q->x + q->w, i = ~0u, to = end;   /* (drawn: on behind it) */
+                    else if (q->x < to)
+                        to = q->x;
+                }
+                if (x > at && x >= end)
+                    break;
+                lcd_fill(x, y0, to - x, y1 - y0, C_BLACK);
+                x = to;
+            }
+        }
+    }
+    scr_nc = scr_nd = 0;
+}
 /* full redraw: the strips (head, columns, graph, foot) cover the rest, so only
  * the space between them is cleared, then the rules are drawn */
 UI_SMALL static void draw_frame(void)
 {
     uint32_t i;
-    lcd_fill(0, H_HEAD, 240, Y_LABEL - H_HEAD, C_BLACK);
-    lcd_fill(0, Y_SEP_END, 240, Y_GRAPH - Y_SEP_END, C_BLACK);
-    lcd_fill(0, Y_GRAPH + H_GRAPH, 240, Y_FOOT - Y_GRAPH - H_GRAPH, C_BLACK);
-    for (i = 0; i < 4u; i++)                            /* left inset of each column */
-        lcd_fill(i * 60u, Y_LABEL, 4, Y_SEP_END - Y_LABEL, C_BLACK);
-    lcd_fill(0, H_HEAD, 240, 1, C_LINE);
+    scr_clear(0, H_HEAD, 240, Y_LABEL - H_HEAD);
+    scr_clear(0, Y_SEP_END, 240, Y_GRAPH - Y_SEP_END);
+    if (!TUGBOAT_SYNTH)
+        scr_clear(0, Y_GRAPH + H_GRAPH, 240, Y_FOOT - Y_GRAPH - H_GRAPH);
+    scr_clear(0, Y_LABEL, 240, Y_SEP_END - Y_LABEL);    /* (between the columns) */
+    scr_fill(0, H_HEAD, 240, 1, C_LINE);
     if (!TUGBOAT_SYNTH)                                 /* (ui_frame.c: the pages' line) */
-        lcd_fill(0, Y_FOOT - 2, 240, 1, C_LINE);
+        scr_fill(0, Y_FOOT - 2, 240, 1, C_LINE);
     for (i = 1; i < 4u; i++)
-        lcd_fill(i * 60u - 1u, H_HEAD + 4, 1, Y_SEP_END - H_HEAD - 4, C_LINE);
+        scr_fill(i * 60u - 1u, TUGBOAT_SYNTH ? Y_LABEL + 2 : H_HEAD + 4, 1, Y_SEP_END - (TUGBOAT_SYNTH ? Y_LABEL + 2 : H_HEAD + 4), C_LINE);
 }
 
 static void readout(void);                              /* ui_frame.c */
 static void graph_std(const page_t *pg);
+static void home_title(void);
+static int home_panel(void);
 static void graph_organ(void);
 static void graph_sea(void);
 static void graph_keys(int32_t y, int32_t h);
 static void text_r(int32_t x, int32_t y, const char *s, uint16_t c);
 static void frame_head(const char *a, const char *b);
-static void frame_foot(uint32_t n, uint32_t at, const char *prev, const char *next, const char *hint);
+static void tabs_tick(uint32_t forced);
+static void frame_foot(uint32_t n, uint32_t at, const uint16_t *ic, const char *tab, const char *hint);
+#if TUGBOAT_SYNTH
+/* From one of a button's pages (HOME: groups) to the next the four columns and the picture slide with the lit tab, the old page
+ * out as the new one comes in: both are drawn, the old one with the state it had. Pictures that are (nearly) the same stay */
+#define SLIDE_MS 200u
+static struct {
+    uint8_t home, page, hg, on, still, look, full, cols;            /* .. the page shown; sliding; its picture stays; drawing columns */
+    uint8_t o_home, o_page, o_hg;                       /* the one going out */
+    int8_t dir;
+    uint32_t frame, t0, t1;                             /* the last frame that drew a page; since when the columns slide, the picture */
+    int32_t x, ox;                                      /* how far (0..240); the page being drawn starts here */
+    uint32_t used;                                      /* the packed pictures are good while wt_used is this */
+    uint16_t at[4], len, npal;                          /* where in wt_f: the new and the old picture, the new and the old columns (0xFFFF: it did not fit); taken; colours */
+} slide;
+UI_SMALL static void slide_page(int old)                 /* the old page's state in, or the new one's back */
+{
+    ui.home = old ? slide.o_home : slide.home, ui.page = old ? slide.o_page : slide.page, hg_n = old ? slide.o_hg : slide.hg;
+    slide.ox = slide.dir * (old ? -slide.x : 240 - slide.x);
+}
+UI_SMALL static void slide_clip(int32_t x, int32_t w)    /* only x .. x + w - 1 of the page being drawn, its left end at 0 */
+{
+    cv_ox = slide.ox + x;
+    cv_x0 = cv_ox < 0 ? 0 : cv_ox, cv_x1 = cv_ox + w > 240 ? 240 : cv_ox + w;
+    if (cv_x1 < cv_x0)
+        cv_x1 = cv_x0;
+}
+#endif
 /* one column: [icon] LABEL / value unit / gauge, redrawn only when it changed.
  * ratio: 0..1000 for the gauge, -1 = no gauge. icon: ICON_* (icons.c), ICON_AUTO = by label */
+#if TUGBOAT_SYNTH
+#include "ui_knob.c"                                    /* 26.1: the knobs' pictures */
+#define LABEL_X 0
+#else
 #define LABEL_X (FELUCCA_ICONS ? ICON_CELL + ICON_GAP : 0)
+#endif
 UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc,
                         int32_t ratio, uint32_t icon)
 {
-    char l[8], v[8], u[8], key[32];
+    char l[8], v[8], u[8], key[36];
     int32_t x, gw = 52, fx;
     if (icon == ICON_AUTO)
         icon = icon_for_label(label);
     fit(l, label, &FONT_S, 54 - LABEL_X);
-    fit(v, val, &FONT_S, is_eng_name(val) ? 56 : 40);   /* engine names whole */
+    fit(v, val, &FONT_S, TUGBOAT_SYNTH || is_eng_name(val) ? 56 : 40);   /* engine names whole */
     fit(u, unit, &FONT_S, 54 - text_w(&FONT_S, v) - 3);
     str_cpy(key, l, 8);                                 /* cache key: texts + colour + gauge */
     str_cpy(key + str_len(key), "|", 2);
@@ -160,6 +233,11 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
         key[n] = (char)('A' + (vc == C_WHITE) + (vc == C_DIM) * 2);
         key[n + 1] = (char)(' ' + (ratio < 0 ? 0 : 1 + ratio / 20));
         key[n + 2] = (char)(icon == ICON_NONE ? '~' : '!' + icon % 90u);   /* same label, other icon */
+#if TUGBOAT_SYNTH
+        key[n + 3] = (char)('0' + (kp_sig() & 63u));        /* (what its neighbours show: ui_knob.c) */
+        key[n + 4] = (char)('0' + (kp_sig() >> 6 & 63u));
+        n += 2u;
+#endif
         key[n + 3] = 0;
     }
     if (c < 4u) {                                       /* (the big values: their own fit) */
@@ -173,10 +251,29 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
         str_cpy(ui.focus_v, v, 8);
         str_cpy(ui.focus_u, u, 8);
     }
-    if (!ui.force && str_eq(key, ui.col[c]))
+#if TUGBOAT_SYNTH
+    if (slide.cols) {
+        slide_clip((int32_t)c * 60 + 4, 55);
+        if (cv_x1 <= cv_x0)
+            return;                                     /* (out of sight) */
+    } else
+#endif
+    {
+        if (!ui.force && str_eq(key, ui.col[c]))
+            return;
+        str_cpy(ui.col[c], key, sizeof ui.col[c]);
+        cv_begin(55, Y_SEP_END - Y_LABEL, C_BLACK);     /* x 4..58: the rule at 59 stays */
+    }
+#if TUGBOAT_SYNTH
+    (void)gw, (void)fx;
+    cv_text(0, 0, &FONT_S, l, C_GRAY);
+    if (l[0])
+        knob_pic(Y_PIC - Y_LABEL, icon, l, ratio, vc);
+    x = cv_text(0, Y_VALUE - Y_LABEL, &FONT_S, v, vc);
+    cv_text(x + 3, Y_VALUE - Y_LABEL, &FONT_S, u, C_DIM);
+    if (slide.cols)
         return;
-    str_cpy(ui.col[c], key, sizeof ui.col[c]);
-    cv_begin(55, Y_SEP_END - Y_LABEL, C_BLACK);         /* x 4..58: the rule at 59 stays */
+#else
     if (FELUCCA_ICONS && icon != ICON_NONE && l[0])
         cv_icon(0, 1, icon, TE_COL[c & 3u]);            /* icon rows 1..10 = the label's cap height */
     x = l[0] && (!TUGBOAT_SYNTH || icon != ICON_NONE) ? LABEL_X : 0;
@@ -192,6 +289,7 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
         cv_rect(0, gy, fx, 3, vc == C_DIM ? C_DIM : TE_DIM[c & 3u]);
         cv_rect(fx, gy - 1, 1, 5, vc == C_DIM ? C_HI : vc);
     }
+#endif
     cv_blit(c * 60u + 4u, Y_LABEL);
 }
 
@@ -200,49 +298,74 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
  * axis is the parameter value (the times themselves are exponential). */
 UI_SMALL static void graph_adsr(const track_t *t, uint16_t c)
 {
-    const uint8_t *id = cur_page()->id;                                  /* (26.1: ENV 2 too) */
+    const uint8_t *id = ui.home ? PAGES[0].id : cur_page()->id;          /* (26.1: ENV 2 too; HOME: ENV) */
     int32_t a = 4 + t->p[id[0]] * 50 / 127, d = 6 + t->p[id[1]] * 50 / 127, r = 6 + t->p[id[3]] * 60 / 127;
     int32_t top = 8, bot = 90, sus = t->p[id[2]] * 1000 / 127;           /* 0..1000 */
-    int32_t x0 = 6, x1 = x0 + a, x3 = 232 - r, i, px, py;
+    int32_t x0 = 6, x1 = x0 + a, x3 = 232 - r, i, px, py;             /* (y in 1/256) */
     int32_t e = 32768;                                                  /* exp(-4.6 u), Q15 */
-#define EGY(lvl) (bot - (lvl) * (bot - top) / 1000)
-    cv_line(x0, bot, x1, top, c);                                       /* attack: linear */
+#define EGY(lvl) (bot * 256 - (lvl) * (bot - top) * 256 / 1000)
+#if TUGBOAT_SYNTH                                          /* (26.1) filled, the part whose knob turns white */
+#define EGL(ax, ay, bx, by, k) do { \
+        int32_t q_; \
+        for (q_ = (ax); q_ < (bx); q_++) { \
+            int32_t yy_ = (ay) + ((by) - (ay)) * (q_ - (ax)) / ((bx) - (ax)); \
+            cv_rect(q_, (yy_ >> 8) + 1, 1, bot - (yy_ >> 8) - 1, TE_DIM[0]); \
+            cu_to(&cu, q_, yy_, ui.hot_t && ui.hot_col == (k) ? C_WHITE : c); \
+        } \
+    } while (0)
+    cv_curve_t cu = {.fat = 1};
+#else
+#define EGL(ax, ay, bx, by, k) cv_line(ax, (ay) >> 8, bx, (by) >> 8, c)
+#endif
+    EGL(x0, bot * 256, x1, top * 256, 0u);                                          /* attack: linear */
     px = x1;
-    py = top;
+    py = top * 256;
     for (i = 1; i <= d; i++) {                                          /* decay: exponential to SUS */
         int32_t lvl;
         e = (e * (32768 - 150733 / d)) >> 15;           /* k^d = exp(-4.6) */
         lvl = sus + ((1000 - sus) * e >> 15);
-        cv_line(px, py, x1 + i, EGY(lvl), c);
+        EGL(px, py, x1 + i, EGY(lvl), 1u);
         px = x1 + i;
         py = EGY(lvl);
     }
-    cv_line(px, py, x3, EGY(sus), c);                                    /* sustain */
+    EGL(px, py, x3, EGY(sus), 2u);                                    /* sustain */
     px = x3;
     py = EGY(sus);
     e = 32768;
     for (i = 1; i <= r; i++) {                                          /* release: exponential to 0 */
         e = (e * (32768 - 150733 / r)) >> 15;
-        cv_line(px, py, x3 + i, EGY(sus * e >> 15), c);
+        EGL(px, py, x3 + i, EGY(sus * e >> 15), 3u);
         px = x3 + i;
         py = EGY(sus * e >> 15);
     }
+#if TUGBOAT_SYNTH
+    cu_end(&cu);
+#endif
     cv_line(0, bot + 1, 239, bot + 1, C_LINE);
+#undef EGL
 #undef EGY
 }
 
 UI_SMALL static void graph_lfo(const track_t *t, uint16_t c)
 {
-    int32_t x, py = 50;
-    uint32_t ph = (uint32_t)t->p[P_LPHASE] << 25;
+    int32_t x;
+    cv_curve_t cu = {.fat = TUGBOAT_SYNTH};
+    const uint8_t *id = cur_page()->id;              /* (26.1: LFO 2, 3 too) */
+    int main_ = !TUGBOAT_SYNTH || id[0] == P_LRATE;
+    uint32_t ph = main_ ? (uint32_t)t->p[P_LPHASE] << 25 : 0u;
+    uint32_t per = TUGBOAT_SYNTH ? (uint32_t)(150 - t->p[id[0]]) : 120u;   /* faster: closer together */
     for (x = 0; x < 240; x++) {                      /* (lfo_wave only reads the track) */
-        int32_t y = 50 - lfo_wave((track_t *)t, ph + (uint32_t)x * (0xFFFFFFFFu / 120u)) * 38 / 32768;
-        if (t->p[P_LWAVE] == 4)
-            y = 50 - ((int32_t)((x / 20 * 2654435761u) >> 16) - 32768) * 38 / 32768;
-        if (x)
-            cv_line(x - 1, py, x, y, c);
-        py = y;
+        uint32_t q = ph + (uint32_t)x * (0xFFFFFFFFu / per);
+        int32_t y = -(main_ ? lfo_wave((track_t *)t, q) : lfo_wave_n(t->p[id[1]], q, 0)) * 38 / 128;
+        if (t->p[id[1]] == 4)
+            y = -((int32_t)(((uint32_t)x * 6u / per * 2654435761u) >> 16) - 32768) * 38 / 128;
+#if TUGBOAT_SYNTH
+        if (main_ && x < t->p[P_LFADE])                  /* FADE: it grows in */
+            y = y * x / t->p[P_LFADE];
+#endif
+        cu_to(&cu, x, 50 * 256 + y, c);
     }
+    cu_end(&cu);
     cv_line(0, 50, 239, 50, C_LINE);
 }
 
@@ -456,6 +579,10 @@ UI_SMALL static uint32_t graph_signature(void)
     if (!ui.home && (TUGBOAT_SYNTH || big_page(pg)))   /* the big values: as the columns show them */
         for (i = 0; i < 4u; i++)
             h = str_hash(str_hash(str_hash(h ^ ui.big_c[i] * 31u, ui.big_v[i]), ui.big_l[i]), ui.big_u[i]);
+#if TUGBOAT_SYNTH
+    if (ui.brw_t)                     /* (the list of sounds, of synths) */
+        return h ^ (0x5A17u + ui.brw_eng * 977u + (find_by * 512u + find_group()) * 131071u + TSEL->eng_req * 65599u + (uint32_t)TSEL->preset * 7919u + TSEL->user * 257u);
+#endif
     if (ui.home)
     {
 #if TUGBOAT_SYNTH
@@ -463,7 +590,14 @@ UI_SMALL static uint32_t graph_signature(void)
             return h ^ ((uint32_t)t->p[P_E0] * 3u + (uint32_t)t->p[P_E1] * 1009u + (uint32_t)t->p[P_E2] * 65537u + (uint32_t)t->p[P_E3] * 999983u) ^
                    ((uint32_t)home_bars() << 28);
 #endif
-        return h ^ (ui.frame / 2u);                  /* scope: redraw every other frame */
+#if TUGBOAT_SYNTH
+        if (home_group() && !is_drum(t)) {   /* (a group's picture: when a value moves) */
+            for (i = 0; i < P_COUNT; i++)
+                h = (h ^ (uint32_t)t->p[i]) * 16777619u;
+            return h ^ fxs_sig() ^ (home_group() << 28) ^ (TSEL->eng_req * 65599u + (uint32_t)TSEL->preset * 7u + TSEL->user * 257u);
+        }
+#endif
+        return h ^ (scr_fast ? ui.frame : ui.frame / 2u);   /* scope: every frame where the display is quick enough */
     }
     h ^= (uint32_t)pg->graph * 131u + TSEL->eng_req + song.sel * 7777u;
     for (i = 0; i < P_COUNT; i++)
@@ -476,8 +610,13 @@ UI_SMALL static uint32_t graph_signature(void)
         h ^= syn_sig() * 2246822519u;
 #endif
 #if TUGBOAT_SYNTH
+    if (pg->graph == GR_SCALE)
+        h ^= fm1_in.notes * 40503u;
     if (pg->graph == GR_SCALE && chord_build(t))
         h ^= build_sig() * 2654435761u;
+    if (pg->graph == GR_PADS)                        /* (its drums sounding) */
+        for (i = 0; i < NVOICE; i++)
+            h = h * 31u + (PADS->v[i].active ? PADS->v[i].note : 0u);
     if (pg->graph == GR_LOOP)
         h ^= loop_sig() * 2654435761u;
 #endif
@@ -503,28 +642,38 @@ UI_SMALL static uint32_t graph_signature(void)
 }
 /* preset browser: the list by kind (ui.c BANK), the current one in white */
 #if TUGBOAT_SYNTH
-/* EDIT > ENGINE: the synths, the one playing in the middle: its icon and whole name */
-UI_SMALL static void graph_engines(void)
+/* the groups ALGORITHM turns, the one now in the middle: its icon and whole name (EDIT > SYNTH: the synths) */
+/* a list's way to its new line: what is left of it in pixels. A long list rolls under the lit bar; in a short one the bar goes */
+static struct { uint32_t key, at; int32_t off; } lroll;
+UI_SMALL static int32_t list_roll(uint32_t key, uint32_t at, uint32_t n, uint32_t round)
+{
+    int32_t d = (int32_t)at - (int32_t)lroll.at;
+    if (round && d > (int32_t)n / 2)                    /* (over the end: the short way) */
+        d -= (int32_t)n;
+    else if (round && d < -(int32_t)n / 2)
+        d += (int32_t)n;
+    if (key != lroll.key)                               /* another list, or it was away (draw_graph) */
+        lroll.off = 0;
+    else
+        lroll.off += d * 17;
+    lroll.off = round ? clamp(lroll.off, -34, 34) : lroll.off;   /* (turned fast: two lines behind at most) */
+    lroll.key = key, lroll.at = at;
+    lroll.off = lroll.off > 1 || lroll.off < -1 ? lroll.off / 2 : 0;
+    return lroll.off;
+}
+UI_SMALL static void graph_engines(uint32_t by)
 {
     uint8_t l[NENGINES];
-    uint32_t i, n = 0, at = 0;
-    int32_t row;
-    for (i = 0; i < NENGINES; i++)
-        if (eng_listed(ENG_ORDER[i], TSEL->eng_req)) {
-            if (ENG_ORDER[i] == TSEL->eng_req)
-                at = n;
-            l[n++] = ENG_ORDER[i];
-        }
-    for (row = -3; row <= 3; row++) {
-        int32_t y = 4 + (row + 3) * 17, e = (int32_t)at + row;
-        const char *nm;
-        if (e < 0 || e >= (int32_t)n)
+    uint32_t at, n = find_groups(by, l, &at);
+    int32_t row, off = list_roll(1u + by * 4u + n * 64u, at, n, n > 6u);
+    cv_rr(0, 4 + (n > 6u ? 3 * 17 : (int32_t)at * 17 - off), 240, 17, C_LINE);
+    for (row = -5; row <= 5; row++) {
+        int32_t y = 4 + (row + 3) * 17 + (n > 6u ? off : 0), e = n > 6u ? (int32_t)((at + n * 8u + (uint32_t)(row + 8) - 8u) % n) : row + 3;
+        int lit = e == (int32_t)at;
+        if (e < 0 || e >= (int32_t)n || (n > 6u && (y < -13 || y > 119)))
             continue;
-        nm = ENGINES[l[e]]->name;
-        if (!row)
-            cv_rr(0, y, 240, 17, C_LINE);
-        cv_icon(6, y + 2, engine_icon(nm), row ? C_GRAY : C_HI);
-        cv_text(26, y, &FONT_S, engine_title(nm), row ? C_GRAY : C_WHITE);
+        cv_icon(6, y + 2, find_icon(by, l[e]), lit ? C_HI : C_GRAY);
+        cv_text(26, y, &FONT_S, by ? find_name(l[e]) : engine_title(ENGINES[l[e]]->name), lit ? C_WHITE : C_GRAY);
     }
 }
 #endif
@@ -549,14 +698,58 @@ UI_SMALL static void graph_browse(void)
             up_name(k, nm);
         } else {                                         /* its kind: BASS, KEYS, PAD... */
             str_cpy(tag, preset_kind(n), sizeof tag);
-            str_cpy(nm, ENGINES[e]->presets[k].name, sizeof nm);
+            str_cpy(nm, preset_name(e, k), sizeof nm);
         }
+#if TUGBOAT_SYNTH                                       /* as every list: the line lit, its kind's icon first, its synth's last */
+        if (sel)
+            cv_rr(0, y, 240, 17, C_LINE);
+        cv_icon(6, y + 2, kind_icon(preset_kind(n)), sel ? C_WHITE : C_DIM);
+        cv_text(26, y, &FONT_S, nm, sel ? C_WHITE : C_GRAY);
+        if (e < NENGINES)
+            cv_icon(222, y + 2, engine_icon(ENGINES[e]->name), sel ? C_WHITE : C_DIM);
+        else
+            cv_text(236 - text_w(&FONT_S, tag), y, &FONT_S, tag, sel ? C_GRAY : C_DIM);
+#else
         if (sel)
             cv_rect(4, y + 6, 3, 3, C_WHITE);
         cv_text(14, y, &FONT_S, tag, sel ? C_GRAY : C_DIM);
         cv_text(54, y, &FONT_S, nm, sel ? C_WHITE : C_GRAY);
+#endif
     }
 }
+
+#if TUGBOAT_SYNTH
+/* any page while PRESETS turns: this synth's sounds; the one playing stays in the middle when they do not all fit */
+UI_SMALL static void graph_near(void)
+{
+    uint32_t at, pos, cnt = find_sounds(~0u, &at, &pos), e, k, cur = pos;
+    int32_t row, off = list_roll(2u + find_by * 4u + (find_group() + cnt * 64u) * 64u, cur, cnt, cnt > 7u);
+    if (cur < cnt)
+        cv_rr(0, 4 + (cnt > 7u ? 3 * 17 : (int32_t)cur * 17 - off), 240, 17, C_LINE);
+    for (row = cnt > 7u ? -2 : 0; row < (cnt > 7u ? 9 : (int32_t)cnt); row++) {
+        int32_t y = 4 + row * 17 + (cnt > 7u ? off : 0);
+        char nm[13], no[8];
+        uint32_t b[FAV_N], nf = fav_list(b);
+        uint32_t p = cnt <= 7u ? (uint32_t)row : (cur + cnt * 2u + (uint32_t)(row + 2) - 5u) % cnt, n;
+        uint16_t c = p == cur ? C_WHITE : C_GRAY;
+        if (y < -13 || y > 119)
+            continue;
+        find_sounds(p, &n, &pos);
+        e = preset_at(n, &k);
+        if (e == NENGINES)
+            up_name(k, nm);
+        else
+            str_cpy(nm, preset_name(e, k), sizeof nm);
+        fmt_int(no, (int32_t)p + 1);
+        cv_icon(6, y + 2, kind_icon(base_kind(n < nf ? b[n] : n - nf)), c);   /* (a favourite: what it is) */
+        cv_text(26, y, &FONT_S, nm, c);
+        if (find_by == FB_SYNTH)
+            cv_text(236 - text_w(&FONT_S, no), y, &FONT_S, no, p == cur ? C_GRAY : C_DIM);
+        else                                          /* (sounds of every synth: whose) */
+            cv_icon(222, y + 2, engine_icon(ENGINES[find_synth(n) % NENGINES]->name), p == cur ? C_WHITE : C_DIM);
+    }
+}
+#endif
 
 /* user preset slots around the selected one: "U07  NAME" / EMPTY, the selected one in white */
 UI_SMALL static void graph_user(void)
@@ -573,9 +766,9 @@ UI_SMALL static void graph_user(void)
         else
             str_cpy(nm, "EMPTY", sizeof nm);
         if (sel)
-            cv_rect(4, y + 6, 3, 3, C_WHITE);
-        cv_text(14, y, &FONT_S, tag, sel ? C_WHITE : C_GRAY);
-        cv_text(54, y, &FONT_S, nm, used ? (sel ? C_WHITE : C_HI) : C_DIM);
+            cv_rr(0, y, 240, 17, C_LINE);
+        cv_text(6, y, &FONT_S, tag, sel ? C_WHITE : C_GRAY);
+        cv_text(46, y, &FONT_S, nm, used ? (sel ? C_WHITE : C_HI) : C_DIM);
     }
 }
 
@@ -645,7 +838,7 @@ UI_SMALL static void draw_tracks(void)
 {
     uint32_t c;
     if (ui.force) {
-        lcd_fill(0, Y_GRAPH, 240, H_GRAPH, C_BLACK);
+        scr_clear(0, Y_GRAPH, 240, H_GRAPH);
         for (c = 0; c < NTRK; c++)
             ts.meter[c] = 0;
     }
@@ -840,31 +1033,36 @@ UI_SMALL static void graph_big(void)
     }
 }
 
-UI_SMALL static void draw_graph(void)
+/* the page's picture into the canvas */
+UI_SMALL static void graph_content(void)
 {
     const page_t *pg = cur_page();
     const track_t *t = TSEL;
     uint16_t c = TE_COL[song.sel & 3u];               /* LIVE: the curves in the track's colour */
-    uint32_t sig, top, drum_note = !ui.home && is_drum(t) && !page_for_drum(pg);
-    if (!ui.home && pg->graph == GR_TRK) {
-        draw_tracks();
-        ui.graph_top = 1;                            /* the next graph draws its top rows again */
-        return;
-    }
-    sig = graph_signature();
-    if (!ui.force && sig == ui.graph_sig)
-        return;
-    ui.graph_sig = sig;
-    cv_begin(240, H_GRAPH, C_BLACK);
+    uint32_t drum_note = !ui.home && is_drum(t) && !page_for_drum(pg);
+    FT0;
     cv_oy = G_OY;
-    if (ui.home && TUGBOAT_SYNTH) {
+#if TUGBOAT_SYNTH
+    if (ui.brw_t) {
+        cv_oy = 0;
+        if (ui.brw_eng)
+            graph_engines(find_by);
+        else
+            graph_near();
+    } else if (ui.home) {
         if (home_bars()) {
             graph_organ();
+        } else if (home_panel()) {
+            cv_oy = 0;
+            home_title();
         } else {
             cv_oy = 0;
+            home_title();
             graph_sea();
         }
-    } else if (ui.home) {
+    } else
+#endif
+    if (ui.home) {
         graph_scope(c);
     } else if (drum_note) {                          /* a page the drum track has no use for */
         static const char *const L[2] = {"DRUM TRACK", "SEQ  TRACKS  GLO DRUMS"};
@@ -919,11 +1117,14 @@ UI_SMALL static void draw_graph(void)
 #if TUGBOAT_SYNTH
         case GR_ENGS:
             cv_oy = 0;
-            graph_engines();
+            graph_engines(FB_SYNTH);
             break;
         case GR_LOOP:
             cv_oy = 0;
             graph_loop();
+            break;
+        case GR_PADS:
+            graph_pads();
             break;
         case GR_LAYER:
             graph_layer();
@@ -961,15 +1162,56 @@ UI_SMALL static void draw_graph(void)
         }
     }
 #if TUGBOAT_SYNTH                                       /* (26.1) the value turned last: always there, always in its place */
-    if (!ui.home && pg->graph != GR_BROWSE && pg->graph != GR_SLOTS && pg->graph != GR_USER && pg->graph != GR_ROLL && pg->graph != GR_LOOP && pg->graph != GR_ENGS) {
+    if (!ui.home && !ui.brw_t && pg->graph != GR_BROWSE && pg->graph != GR_SLOTS && pg->graph != GR_USER && pg->graph != GR_ROLL && pg->graph != GR_LOOP && pg->graph != GR_ENGS) {
         cv_oy = 0;
         readout();
-        if (pg->graph == GR_ADSR && pg->alg)
-            {
-            cv_rect(120, G_OY, 120, 17, C_BLACK);
-            text_r(236, G_OY + 1, TSEL->p[pg->alg - 1u] ? "ALGORITHM LOOP" : "ALGORITHM ONE", ui.alg_t ? C_WHITE : C_DIM);
-        }
     }
+#endif
+    FT1(4);
+}
+UI_SMALL static void draw_graph(void)
+{
+    const page_t *pg = cur_page();
+    const track_t *t = TSEL;
+    uint16_t c = TE_COL[song.sel & 3u];               /* LIVE: the curves in the track's colour */
+    uint32_t sig, top, drum_note = !ui.home && is_drum(t) && !page_for_drum(pg);
+    if (!ui.home && pg->graph == GR_TRK) {
+        draw_tracks();
+        ui.graph_top = 1;                            /* the next graph draws its top rows again */
+        return;
+    }
+    sig = graph_signature();
+#if TUGBOAT_SYNTH
+    if (!ui.brw_t && (ui.home || pg->graph != GR_ENGS))
+        lroll.key = 0, lroll.off = 0;
+    sig ^= (uint32_t)lroll.off * 2654435761u;           /* (a list on its way: every frame) */
+#endif
+    if (!(ui.force && scr_zone(Y_GRAPH, H_GRAPH)) && sig == ui.graph_sig)
+        return;
+    ui.graph_sig = sig;
+    if (TUGBOAT_SYNTH && scr_p < SCR_END) {             /* (the first screen rises: what the wave has reached) */
+        for (top = 0; top < H_GRAPH && scr_p > (Y_GRAPH + top) * 3u; top += CV_BAND) {
+            cv_band(top, CV_BAND);
+            graph_content();
+            cv_oy = 0;
+            cv_blit(0, Y_GRAPH + top);
+        }
+        return;
+    }
+#if TUGBOAT_SYNTH
+    if (!ui.home) {                                     /* two halves: one is on its way to the display while the next is drawn */
+        for (top = 0; top < H_GRAPH; top += CV_BAND) {
+            cv_band(top, CV_BAND);
+            graph_content();
+            cv_oy = 0;
+            cv_blit(0, Y_GRAPH + top);
+        }
+        return;
+    }
+#endif
+    cv_begin(240, H_GRAPH, C_BLACK);
+    graph_content();
+#if TUGBOAT_SYNTH
     cv_oy = 0;
     cv_blit(0, Y_GRAPH);
     return;
@@ -1073,11 +1315,45 @@ UI_SMALL static void draw_foot(void)
     cv_text(236 - text_w(&FONT_S, ti), 20, &FONT_S, ti, C_GRAY);
     cv_blit(0, Y_FOOT);
 }
+#if TUGBOAT_SYNTH
+/* a parameter in column c: what its picture needs to know (ui_knob.c) */
+UI_SMALL static void column_of(uint32_t c, const param_desc_t *d, const int16_t *vp, const char *val, const char *unit)
+{
+    int32_t r = RATIO(d, *vp);
+    uint32_t icon = param_icon(d, *vp);
+    kp_n = d->fmt == F_ENUM || d->fmt == F_ONOFF ? (uint32_t)(d->max - d->min + 1) : 0u;
+    kp_zero = kp_n == 2u ? *vp != d->min : d->min < 0 && d->max > 0 ? -d->min * 1000 / (d->max - d->min) : d->fmt == F_CDB ? 500 : 0;
+    kp_bar = (uint8_t)home_col_bar(vp);
+    if (d->names == N_GO)
+        kp_n = 1;                                       /* (turned, it does it) */
+    if (mac_of(d) >= 0) {                               /* a macro: the picture of what it moves */
+        icon = icon_for_label(mac_to[mac_of(d)]);
+        if (icon == ICON_CUTOFF || icon == ICON_RESO)
+            kp_zero = 0;
+    }
+    if (str_eq(d->label, "SYNTH"))
+        icon = engine_icon(ENGINES[TSEL->eng_req % NENGINES]->name), kp_n = 0, r = -1;
+    if (val)
+        draw_column(c, d->label, val, unit, VAL(c), kp_n == 1u || kp_n == 2u ? -1 : r, icon);
+    else                                                /* (first round: what the other three look at) */
+        kp_all[c & 3u].icon = (uint8_t)icon, kp_all[c & 3u].list = kp_n != 0u, kp_all[c & 3u].v = (int16_t)r;
+    kp_n = 0, kp_zero = 0, kp_bar = 0;
+}
+#endif
 UI_SMALL static void draw_columns(void)
 {
     uint32_t c;
     char val[12];
     const char *unit;
+#if TUGBOAT_SYNTH
+    for (c = 0; c < 4u; c++) {
+        int16_t *vp = 0;
+        const param_desc_t *d = ui.home ? home_param(c, &vp) : page_desc(cur_page(), c, &vp);
+        kp_all[c].icon = ICON_NONE, kp_all[c].list = 0, kp_all[c].v = -1;
+        if (d && vp && d->label[0])
+            column_of(c, d, vp, 0, 0);
+    }
+#endif
     if (ui.home) {
         for (c = 0; c < 4u; c++) {
             int16_t *vp;
@@ -1087,7 +1363,11 @@ UI_SMALL static void draw_columns(void)
                 continue;
             }
             param_format(d, *vp, val, &unit);
-            draw_column(c, d->label, val, unit, VAL(c), RATIO(d, *vp), TUGBOAT_SYNTH && home_col_bar(vp) ? ICON_NONE : param_icon(d, *vp));
+#if TUGBOAT_SYNTH
+            column_of(c, d, vp, val, unit);
+#else
+            draw_column(c, d->label, val, unit, VAL(c), RATIO(d, *vp), param_icon(d, *vp));
+#endif
         }
         return;
     }
@@ -1123,6 +1403,8 @@ UI_SMALL static void draw_columns(void)
         fmt_int(val, (int32_t)cur + 1);
         str_cpy(u, "/", 8);
         fmt_int(u + 1, (int32_t)total);
+        if (TUGBOAT_SYNTH && br_eng == BR_ALL)
+            u[0] = 0;                               /* (of how many: HOME's foot; both do not fit) */
         if (br_eng != BR_ALL) {                          /* (1.0) the place in the engine's sounds */
             uint32_t pos, c = br_count(&pos);
             fmt_int(val, (int32_t)pos + 1);
@@ -1131,8 +1413,12 @@ UI_SMALL static void draw_columns(void)
         draw_column(0, "No.", val, u, VAL(0u), -1, ICON_NONE);
         draw_column(1, "ENG", br_eng == BR_ALL ? "ALL" : br_eng == NENGINES ? "USER" : eng_label(br_eng), "", VAL(1u), -1,
                     br_eng < NENGINES ? engine_icon(ENGINES[br_eng]->name) : ICON_NONE);   /* (1.0: the filter) */
-        draw_column(2, "", "", "", C_HI, -1, ICON_AUTO);
-        draw_column(3, "FAV", fav_has(fav_key()) ? "ON" : "--", "", VAL(3u), -1, ICON_NONE);   /* (0.7) KNOB 4 */
+        if (TUGBOAT_SYNTH)
+            draw_column(2, "KIND", preset_kind(cur), "", VAL(2u), -1, kind_icon(preset_kind(cur)));   /* (26.1) KNOB 3 */
+        else
+            draw_column(2, "", "", "", C_HI, -1, ICON_AUTO);
+        draw_column(3, "FAV", fav_has(fav_key()) ? "ON" : "--", "", VAL(3u), -1,
+                    TUGBOAT_SYNTH && fav_has(fav_key()) ? ICON_K_FAV : ICON_NONE);   /* (0.7) KNOB 4 */
         return;
     }
     if (cur_page()->graph == GR_USER) {                  /* SLOT, then three GO buttons */
@@ -1212,11 +1498,217 @@ UI_SMALL static void draw_columns(void)
             param_format(d, *vp, val, &unit);
         }
         const char *whole = d->fmt == F_ENUM && d->names ? desc_name(d, *vp) : val;
+#if TUGBOAT_SYNTH
+        column_of(c, d, vp, whole, unit);
+#else
         draw_column(c, d->label, is_eng_name(whole) ? whole : val, unit, VAL(c), d->fmt == F_ENUM && d->max < 2 ? -1 : RATIO(d, *vp),
                     param_icon(d, *vp));
+#endif
     }
 }
 
+#if TUGBOAT_SYNTH
+/* A page's picture and its columns are drawn once as it starts to slide and packed into scratch RAM free at that time; from
+ * there they only move. What does not fit is drawn every frame. A row is runs of one colour, a byte 16 colour + length when both
+ * are under 15 / 16; length 0: it follows as a byte; colour 15: so do both; 0xFF: the row above again */
+static uint16_t slide_pal[256] __attribute__((section(".lowram")));
+UI_SMALL static void slide_pack(uint32_t k, uint32_t y0)
+{
+    uint8_t *q = (uint8_t *)wt_f;
+    uint32_t n = slide.len, x, y, x0, c, i = 0;
+    for (y = y0; y < cv_h; y++) {
+        const uint16_t *p = cv_px + y * 240u;
+        if (y > y0 && n < sizeof wt_f && !memcmp(p, p - 240, 480u)) {
+            q[n++] = 0xFFu;
+            continue;
+        }
+        for (x = 0; x < 240u;) {
+            for (x0 = x, c = p[x]; x < 240u && p[x] == c; x++)
+                ;
+            if (i >= slide.npal || slide_pal[i] != c)
+                for (i = 0; i < slide.npal && slide_pal[i] != c; i++)
+                    ;
+            if (i >= 256u || n + 3u > sizeof wt_f)
+                return;
+            if (i == slide.npal)
+                slide_pal[slide.npal++] = (uint16_t)c;
+            x0 = x - x0;
+            if (i < 15u && x0 < 16u) {
+                q[n++] = (uint8_t)(i << 4 | x0);
+            } else {
+                q[n++] = (uint8_t)((i < 15u ? i : 15u) << 4);
+                q[n++] = (uint8_t)x0;
+                if (i >= 15u)
+                    q[n++] = (uint8_t)i;
+            }
+        }
+    }
+    slide.at[k] = slide.len;
+    slide.len = (uint16_t)n;
+}
+static int slide_unpack(uint32_t k, int32_t y0)          /* into the band, where the clip is; 0: it is not there */
+{
+    const uint8_t *q = (const uint8_t *)wt_f + slide.at[k], *run = q, *r;
+    int32_t y;
+    if (slide.at[k] == 0xFFFFu || slide.used != wt_used)
+        return 0;
+    for (y = y0; y < cv_by + (int32_t)cv_h; y++) {
+        int32_t x = cv_ox, end = cv_ox + 240;
+        uint16_t *p = cv_px + (y - cv_by) * 240;
+        int skip = y < cv_by;
+        if (*q == 0xFFu)
+            q++, r = run;
+        else
+            r = run = q;
+        if (skip && r != q)
+            continue;
+        while (x < end) {
+            uint32_t i = *r >> 4, n = *r++ & 15u;
+            int32_t a = x, e;
+            if (!n) {
+                n = *r++;
+                if (i == 15u)
+                    i = *r++;
+            }
+            e = x += (int32_t)n;
+            if (skip)
+                continue;
+            if (a < cv_x0)
+                a = cv_x0;
+            if (e > cv_x1)
+                e = cv_x1;
+            if (a < e) {
+                uint16_t c = slide_pal[i];
+                do
+                    p[a] = c;
+                while (++a < e);
+            }
+        }
+        if (run == q)
+            q = r;
+    }
+    return 1;
+}
+/* how much is drawn in each sixteenth of the picture: enough to tell one from another */
+UI_SMALL static void slide_ink(uint32_t *n)
+{
+    uint32_t i, x, y;
+    for (i = 0; i < 16u; i++)
+        for (n[i] = 0, y = i / 8u * 50u + G_OY; y < i / 8u * 50u + G_OY + 50u; y += 3u)
+            for (x = (i & 7u) * 30u; x < (i & 7u) * 30u + 30u; x += 2u)
+                n[i] += cv_px[y * 240u + x] != 0;
+}
+/* a picture that also uses the value's place above it (else that changes at once and only the rest slides) */
+UI_SMALL static uint32_t slide_full(void)
+{
+    uint32_t g = cur_page()->graph;
+    return !ui.home && (g == GR_BROWSE || g == GR_SLOTS || g == GR_USER || g == GR_ROLL || g == GR_ENGS || g == GR_LOOP);
+}
+/* does the page change with this frame, and by a tab? */
+UI_SMALL static int32_t slide_way(uint32_t t)            /* 0 .. 240, t ms after it began: quick off, slow in */
+{
+    int32_t q = t < SLIDE_MS ? (int32_t)(256u - t * 256u / SLIDE_MS) : 0, x = 240 - 240 * (q * q >> 8) * q / 65536;
+    return x > 238 ? 240 : x;
+}
+UI_SMALL static void slide_tick(void)
+{
+    uint32_t hg = home_group();
+    int same = slide.home == ui.home && !ui.brw_t, d = !same ? 0 : ui.home ? (int)hg - slide.hg :
+            slide.page != ui.page && PAGES[slide.page].fam == cur_page()->fam ? (int)ui.page - slide.page : 0;
+    if (d && scr_fast && slide.frame + 1u == ui.frame && !ui.menu) {
+        slide.o_home = slide.home, slide.o_page = slide.page, slide.o_hg = slide.hg;
+        slide.dir = d > 0 ? 1 : -1, slide.on = 1, slide.t0 = slide.t1 = fm1_ms - 16u;
+        slide.still = 3, slide.len = slide.npal = 0, slide.used = wt_used;
+        slide.at[0] = slide.at[1] = slide.at[2] = slide.at[3] = 0xFFFFu;   /* (two frames to look at the two pictures) */
+    } else if (slide.on) {
+        if (!same || d || slide.page != ui.page || (slide.still < 2u && fm1_ms - slide.t1 >= SLIDE_MS)) {
+            slide.on = 0;                               /* there: from now on as it changes */
+            ui.col[0][0] = ui.col[1][0] = ui.col[2][0] = ui.col[3][0] = 0;
+            ui.graph_sig = ~graph_signature();
+        } else if (slide.still == 3u) {
+            slide.still = 2;
+        } else if (slide.still == 2u) {
+            slide.still = slide.look, slide.t1 = fm1_ms - 16u;
+        }
+    }
+    slide.home = ui.home, slide.page = ui.page, slide.hg = (uint8_t)hg, slide.frame = ui.frame;
+}
+UI_SMALL static void cols_strip(void)                    /* the four columns in one strip: both pages' while sliding */
+{
+    uint32_t i;
+    int old;
+    slide.cols = 1;
+    cv_begin(240, Y_SEP_END - Y_LABEL, C_BLACK);
+    FT0;
+    if (!slide.on)
+        slide.ox = 0, draw_columns();
+    else
+        for (old = 3; old >= 0; old--) {                /* (the first frame packs the old ones, the second the new ones: 3, 2; 1, 0 put them in place) */
+            if (old > 1 && slide.still != (uint32_t)old)
+                continue;
+            slide_page(old & 1);
+            if (old > 1)
+                slide.ox = 0, draw_columns(), slide_pack((uint32_t)old, 0), cv_begin(240, Y_SEP_END - Y_LABEL, C_BLACK);
+            else if (slide_clip(0, 240), cv_x1 > cv_x0 && !slide_unpack(2u + (uint32_t)old, 0))
+                draw_columns();
+        }
+    FT1(5);
+    slide.cols = 0;
+    cv_ox = cv_x0 = 0, cv_x1 = 240;
+    for (i = 1; i < 4u; i++)
+        cv_rect((int32_t)i * 60 - 1, 2, 1, Y_SEP_END - Y_LABEL - 2, C_LINE);
+    cv_blit(0, Y_LABEL);
+}
+UI_SMALL static void slide_draw(void)
+{
+    static uint32_t ink[16];
+    int old;
+    uint32_t y, h, i;
+    slide.x = slide_way(fm1_ms - slide.t0);
+    cols_strip();
+    if (slide.still > 1u) {
+        old = slide.still == 3u;
+        slide_page(old);
+        if (old) {                                      /* how it looked, how it will: the same picture? */
+            slide.full = slide_full();
+            slide_page(0), slide.full |= slide_full(), slide_page(1);
+        }
+        slide.ox = 0;
+        cv_begin(240, H_GRAPH, C_BLACK), slide_clip(0, 240), graph_content();
+        cv_ox = cv_x0 = cv_oy = 0, cv_x1 = 240;
+        slide_pack((uint32_t)old, slide.full ? 0u : G_OY);
+        if (old) {
+            slide_ink(ink);
+        } else {
+            uint32_t n[16], df = 0, all = 1;
+            slide_ink(n);
+            for (i = 0; i < 16u; i++)
+                df += ink[i] > n[i] ? ink[i] - n[i] : n[i] - ink[i], all += ink[i] + n[i];
+            slide.look = df * 12u < all;
+            if (!slide.full) {                          /* (the value's place) */
+                scr_drawn(0, Y_GRAPH, 240, G_OY);
+                cv_send(0, Y_GRAPH, G_OY, cv_px);
+            }
+        }
+        slide_page(0);
+        return;
+    }
+    if (slide.still)
+        return;
+    slide.x = slide_way(fm1_ms - slide.t1);
+    for (y = slide.full ? 0u : G_OY, h = slide.full ? 42u : 50u; y < H_GRAPH; y += h) {
+        cv_band(y, y + h > H_GRAPH ? H_GRAPH - y : h);
+        for (old = 1; old >= 0; old--) {
+            slide_page(old), slide_clip(0, 240);
+            if (cv_x1 > cv_x0 && !slide_unpack((uint32_t)old, slide.full ? 0 : G_OY))
+                graph_content();
+        }
+        cv_oy = 0;
+        cv_blit(0, Y_GRAPH + y);
+    }
+    slide_page(0);
+}
+#endif
 
 /* the UI's timers, once a frame whatever the screen (a message, the BPM highlight, an armed GO, the
  * white value of the knob just turned) */
@@ -1226,6 +1718,8 @@ UI_SMALL static void ui_timers(void)
         ui.msg_t--;
     if (ui.bpm_t)
         ui.bpm_t--;
+    if (TUGBOAT_SYNTH && ui.brw_t)
+        ui.brw_t--;
     if (ui.arm_t && !--ui.arm_t)
         ui.arm = 0;
     if (ui.hot_t)
@@ -1251,7 +1745,7 @@ static uint8_t vis_on, vis_shown_last, vis_name_t;   /* the visualiser (ui_vis.c
 #include "vg.c"                                         /* the logo's vectors */
 #include "ui_frame.c"                                   /* 26.1: the frame every screen shares */
 #endif
-UI_SMALL static void ui_draw(void)
+UI_SMALL static void ui_draw_all(void)
 {
 #if TUGBOAT_SYNTH
     fx_wake();
@@ -1309,7 +1803,7 @@ UI_SMALL static void ui_draw(void)
 #endif
     if (layer_shown) {                                  /* back to the page */
         layer_shown = 0;
-        lcd_fill(0, 0, 240, 240, C_BLACK);
+        scr_clear(0, 0, 240, 240);
         ui.force = 1;
     }
     if ((rec_wait || ft_on) && !ui.menu && !on_song_page()) {   /* armed / free take */
@@ -1320,7 +1814,7 @@ UI_SMALL static void ui_draw(void)
     }
     if (rec_shown) {                                    /* back to the page */
         rec_shown = 0;
-        lcd_fill(0, 0, 240, 240, C_BLACK);
+        scr_clear(0, 0, 240, 240);
         ui.force = 1;
     }
 #if FELUCCA_ARRANGER
@@ -1346,7 +1840,7 @@ UI_SMALL static void ui_draw(void)
     if (vis_shown_last) {                               /* back from it */
         vis_shown_last = 0;
         vis_on = 0;
-        lcd_fill(0, 0, 240, 240, C_BLACK);
+        scr_clear(0, 0, 240, 240);
         ui.force = 1;
     }
     if (!ui.home && cur_page()->scope == SC_TRK) {
@@ -1362,42 +1856,108 @@ UI_SMALL static void ui_draw(void)
         return;
     }
     cursor_fix();
-    if (ui.force)
-        draw_frame();
-    felucca_dbg.stage = 3;
 #if TUGBOAT_SYNTH
-    if (ui.home) {
+    if (ui.brw_t && scr_fast) {                         /* the list was open before: a new sound changes what it changes, not the whole screen */
+        static uint32_t open;
+        if (ui.force && open + 1u == ui.frame && scr_pp >= SCR_END)
+            ui.force = 0, ui.graph_sig = 0;
+        open = ui.frame;
+    }
+#endif
+    if (ui.force && scr_pp >= SCR_END)
+        draw_frame();
+    else if (ui.force)
+        scr_fill(0, H_HEAD, 240, 1, C_LINE);
+    felucca_dbg.stage = 3;
+    FT0;
+#if TUGBOAT_SYNTH
+    if (ui.brw_t) {
+        frame_head("", !ui.brw_eng ? "SOUNDS" : find_by == FB_SYNTH ? "SYNTHS" : find_by == FB_KIND ? "KINDS" : "MINE");
+    } else if (ui.home) {
         uint8_t id[4];
         const char *nm = "HOME";
-        home_groups(home_group(), id, &nm);
-        frame_head("", nm);                           /* (26.1: the knobs' group, SELECT) */
+        (void)id, (void)nm;
+        frame_head("", "HOME");
     }
     else
-        frame_head(FAM_NAME[cur_page()->fam % FAM_COUNT], page_name(cur_page()));
+        {
+        const char *b = FAM_NAME[cur_page()->fam % FAM_COUNT];
+        frame_head("", b[0] ? b : page_name(cur_page()));   /* the button; the page's name is in its tab */
+    }
 #else
     draw_head();
 #endif
     felucca_dbg.stage = 4;
-    draw_columns();
+    FT1(6);
+#if TUGBOAT_SYNTH
+    slide_tick();
+    if (scr_pp < SCR_END) {
+        if (scr_zone(Y_LABEL, Y_SEP_END - Y_LABEL))
+            cols_strip();
+    } else if (!slide.on)                               /* (sliding: below, once the tabs are on their way) */
+#endif
+        draw_columns();
     felucca_dbg.stage = 5;
-    draw_graph();
+#if TUGBOAT_SYNTH
+    if (!slide.on)
+#endif
+        draw_graph();
+    int find = TUGBOAT_SYNTH && ui.brw_t != 0;                           /* (before the timers: head, list and tabs change in one frame) */
     ui_timers();
     felucca_dbg.stage = 6;
 #if TUGBOAT_SYNTH
-    if (ui.home) {
+    {
+    FT0;
+    if (find) {                                       /* (the list: SELECT's tabs are how it is grouped) */
+        static const char *const T[FB_N] = {"SYNTH", "KIND", "MINE"};
+        const uint16_t ic[FB_N] = {ICON_KEYS, (uint16_t)kind_icon("BASS"), (uint16_t)kind_icon("FAV")};
+        frame_foot(find_tabs(), find_by, ic, T[find_by], "");
+    } else if (ui.home) {
         uint8_t id[4];
-        const char *a = "", *b = "";
-        uint32_t at = home_group(), n = home_groups(at + 1u, id, &b);
-        if (at)
-            home_groups(at - 1u, id, &a);
-        frame_foot(n, at, a, b, "");
+        const char *nm = "";
+        uint16_t ic[HG_MAX];
+        uint32_t g, n = home_groups(255u, id, &nm);
+        for (g = 0; g < n; g++) {                     /* (the engine's own groups: its icon, numbered) */
+            home_groups(g, id, &nm);
+            ic[g] = (uint16_t)(!g || str_eq(nm, "ENV") || str_eq(nm, "FX") ? tab_icon(nm)
+                                                                           : engine_icon(ENGINES[home_eng()]->name) + (uint32_t)('0' + g) * 256u);
+        }
+        home_groups(home_group(), id, &nm);
+        frame_foot(n, home_group(), ic, home_group() ? nm : "MAIN", "");
     } else {
         uint8_t idx[24];
         uint32_t at = 0, n = fam_pages(cur_page()->fam, idx, NELEM(idx), &at);
-        frame_foot(n, at, at && at < n ? page_name(&PAGES[idx[at - 1u]]) : "", at + 1u < n ? page_name(&PAGES[idx[at + 1u]]) : "", "");
+        frame_foot(n, at, page_tabs(idx, n), tab_name(cur_page()), "");
+    }
+    FT1(7);
+    }
+    if (slide.on) {
+        slide_draw();
+        if (slide.still == 1u)
+            draw_graph();
     }
 #else
     draw_foot();
 #endif
     ui.force = 0;
+}
+UI_SMALL static void ui_draw(void)
+{
+#if TUGBOAT_SYNTH
+    uint32_t forced;
+    scr_pp = scr_p;
+    if (scr_p < SCR_END) {                              /* the first screen rises from the dark (main.c); a slow frame does not make it jump */
+        uint32_t t = fm1_ms - scr_ms;
+        scr_ms = fm1_ms;
+        scr_p += (t > 20u ? 20u : t) * SCR_END / SCR_RISE + 1u;
+        scr_p = scr_p < SCR_END ? scr_p : SCR_END;
+        ui.force = 1;
+    }
+    forced = ui.force;
+    ui_draw_all();
+    tabs_tick(forced);
+#else
+    ui_draw_all();
+#endif
+    scr_end();
 }

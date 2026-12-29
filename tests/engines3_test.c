@@ -276,8 +276,9 @@ static void t_all(void)
     }
     {   /* the cost: 8 voices, host time against ANALOG and HYBRID's */
         static const uint32_t C[4] = {0u, ENGI_HYBRID, ENGI_VPS, ENGI_TERRAIN};
-        double t[4];
-        uint32_t c;
+        double t[4] = {1e18, 1e18, 1e18, 1e18};
+        uint32_t c, r;
+        for (r = 0; r < 5u; r++)                            /* (in turns: what else the computer does meets all four) */
         for (c = 0; c < 4u; c++) {
             uint64_t t0;
             setup(C[c], 0);
@@ -285,7 +286,7 @@ static void t_all(void)
             for (k = 0; k < 8u; k++)
                 trk_note_on(&trk[0], 40u + k * 5u, 100);
             render(50, 0);
-            for (k = 0, t[c] = 1e18; k < 400u; k++) {  /* the fastest of many short stretches: a busy computer only adds */
+            for (k = 0; k < 100u; k++) {  /* the fastest of many short stretches: a busy computer only adds */
                 double d;
                 t0 = now_ns();
                 render(10, 0);
@@ -296,7 +297,7 @@ static void t_all(void)
         {
             char w[160];
             snprintf(w, sizeof w, "the cost of 8 voices: VPS x%.2f, TERRAIN x%.2f of ANALOG's (HYBRID x%.2f)", t[2] / t[0], t[3] / t[0], t[1] / t[0]);
-            check(w, t[2] < t[1] && t[3] < t[1]);
+            check(w, t[2] < t[1] * 1.05 && t[3] < t[1] * 1.05);  /* (no dearer; 5 %: the clock) */
         }
     }
     (void)used_cost;

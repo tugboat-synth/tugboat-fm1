@@ -119,6 +119,16 @@ static void t_clock(void)
     song.g[G_SYNC] = 0;                                   /* INT: the transport from outside is not taken */
     um_byte(0xFA); frames(10);
     check(!song.playing, "SYNC INT: a START from the jack is ignored");
+    {   /* 26.1: MMC is a button: it works without SYNC, record too */
+        static const uint8_t M[3] = {2, 1, 6};
+        int is[3]; uint32_t i;
+        for (i = 0; i < 3u; i++) {
+            trs((const uint8_t[]){0xF0, 0x7F, 0x7F, 0x06, M[i], 0xF7}, 6); frames(10);
+            is[i] = i == 2u ? rec_wait != 0 : song.playing != 0;
+        }
+        check(is[0] && !is[1] && is[2], "SYNC INT: MMC play, stop and record from the jack work");
+        rec_toggle();
+    }
     transport_req = 2; frames(5);
 }
 

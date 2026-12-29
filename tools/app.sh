@@ -1,30 +1,41 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
 # The editor as a desktop app (app/, Tauri), with the website of the last build in it (tools/site.sh first).
-#   tools/app.sh [VERSION] [--install] [--drive]     -> build/app/Tugboat Editor.app   (Linux: build/app/tugboat-editor)
+#   tools/app.sh [VERSION] [--install] [--drive] [--both]     -> build/app/Tugboat Editor.app   (Linux, Windows: build/app/tugboat-editor)
 #   --install: into /Applications (macOS), in place of the one there. --drive: the test build (app/Cargo.toml)
-# Needs Rust and rsvg-convert (librsvg). Signed for this Mac only: it is for testing, not for others to download.
+#   --both: for Apple and Intel Macs. The downloads are made by .github/workflows/app.yml, not with this Mac's build
+# Needs Rust and rsvg-convert (librsvg), or the icons already in build/app. Not signed with a developer's certificate.
 set -e
 cd "$(dirname "$0")/.."
-VER=dev INSTALL=0 DRIVE=
+VER=dev INSTALL=0 DRIVE= BOTH=0
 for a in "$@"; do
-    case "$a" in --install) INSTALL=1 ;; --drive) DRIVE="--features drive" ;; *) VER="$a" ;; esac
+    case "$a" in --install) INSTALL=1 ;; --drive) DRIVE="--features drive" ;; --both) BOTH=1 ;; *) VER="$a" ;; esac
 done
 [ -f build/site/webapp/editor/index.html ] || { echo "app.sh: no website in build/site (tools/site.sh first)"; exit 1; }
-command -v rsvg-convert >/dev/null || { echo "app.sh: rsvg-convert is missing (brew install librsvg)"; exit 1; }
 OUT=build/app
+command -v rsvg-convert >/dev/null || [ -f $OUT/icon.ico ] || { echo "app.sh: rsvg-convert is missing (brew install librsvg)"; exit 1; }
 mkdir -p "$OUT"
 rm -rf "$OUT/site"
 cp -R build/site "$OUT/site"
-rm -f "$OUT/site/webapp/editor/t.html"
-rsvg-convert -w 512 -h 512 assets/brand/icon.svg -o "$OUT/icon.png"
+rm -rf "$OUT/site/webapp/editor/t.html" "$OUT/site/webapp/editor/tugboat-editor.html" "$OUT/site/webapp/installer" "$OUT/site/index.html"   # (the editor only)
+if command -v rsvg-convert >/dev/null; then
+    rsvg-convert -w 512 -h 512 assets/brand/icon.svg -o "$OUT/icon.png"
+    python3 tools/app_ico.py assets/brand/icon.svg "$OUT/icon.ico"
+fi
 touch app/src/main.rs                                # (the pages are read when it compiles)
-TUGBOAT_VERSION="$VER" cargo build --release --locked --manifest-path app/Cargo.toml --target-dir "$OUT/target" $DRIVE
+[ $BOTH = 1 ] || TUGBOAT_VERSION="$VER" cargo build --release --locked --manifest-path app/Cargo.toml --target-dir "$OUT/target" $DRIVE
 BIN="$OUT/target/release/tugboat-editor"
-if [ "$(uname)" != Darwin ]; then
-    cp "$BIN" "$OUT/tugboat-editor"
-    echo "app: $OUT/tugboat-editor"
-    exit 0
+case "$(uname)" in
+    Darwin) ;;
+    MINGW* | MSYS*) cp "$BIN.exe" "$OUT/"; echo "app: $OUT/tugboat-editor.exe"; exit 0 ;;
+    *) cp "$BIN" "$OUT/tugboat-editor"; echo "app: $OUT/tugboat-editor"; exit 0 ;;
+esac
+if [ $BOTH = 1 ]; then
+    for t in aarch64-apple-darwin x86_64-apple-darwin; do
+        TUGBOAT_VERSION="$VER" cargo build --release --locked --manifest-path app/Cargo.toml --target-dir "$OUT/target" --target $t $DRIVE
+    done
+    lipo -create "$OUT"/target/*-apple-darwin/release/tugboat-editor -output "$OUT/both"
+    BIN="$OUT/both"
 fi
 APP="$OUT/Tugboat Editor.app"
 rm -rf "$APP" "$OUT/icon.iconset"

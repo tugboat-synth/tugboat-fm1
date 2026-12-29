@@ -54,8 +54,8 @@ static const void *host_mod_ptr(uint32_t a)
 #endif
 static uint16_t screen[240*240];
 static void lcd_sync(void) {}
-static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
-{ uint32_t i,j; assert(x+w<=240 && y+h<=240); for(j=0;j<h;j++) for(i=0;i<w;i++) screen[(y+j)*240+x+i]=p[j*w+i]; }
+static int lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
+{ uint32_t i,j; assert(x+w<=240 && y+h<=240); for(j=0;j<h;j++) for(i=0;i<w;i++) screen[(y+j)*240+x+i]=p[j*w+i]; return 1; }
 #include "../firmware/src/gfx.c"
 static void lcd_fill(uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint16_t c)
 { uint32_t i,j; assert(x+w<=240&&y+h<=240); for(j=0;j<h;j++)for(i=0;i<w;i++)screen[(y+j)*240+x+i]=swap16(c); }
@@ -65,6 +65,7 @@ static uint32_t fm1_ticks(void) { return fm1_ms * 1000u * 24u; }
 static int32_t fm1_enc_take(uint32_t e) { int32_t s = encs[e]; encs[e] = 0; return s; }
 static uint8_t fm1_led[16], fm1_led_dim[16], fm1_led_bg[16];
 static volatile uint16_t fm1_led_bg_ns;
+static void fm1_led_level(uint32_t p, uint32_t r, uint32_t level) { (void)p; (void)r; (void)level; }
 #define FM1_NCOL 16u
 static const int8_t FM1_KEYMAP[5][16];
 static void fm1_led_key(uint32_t id, int on) { (void)id; (void)on; }
@@ -300,6 +301,8 @@ static int params_check(char *why, size_t nw)
                 continue;                                   /* (the drum track has no engine values) */
             if (k != TRK_DRUM && i >= P_E0 && t->engine != t->eng_req)
                 continue;                                   /* (an engine switch fading: the values are the next one's) */
+            if (k != TRK_DRUM && i >= P_E0 && mod_missing(t->eng_req))
+                continue;                                   /* (its synth is not in: kept as they came, clamped when it is) */
             if (desc_clamp(d, t->p[i]) != t->p[i]) {                /* (the organ's own bars count) */
                 snprintf(why, nw, "trk %u p[%u] (%s) = %d outside %d..%d (eng %u)", k, i, d->label, t->p[i], d->min, d->max,
                          t->eng_req);

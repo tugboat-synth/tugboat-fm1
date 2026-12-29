@@ -6,6 +6,7 @@
  *                 is whole bars at that tempo.
  *                 a loop: layers on top of it, until REC again. Every time is a layer.
  *   PLAY          the loop starts from its top / stops
+ *   the pads, and MULTI's layer: what plays their channels is in the loop too, for them (LP_PAD, LP_PART)
  *   undo / redo   the last layer; a cleared loop comes back whole
  * loop_store.c keeps the loop over a power-off.
  * Included by seq.c (the audio side runs lp_block once a block); the UI reads, and asks through the functions at the end.
@@ -16,11 +17,16 @@
 #define LP_LAYERS 16u                        /* (the last one takes what comes after) */
 #define LP_MAXBARS 16u
 #define LP_ACT 16u
+#define LP_PART 0x80u                        /* in a note: the MULTI layer plays it (trk[1]), not the instrument */
+#define LP_PAD 0x100u                        /* .. the pads (trk[2]) */
+#define LP_OTHER (LP_PART | LP_PAD)
 #define LP_OPEN 0xFFFFu                      /* its key is still down */
 typedef struct {
     uint16_t t, d;                           /* start and length, in ticks */
     uint16_t born;                           /* recorded at (lp_clock) */
-    uint8_t note, vel, lay, fresh;           /* fresh: heard live just now, not again before the next time round */
+    uint8_t note, vel, lay;
+    uint8_t fresh : 1, own : 1, pad : 1;     /* pad: LP_PAD (lp_key); fresh: heard live just now, not again before the next time round; own: from
+                                              * the FM-1's own keys (voice.c own_key) */
 } lp_ev_t;
 static lp_ev_t lp_ev[LP_MAX];
 static volatile uint32_t lp_cnt;             /* events, the undone layers' too */
@@ -33,9 +39,14 @@ static volatile uint8_t lp_change;           /* undo, redo, clear: end what the 
 static volatile uint32_t lp_ms;              /* when the last layer was played (undo: the loop or the sound) */
 static uint8_t lp_dub;                       /* this overdub has its layer already */
 static uint32_t lp_a0, lp_last;              /* the clock at the loop's top; the last tick played */
-static struct { uint8_t note, on; uint16_t left; } lp_act[LP_ACT];
+static struct { uint16_t note, left; uint8_t on; } lp_act[LP_ACT];
+static uint32_t lp_key(const lp_ev_t *e) { return e->note | (e->pad ? LP_PAD : 0u); }
 static int16_t lp_level = 127, lp_quant;     /* the LOOP page: LEVEL; QUANT (LP_Q) */
 static const uint8_t LP_Q[] = {0, 96, 64, 48, 32, 24};   /* OFF 1/8 8T 1/16 16T 1/32 */
+
+static uint32_t lay_live[2][4];              /* the notes held now on the layer's channel, on the pads' */
+static int lay_has(uint32_t note) { return (lay_live[note & LP_PAD ? 1 : 0][(note >> 5) & 3u] >> (note & 31u)) & 1u; }
+static track_t *lp_trk(uint32_t note) { return &trk[note & LP_PAD ? 2 : 1]; }
 
 static int lp_empty(void) { return !lp_n; }
 static uint32_t lp_clock(void) { return clk_beat * LP_TPB + clk_pos * LP_TPB / BEAT_U; }
@@ -56,6 +67,11 @@ static void lp_off(track_t *t, uint32_t i)
     lp_act[i].on = 0;
     if (lp_has(n))
         return;
+    if (n & LP_OTHER) {
+        if (!lay_has(n))
+            trk_note_off1(lp_trk(n), n & 127u);
+        return;
+    }
     if (!live_has(t, n))                     /* (a note a player holds goes on) */
         trk_note_off(t, n);
     seq_out_off(t, n);
@@ -69,11 +85,11 @@ static void lp_release(track_t *t)
 }
 static void lp_play(track_t *t, const lp_ev_t *e)
 {
-    uint32_t i, k = 0, vel = (uint32_t)e->vel * (uint32_t)lp_level / 127u;
-    if (!vel || live_has(t, e->note))
+    uint32_t i, k = 0, vel = (uint32_t)e->vel * (uint32_t)lp_level / 127u, note = lp_key(e);
+    if (!vel || (note & LP_OTHER ? !(note & LP_PAD ? pads_on() : layer_multi()) || lay_has(note) : live_has(t, note)))   /* (off: their notes rest) */
         return;
     for (i = 0; i < LP_ACT; i++) {           /* the same note again, a free place, or the one that ends first */
-        if (lp_act[i].on && lp_act[i].note == e->note) {
+        if (lp_act[i].on && lp_act[i].note == note) {
             k = i;
             break;
         }
@@ -82,10 +98,16 @@ static void lp_play(track_t *t, const lp_ev_t *e)
     }
     if (lp_act[k].on)
         lp_off(t, k);
-    lp_act[k].note = e->note;
+    lp_act[k].note = (uint16_t)note;
     lp_act[k].left = e->d;
     lp_act[k].on = 1;
+    if (note & LP_OTHER) {
+        trk_note_on1(lp_trk(note), note & 127u, vel);
+        return;
+    }
+    own_key = e->own;
     trk_note_on(t, e->note, vel);
+    own_key = 0;
     seq_out_on(t, e->note, vel);
 }
 
@@ -139,6 +161,8 @@ static void lp_note_on(uint32_t note, uint32_t vel)
     e->vel = (uint8_t)(vel ? vel : 1u);
     e->lay = (uint8_t)(lp_n - 1u);
     e->fresh = 1;
+    e->pad = (note & LP_PAD) != 0u;
+    e->own = own_key && !(note & LP_OTHER);
     lp_cnt++;
 }
 static void lp_end(lp_ev_t *e, uint32_t c)   /* its key came up at c */
@@ -152,7 +176,7 @@ static void lp_note_off(uint32_t note)
 {
     uint32_t i = lp_cnt, c = ft_on ? ft_t : lp_clock();
     while (i--)
-        if (lp_ev[i].d == LP_OPEN && lp_ev[i].note == note)
+        if (lp_ev[i].d == LP_OPEN && lp_key(&lp_ev[i]) == note)
             lp_end(&lp_ev[i], c);
 }
 static void lp_end_all(uint32_t c)
@@ -188,7 +212,7 @@ static void lp_drop(void)                    /* a take that was no loop */
 /* the take on the clock ends: whole bars, the nearest (REC a little late or early: the same loop) */
 static void lp_close_bars(uint32_t c)
 {
-    uint32_t i, T = c - lp_a0, bars = (T + LP_BAR / 2u) / LP_BAR;
+    uint32_t i, T = (int32_t)(c - lp_a0) > 0 ? c - lp_a0 : 0u, bars = (T + LP_BAR / 2u) / LP_BAR;   /* (0: before its first bar) */
     bars = bars < 1u ? 1u : bars > LP_MAXBARS ? LP_MAXBARS : bars;
     lp_end_all(c);
     lp_len = bars * LP_BAR;
@@ -227,7 +251,7 @@ static void lp_block(track_t *t)
     if (!song.playing)
         return;
     c = lp_clock();
-    if (lp_first && (!song.rec || c - lp_a0 >= LP_MAXBARS * LP_BAR)) {
+    if (lp_first && (!song.rec || (int32_t)(c - lp_a0) >= (int32_t)(LP_MAXBARS * LP_BAR)))   /* (the first note a little early: its bar is still to come) */ {
         lp_close_bars(c);
         song.rec = 0;
     } else if (!song.rec && lp_dub) {        /* REC again: the layer is done */
@@ -241,7 +265,7 @@ static void lp_block(track_t *t)
     if (c - lp_last > LP_TPB)                /* (a start, a jump of the clock) */
         lp_last = c - 1u;
     for (a = lp_last + 1u; (int32_t)(c - a) >= 0; a++) {
-        uint32_t pos = (a - lp_a0) % lp_len, from;
+        uint32_t pos = (a + lp_len - lp_a0 % lp_len) % lp_len, from;
         for (i = 0; i < LP_ACT; i++)
             if (lp_act[i].on && !--lp_act[i].left)
                 lp_off(t, i);

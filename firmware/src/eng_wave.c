@@ -77,7 +77,10 @@ static const int16_t (*wt_spec(uint32_t table, uint32_t f))[2]
  * slower; the same samples within a step): X[h + 1] = (a - i b) / 2, X[N - h - 1] its conjugate, x = IFFT(X), in
  * Q8 (int32, the twiddles Q30, 64-bit products: the int16 copies as the additive sum made them, within a step or two). A missing user table builds
  * silence. ~0.3 ms a frame on the FM-1 (an estimate) */
-static int32_t wt_fr[1024] __attribute__((section(".pool"))), wt_fi[1024] __attribute__((section(".pool")));
+static int32_t wt_f[2][1024] __attribute__((section(".lowram")));   /* scratch while a frame is built (wt_used counts them); the screens' too (ui_draw.c slide) */
+#define wt_fr wt_f[0]
+#define wt_fi wt_f[1]
+static uint32_t wt_used;
 static const int32_t WT_QSIN[257] = {   /* sin(pi / 2 x i / 256), Q30: the FFT's twiddles (Q15 ones add noise) */
     0, 6588356, 13176464, 19764076, 26350943, 32936819, 39521455, 46104602,
     52686014, 59265442, 65842639, 72417357, 78989349, 85558366, 92124163, 98686491,
@@ -192,6 +195,7 @@ static void wt_service(void)
         wt_next = 0;
     }
     for (k = 0; k < 4u && wt_building >= 0; k++) {
+        wt_used++;
         wt_build_frame((uint32_t)wt_building, wt_next);
         if (++wt_next >= WT_NF) {
             wt_have = wt_building;
@@ -224,22 +228,42 @@ static inline uint32_t wt_level(uint32_t inc)
 /* one oscillator of the table into acc[] (+=, at g Q15): frames fi, fi + 1 crossfaded by fr (per sample, Q8), then
  * read between its points with a 4-point cubic (Hermite / Catmull-Rom): with eight points a harmonic its images stay
  * under the table's own band limit (linear interpolation's were ~-45 dB) */
+static inline int32_t wt_cubic(int32_t x0, int32_t x1, int32_t x2, int32_t x3, int32_t t)
+{
+    int32_t c1 = (x2 - x0) >> 1, c2 = x0 - ((5 * x1) >> 1) + 2 * x2 - (x3 >> 1), c3 = ((x3 - x0) >> 1) + ((3 * (x1 - x2)) >> 1);
+    int32_t y = (int32_t)(((((int64_t)c3 * t >> 15) + c2) * t >> 15) + c1);
+    return x1 + (int32_t)(((int64_t)y * t) >> 15);
+}
+#define WT_X(k) (a[k] + (((b[k] - a[k]) * fr) >> 8))
 static void wave_osc(int32_t *acc, uint32_t n, uint32_t *php, uint32_t inc, const int32_t *pos, int32_t g)
 {
     uint32_t l = wt_level(inc), N = 1024u >> l, sh = 22u + l, i, ph = *php;   /* index = ph >> (32 - log2 N) */
     uint32_t off = WT_OFF[l], mask = N - 1u;
+    if (n && pos[0] == pos[n - 1u]) {                  /* (POS still, the usual case: its two frames looked up once, and */
+        int32_t fi = pos[0] >> 8, fr = pos[0] & 255;   /* on a frame there is only the one) */
+        const int16_t *a = &wt_mip[fi][off], *b = &wt_mip[fi < (int32_t)WT_NF - 1 ? fi + 1 : fi][off];
+        if (!fr) {
+            EACH4(i, n, {
+                uint32_t k = ph >> sh; int32_t t = (int32_t)((ph >> (sh - 15u)) & 0x7FFFu);
+                acc[i] += mulq15(wt_cubic(a[(k - 1u) & mask], a[k], a[(k + 1u) & mask], a[(k + 2u) & mask], t), g); ph += inc;
+            })
+        } else {
+            EACH4(i, n, {
+                uint32_t k = ph >> sh; int32_t t = (int32_t)((ph >> (sh - 15u)) & 0x7FFFu);
+                uint32_t k0 = (k - 1u) & mask; uint32_t k2 = (k + 1u) & mask; uint32_t k3 = (k + 2u) & mask;
+                acc[i] += mulq15(wt_cubic(WT_X(k0), WT_X(k), WT_X(k2), WT_X(k3), t), g); ph += inc;
+            })
+        }
+        *php = ph;
+        return;
+    }
     for (i = 0; i < n; i++, ph += inc) {
         int32_t pq = pos[i], fi = pq >> 8, fr = pq & 255;
         uint32_t k = ph >> sh;
         int32_t t = (int32_t)((ph >> (sh - 15u)) & 0x7FFFu);       /* Q15 between point k and k + 1 */
         const int16_t *a = &wt_mip[fi][off], *b = &wt_mip[fi < (int32_t)WT_NF - 1 ? fi + 1 : fi][off];
         uint32_t k0 = (k - 1u) & mask, k2 = (k + 1u) & mask, k3 = (k + 2u) & mask;
-        int32_t x0 = a[k0] + (((b[k0] - a[k0]) * fr) >> 8), x1 = a[k] + (((b[k] - a[k]) * fr) >> 8);
-        int32_t x2 = a[k2] + (((b[k2] - a[k2]) * fr) >> 8), x3 = a[k3] + (((b[k3] - a[k3]) * fr) >> 8);
-        int32_t c1 = (x2 - x0) >> 1, c2 = x0 - ((5 * x1) >> 1) + 2 * x2 - (x3 >> 1), c3 = ((x3 - x0) >> 1) + ((3 * (x1 - x2)) >> 1);
-        int32_t y = (int32_t)(((((int64_t)c3 * t >> 15) + c2) * t >> 15) + c1);
-        y = x1 + (int32_t)(((int64_t)y * t) >> 15);
-        acc[i] += mulq15(y, g);
+        acc[i] += mulq15(wt_cubic(WT_X(k0), WT_X(k), WT_X(k2), WT_X(k3), t), g);
     }
     *php = ph;
 }
@@ -316,39 +340,16 @@ static const preset_t WAVE_PRESETS[] = {
      XP(P_ED_SHP + 1, 60, P_LRATE + 1, 30, P_LD_SHP + 1, 20)},
     {"PPG PAD", {11, 30, 10, 30, 118, 10, 0, 40}, {80, 100, 115, 95}, 0, 0, FX(0, 40, 20, 60),
      XP(P_LRATE + 1, 22, P_LD_SHP + 1, 40)},
-    {"VOCAL WT", {4, 0, 6, 0, 110, 10, 0, 64}, {20, 90, 115, 60}, 0, 0, FX(0, 30, 20, 45),
-     XP(P_LRATE + 1, 18, P_LD_SHP + 1, 63)},
     {"SYNC BASS", {6, 20, 0, 60, 80, 30, 30, 64}, {0, 70, 80, 30}, 20, 1, FX(10, 0, 0, 6),
      XP(P_ED_SHP + 1, 50, P_TRANS + 1, -12, P_GLIDE + 1, 24)},
     {"FM GROWL", {7, 30, 0, 40, 85, 40, 40, 64}, {0, 70, 90, 30}, 0, 1, FX(20, 0, 0, 4),
      XP(P_LRATE + 1, 70, P_LD_SHP + 1, 50, P_TRANS + 1, -12)},
     {"DIGI BELL", {12, 60, 0, 0, 120, 0, 0, 64}, {0, 100, 0, 90}, 0, 0, FX(0, 20, 30, 50), XP(P_ED_SHP + 1, -50)},
-    {"RESO SWP", {5, 0, 7, 0, 110, 10, 0, 64}, {0, 90, 100, 60}, 0, 0, FX(0, 20, 30, 40), XP(P_ED_SHP + 1, 63)},
-    {"FOLD LEAD", {9, 20, 6, 0, 100, 20, 20, 64}, {2, 70, 110, 40}, 0, 1, FX(0, 0, 26, 24),
-     XP(P_LRATE + 1, 60, P_LD_SHP + 1, 30, P_GLIDE + 1, 30)},
-    {"CZ WAVE", {10, 50, 0, 0, 110, 0, 0, 64}, {0, 90, 60, 50}, 0, 0, FX(0, 20, 10, 30), XP(P_ED_SHP + 1, -40)},
-    {"CHIP WT", {14, 0, 0, 0, 127, 0, 0, 64}, {0, 60, 100, 20}, 0, 1, FX(0, 0, 20, 10),
-     XP(P_LRATE + 1, 96, P_LD_SHP + 1, 40)},
-    {"ORGAN WT", {13, 64, 0, 30, 120, 0, 10, 64}, {0, 30, 127, 20}, 0, 0, FX(0, 40, 0, 30)},
-    {"HARMONICS", {2, 0, 5, 0, 120, 0, 0, 64}, {30, 90, 115, 80}, 0, 0, FX(0, 30, 20, 60), XP(P_ED_SHP + 1, 63)},
-    {"COMB PAD", {15, 20, 12, 0, 100, 10, 0, 40}, {70, 100, 115, 95}, 0, 0, FX(0, 50, 20, 70),
-     XP(P_LRATE + 1, 14, P_LD_SHP + 1, 60)},
-    {"PWM STR", {1, 30, 9, 0, 90, 10, 0, 40}, {60, 100, 120, 90}, 0, 0, FX(0, 60, 0, 55),
-     XP(P_LRATE + 1, 30, P_LD_SHP + 1, 40)},
     {"USER WT", {16, 0, 0, 0, 110, 10, 0, 64}, {0, 80, 110, 40}, 0, 0, FX(0, 10, 10, 20)},
     /* Tugboat 0.3 */
-    {"WT BASS", {0, 60, 0, 80, 60, 30, 20, 64}, {0, 70, 80, 20}, 20, 1, FX(0, 0, 0, 5), XP(P_TRANS + 1, -12)},
     {"VOCAL PAD", {4, 40, 10, 20, 100, 10, 0, 40}, {80, 100, 115, 95}, 0, 0, FX(0, 40, 20, 60), XP(P_LRATE + 1, 20, P_LD_SHP + 1, 40)},
-    {"ODD LEAD", {3, 50, 6, 0, 110, 20, 10, 64}, {2, 70, 110, 40}, 0, 1, FX(0, 10, 26, 24), XP(P_GLIDE + 1, 30, P_MWDST + 1, MD_VIB)},
-    {"FM BELLS", {8, 30, 0, 0, 120, 0, 0, 64}, {0, 100, 0, 90}, 0, 0, FX(0, 10, 30, 50), XP(P_ED_SHP + 1, -40)},
-    {"PD KEYS", {10, 60, 0, 0, 110, 0, 0, 64}, {0, 86, 40, 60}, 0, 0, FX(0, 30, 10, 30), XP(P_ED_SHP + 1, -30)},
-    {"DIGI PAD", {11, 20, 12, 0, 100, 10, 0, 40}, {70, 100, 115, 95}, 0, 0, FX(0, 40, 20, 60), XP(P_LRATE + 1, 26, P_LD_SHP + 1, 50)},
-    {"CHIP BASS", {14, 40, 0, 60, 127, 0, 0, 64}, {0, 60, 90, 20}, 0, 1, FX(0, 0, 0, 5), XP(P_TRANS + 1, -12)},
-    {"WT ORGAN2", {13, 90, 4, 30, 120, 0, 10, 64}, {0, 40, 127, 20}, 0, 0, FX(0, 40, 0, 30)},
     {"SYNC SCREAM", {6, 10, 0, 0, 110, 40, 40, 64}, {2, 70, 110, 40}, 0, 1, FX(10, 10, 26, 24), XP(P_ED_SHP + 1, 40, P_GLIDE + 1, 30)},
-    {"COMB BELL", {15, 80, 0, 0, 120, 0, 0, 64}, {0, 100, 0, 90}, 0, 0, FX(0, 10, 30, 60), XP(P_ED_SHP + 1, -30)},
-    {"WT SUPER", {0, 90, 10, 0, 110, 10, 0, 64}, {2, 80, 110, 50}, 0, 0, FX(0, 30, 20, 40), XP(P_VOICE + 1, V_PUNI2, P_DETUNE + 1, 60)},
-    {"HARM PAD", {2, 40, 8, 30, 110, 0, 0, 40}, {70, 100, 120, 95}, 0, 0, FX(0, 40, 20, 60), XP(P_LRATE + 1, 20, P_LD_SHP + 1, 30)},
+    {"UNIVERSE", {4, 20, 12, 40, 108, 14, 0, 40}, {66, 100, 118, 104}, 8, 0, FX(0, 40, 20, 80), XP(P_ED_SHP + 1, 30, P_LRATE + 1, 14, P_LD_SHP + 1, 50, P_VINT + 1, 30)},
 };
 
 /* (after Tugboat 1.2) UNISON (voice.c unison_spread): oscillators 1, 2 (DTN cents up) and the sub moved by r

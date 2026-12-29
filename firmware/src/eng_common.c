@@ -139,13 +139,20 @@ static uint32_t hy_saw_add(int32_t *y, uint32_t n, uint32_t ph, uint32_t inc)   
     HY_RUNS(HY_NEAR(ph, inc), ph, *y += hy_saw(ph, inc), *y += (int32_t)(ph >> 16) - 32768)
     return ph;
 }
+#ifdef MOD_SHARED                                /* (a module: the base's, module.h) */
+#define hy_saw_run MODH->saw
+#else
 static uint32_t hy_saw_run(int32_t *y, uint32_t n, uint32_t ph, uint32_t inc)   /* y = saw */
 {
     int32_t *end = y + n;
     HY_RUNS(HY_NEAR(ph, inc), ph, *y = hy_saw(ph, inc), *y = (int32_t)(ph >> 16) - 32768)
     return ph;
 }
+#endif
 /* y = a pulse, two saws pw apart: the next wrap is the one of the higher phase */
+#ifdef MOD_SHARED                                /* (a module: the base's, module.h) */
+#define hy_pulse_run MODH->pulse
+#else
 static uint32_t hy_pulse_run(int32_t *y, uint32_t n, uint32_t ph, uint32_t inc, uint32_t pw)
 {
     int32_t *end = y + n;
@@ -153,6 +160,7 @@ static uint32_t hy_pulse_run(int32_t *y, uint32_t n, uint32_t ph, uint32_t inc, 
             *y = (hy_saw(ph, inc) - hy_saw(ph + pw, inc)) >> 1, *y = ((int32_t)(ph >> 16) - (int32_t)((ph + pw) >> 16)) >> 1)
     return ph;
 }
+#endif
 /* a saw towards a square by x (Q15). In a run the square is flat: c */
 static inline int32_t hy_sawsq(uint32_t ph, uint32_t inc, int32_t x)
 {

@@ -8,12 +8,13 @@
 #define PRESET_NONE 0xFEu       /* track_t.preset: a sound that is no factory preset (0xFF is taken: project.c) */
 #if TUGBOAT_SYNTH
 static const uint8_t ENG_ORDER[] = {
-    0, ENGI_HYBRID, ENGI_JUNO, 6, ENGI_ACID, ENGI_STRINGS,              /* analog */
-    ENGI_FM6, ENGI_FMX, 1, 2,                                           /* FM */
+    0, ENGI_HYBRID, ENGI_JUNO, ENGI_FIVE, ENGI_OBIE, ENGI_BLADE, ENGI_SUPER, 6, ENGI_MONO1, ENGI_PHAT, ENGI_ACID, ENGI_STRINGS,   /* analog */
+    ENGI_GRAND, ENGI_TINES, ENGI_CLAVI, ENGI_TAPES, ENGI_MALLET, ENGI_PIPES, 7,      /* keys and organs */
+    ENGI_FM6, ENGI_FMX, 1, 2, ENGI_LINEAR,                              /* FM, digital */
     ENGI_WAVE, ENGI_WSEQ, ENGI_VECTOR, ENGI_VPS, ENGI_TERRAIN, ENGI_MACRO,   /* waves */
-    7, ENGI_PHYS, 5, 4, ENGI_GRAIN, ENGI_NOISE, 3,                      /* organ, strings, voice, samples .. */
+    ENGI_PHYS, 5, 4, ENGI_GRAIN, ENGI_NOISE, 3, ENGI_DRUMS,             /* strings, voice, samples .. drums */
 #if FELUCCA_MODULES
-    ENGI_MOD, ENGI_MOD + 1u, ENGI_MOD + 2u, ENGI_MOD + 3u,
+    37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
 #endif
 };
 _Static_assert(NELEM(ENG_ORDER) == NENGINES, "every engine once");

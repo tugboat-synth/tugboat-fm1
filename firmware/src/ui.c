@@ -20,6 +20,7 @@ static uint32_t up_count(void);
 static uint32_t up_nth(uint32_t n);
 static uint32_t up_rank(uint32_t slot);
 static void up_name(uint32_t k, char *b);
+static uint32_t up_engine(uint32_t k);
 static void up_slot_label(char *b, uint32_t k);
 static void up_ui(uint32_t op, uint32_t k);
 UI_SMALL static uint32_t user_of(const track_t *t)    /* user preset slot its sound came from, UP_SLOTS = none */
@@ -36,15 +37,30 @@ static uint8_t sync_reload;                  /* engine / preset / project / user
 /* Terminus 8x16 (S) and 16x32 (L) */
 #define Y_HEAD 0
 #define H_HEAD 20
+#if TUGBOAT_SYNTH                      /* (26.1: the button's pages as icons; a picture between name and value, ui_knob.c; the foot is one row) */
+#define Y_TABS (H_HEAD + 1)
+#define H_TABS 15
+#define Y_LABEL 37
+#define Y_PIC 54
+#define Y_VALUE 79
+#define Y_SEP_END 96
+#define Y_GRAPH 98
+#else
 #define Y_LABEL 26
 #define Y_VALUE 44
-#define Y_GAUGE 64
 #define Y_SEP_END 70
 #define Y_GRAPH 74
+#endif
+#define Y_GAUGE 64
 #define H_GRAPH 124
 #define G_OY 24                       /* graphs draw in the lower 100 px; the focus readout sits on top */
+#if TUGBOAT_SYNTH
+#define Y_FOOT 222
+#define H_FOOT 18
+#else
 #define Y_FOOT 202
 #define H_FOOT 38
+#endif
 
 static struct {
     uint8_t home;
@@ -63,6 +79,7 @@ static struct {
     uint32_t menu_sig, home_t0;  /* HOME press time (btn_hold) */
     uint8_t force;               /* full redraw pending */
     uint8_t msg_t;               /* transient message frames */
+    uint8_t vol_t;               /* frames the volume follows closely after a turn */
     uint8_t bpm_t;               /* frames the BPM stays highlighted after a SELECT turn */
     uint8_t arm, arm_t;          /* destructive action armed: param id, frames left to confirm */
     uint32_t rec_t0;             /* REC press time (btn_hold) */
@@ -87,7 +104,9 @@ static struct {
     char msg[24];
     uint32_t enc_t[NE];
     /* drawn-state cache */
-    char col[4][32];
+    uint8_t brw_t;                               /* frames the list of sounds (PRESETS) or synths (ALGORITHM) still shows, any page */
+    uint8_t brw_eng;                             /* 1: the synths */
+    char col[4][36];
     char focus_l[8], focus_v[8], focus_u[8];   /* the touched column, shown large */
     char big_l[4][8], big_v[4][10], big_u[4][8];   /* the four columns, for the big values (2.4: pages without a graph) */
     uint16_t big_c[4];
@@ -129,6 +148,7 @@ UI_SMALL static void page_entered(void)
     ui.entry_open = 0;
     ui.hot_col = TUGBOAT_SYNTH ? 0 : ui.hot_col;
     ui.alg_t = 0;
+    ui.brw_t = 0;                                /* (another page: the finder is closed) */
     ui.hot_t = 0;                                /* the white value / focus box was the old page's */
     ui.force = 1;
 }
@@ -670,179 +690,9 @@ UI_SMALL static void select_engine(uint32_t e)
 /* the factory presets as one list by kind (basses, keys, organs, pads, leads, plucks and bells, stabs,
  * the rest), then the used user presets: the PRESETS knob and the PRESETS page browse it. By name: an
  * engine's preset table may change order; tests/ui_pages_test.c checks every preset is here once */
-enum { BK_BASS, BK_KEYS, BK_ORGAN, BK_PAD, BK_LEAD, BK_PLUCK, BK_STAB, BK_FX };
-static const char *const BANK_KIND[] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX"};
-/* the sample-based factory sounds (SAMPLE 4, GRAIN 8): not in the Tugboat synth, which has no built-in samples */
-#if TUGBOAT_SYNTH
-#define BK_SMP(k, e, n)
-#else
-#define BK_SMP(k, e, n) {k, e, n},
-#endif
-static const struct { uint8_t kind, e; const char *name; } BANK[] = {
-    {BK_BASS, ENGI_HYBRID, "ACID"}, {BK_BASS, ENGI_HYBRID, "WOBBLE"}, {BK_BASS, ENGI_HYBRID, "REESE"}, {BK_BASS, ENGI_HYBRID, "FOLD BASS"},
-    {BK_BASS, ENGI_HYBRID, "808 SUB"},
-    {BK_BASS, 0, "808 BOOM"}, {BK_BASS, 0, "808 DIRTY"}, {BK_BASS, 0, "808 SLIDE"}, {BK_BASS, 0, "SUB BASS"},
-    {BK_BASS, 0, "PLUGG BASS"}, {BK_BASS, 0, "REESE"}, {BK_BASS, 0, "WOBBLE"}, {BK_BASS, 0, "ACID 303"},
-    {BK_BASS, 1, "FM BASS"}, {BK_BASS, 2, "CZ BASS"}, {BK_BASS, 6, "FAT BASS"}, {BK_BASS, 0, "FUNK BASS"},
-    {BK_BASS, 5, "WOW BASS"}, {BK_BASS, 3, "GB BASS"}, BK_SMP(BK_BASS, 4, "UP BASS") BK_SMP(BK_BASS, 4, "DEEP BASS")
-    {BK_BASS, ENGI_FM6, "ROUND BASS"}, {BK_BASS, 1, "BASS GTR"}, {BK_BASS, 0, "MONO BASS"},
-    {BK_BASS, ENGI_PHYS, "PLUCK BASS"}, {BK_BASS, 3, "NES BASS"}, {BK_BASS, 0, "SAW BASS"},
-    {BK_KEYS, ENGI_HYBRID, "FM KEYS"}, {BK_KEYS, 1, "RHODES"}, {BK_KEYS, 1, "DX RHODES"}, {BK_KEYS, 1, "WURLI"}, {BK_KEYS, 1, "M1 PIANO"},
-    {BK_KEYS, 1, "AFRO KEYS"}, BK_SMP(BK_KEYS, 4, "GRAND PNO") BK_SMP(BK_KEYS, 4, "DUSTY PNO") BK_SMP(BK_KEYS, 4, "LOFI KEYS")
-    {BK_KEYS, 2, "SOFT KEYS"}, {BK_KEYS, 1, "CLAV"}, {BK_KEYS, ENGI_FM6, "TINE EP"}, {BK_KEYS, 1, "FM GRAND"},
-    {BK_ORGAN, 7, "SOUL ORGAN"}, {BK_ORGAN, 7, "GOSPEL"}, {BK_ORGAN, 7, "JAZZ ORGAN"},
-    {BK_ORGAN, 7, "DIRTY B3"}, {BK_ORGAN, 7, "HOUSE ORGN"}, {BK_ORGAN, ENGI_FM6, "DRAWBARS"},
-    {BK_ORGAN, 6, "ACCORDION"}, {BK_ORGAN, 7, "ROCK ORGAN"}, {BK_ORGAN, 7, "CHAPEL"},
-    {BK_ORGAN, 7, "REGGAE ORG"}, {BK_PAD, ENGI_HYBRID, "TUGBOAT"},
-    {BK_PAD, ENGI_HYBRID, "POLY PAD"}, {BK_PAD, ENGI_HYBRID, "STRINGS"}, {BK_PAD, ENGI_HYBRID, "VOX"}, {BK_PAD, ENGI_HYBRID, "GLASS PAD"},
-    {BK_PAD, ENGI_HYBRID, "DRONE"}, {BK_PAD, 0, "WARM PAD"}, {BK_PAD, 6, "SAW PAD"}, {BK_PAD, 1, "GLASS PAD"},
-    {BK_PAD, 0, "DARK STR"}, {BK_PAD, 2, "CZ STRING"}, {BK_PAD, 0, "ATMOS PAD"}, BK_SMP(BK_PAD, 8, "LOFI CLOUD")
-    BK_SMP(BK_PAD, 8, "VIBE HAZE") {BK_PAD, 5, "CHOIR AAH"}, {BK_PAD, 5, "SOUL OOH"}, {BK_PAD, ENGI_FM6, "SOFT PAD"},
-    {BK_PAD, 6, "ENSEMBLE"}, BK_SMP(BK_PAD, 8, "STR CLOUD") BK_SMP(BK_PAD, 8, "SHIMMER") BK_SMP(BK_PAD, 8, "DRONE")
-    {BK_PAD, ENGI_PHYS, "BOWED MTL"}, {BK_PAD, ENGI_NOISE, "WIND"}, {BK_PAD, ENGI_PHYS, "CELLO BOW"},
-    {BK_PAD, ENGI_PHYS, "GLASS BOWL"}, {BK_PAD, ENGI_NOISE, "OCEAN"}, {BK_PAD, 2, "CZ PAD"},
-    {BK_PAD, 5, "VOX PAD"}, BK_SMP(BK_PAD, 8, "PNO FREEZE") BK_SMP(BK_PAD, 8, "HORN CLOUD") {BK_PAD, 0, "SINE PAD"},
-    {BK_PAD, 6, "PULSE PAD"}, {BK_LEAD, ENGI_HYBRID, "SYNC LEAD"}, {BK_LEAD, ENGI_HYBRID, "HOOVER"},
-    {BK_LEAD, ENGI_HYBRID, "CHIP LEAD"}, {BK_LEAD, ENGI_HYBRID, "TRANCE"}, {BK_LEAD, 0, "SUPERSAW"}, {BK_LEAD, 0, "G-FUNK LD"}, {BK_LEAD, 6, "SYNC LEAD"},
-    {BK_LEAD, 6, "HOOVER"}, {BK_LEAD, 5, "TALKBOX"}, {BK_LEAD, 3, "GAME LEAD"}, BK_SMP(BK_LEAD, 4, "LOFI FLUTE")
-    BK_SMP(BK_LEAD, 8, "FLUTE DUST") {BK_LEAD, 0, "FAT LEAD"}, {BK_LEAD, 0, "PAN FLUTE"}, {BK_LEAD, 5, "HARMONICA"},
-    {BK_LEAD, ENGI_NOISE, "NZ ARCADE"}, {BK_LEAD, 3, "WAVE LEAD"}, {BK_LEAD, 2, "CZ LEAD"},
-    {BK_LEAD, 5, "ROBOT"}, {BK_LEAD, 0, "PWM LEAD"}, {BK_LEAD, 6, "SQR LEAD"}, {BK_PLUCK, ENGI_HYBRID, "PLUCK"},
-    {BK_PLUCK, ENGI_HYBRID, "SAW PLUCK"}, {BK_PLUCK, ENGI_HYBRID, "FM BELL"}, {BK_PLUCK, ENGI_HYBRID, "SPACE BEL"}, {BK_PLUCK, ENGI_HYBRID, "METAL"},
-    {BK_PLUCK, 0, "TRAP PLUCK"},
-    {BK_PLUCK, 2, "RESO PLUCK"}, {BK_PLUCK, 1, "PLUGG BELL"}, {BK_PLUCK, 1, "TRAP BELL"},
-    {BK_PLUCK, 1, "MUSIC BOX"}, {BK_PLUCK, 1, "KALIMBA"}, {BK_PLUCK, 1, "MARIMBA"}, BK_SMP(BK_PLUCK, 4, "VIBES")
-    {BK_PLUCK, 3, "8BIT ARP"}, {BK_PLUCK, ENGI_FM6, "GLASS BELL"}, {BK_PLUCK, ENGI_FM6, "WOOD BARS"},
-    {BK_PLUCK, ENGI_FM6, "NYLON PICK"}, {BK_PLUCK, 1, "HARP"}, {BK_PLUCK, 1, "STEEL DRUM"},
-    {BK_PLUCK, 1, "GLOCKEN"}, {BK_PLUCK, 1, "CELESTA"}, {BK_PLUCK, 1, "XYLOPHONE"},
-    {BK_PLUCK, ENGI_PHYS, "STR PLUCK"}, {BK_PLUCK, ENGI_PHYS, "SITAR"}, {BK_PLUCK, ENGI_PHYS, "PHYS HARP"},
-    {BK_PLUCK, ENGI_PHYS, "BELL TREE"}, {BK_PLUCK, ENGI_PHYS, "MODAL BAR"}, {BK_PLUCK, ENGI_PHYS, "THUMB PNO"},
-    {BK_PLUCK, ENGI_PHYS, "NYLON GTR"}, {BK_PLUCK, ENGI_PHYS, "STEEL GTR"}, {BK_PLUCK, ENGI_PHYS, "MUTED GTR"},
-    {BK_PLUCK, ENGI_PHYS, "KOTO"}, {BK_PLUCK, ENGI_PHYS, "BANJO"}, {BK_PLUCK, ENGI_PHYS, "TANPURA"},
-    {BK_PLUCK, ENGI_PHYS, "CHIMES"}, {BK_PLUCK, ENGI_PHYS, "BIG BELL"}, {BK_PLUCK, ENGI_PHYS, "VIBRA BAR"},
-    {BK_PLUCK, ENGI_PHYS, "STEEL PAN"}, {BK_PLUCK, ENGI_PHYS, "WOOD BLOCK"}, {BK_PLUCK, 3, "1BIT BEEP"},
-    {BK_PLUCK, 2, "CZ RESO"}, {BK_PLUCK, 1, "TUBE BELL"}, {BK_PLUCK, 1, "FM PLUCK"}, {BK_STAB, ENGI_HYBRID, "BRASS"},
-    {BK_STAB, 6, "MIN STAB"},
-    {BK_STAB, 6, "MIN7 STAB"}, {BK_STAB, 6, "RAVE STAB"}, {BK_STAB, 6, "DUB CHORD"}, {BK_STAB, 0, "SYN BRASS"},
-    {BK_STAB, 2, "CZ BRASS"}, BK_SMP(BK_STAB, 4, "HORN STAB") BK_SMP(BK_STAB, 4, "STRING STB")
-    {BK_STAB, ENGI_FM6, "BRASS SECT"}, {BK_STAB, 6, "80S POLY"}, {BK_STAB, 3, "CHIP CHORD"},
-    {BK_STAB, 6, "POWER STAB"}, BK_SMP(BK_FX, 4, "SCRATCH") BK_SMP(BK_FX, 4, "GM KIT") {BK_FX, ENGI_PHYS, "HAND DRUM"},
-    {BK_FX, ENGI_PHYS, "MEMB TOMS"}, {BK_FX, ENGI_NOISE, "RAIN"}, {BK_FX, ENGI_NOISE, "NZ METAL"},
-    {BK_FX, ENGI_PHYS, "TABLA"}, {BK_FX, ENGI_PHYS, "CONGA"}, {BK_FX, ENGI_PHYS, "TIMPANI"},
-    {BK_FX, ENGI_NOISE, "VINYL"}, {BK_FX, ENGI_NOISE, "HISS"}, {BK_FX, ENGI_NOISE, "RISER"},
-    {BK_FX, ENGI_NOISE, "NZ SNARE"}, {BK_FX, ENGI_NOISE, "BITCRUSH"}, {BK_FX, ENGI_NOISE, "RADIO"},
-    {BK_FX, 3, "CHIP NOISE"}, {BK_FX, ENGI_HYBRID, "RISER"}, {BK_FX, ENGI_HYBRID, "INIT"},
-#if TUGBOAT_SYNTH                                    /* Tugboat 0.2: WAVE, the wavetables */
-    {BK_PAD, ENGI_WAVE, "PPG PAD"}, {BK_PAD, ENGI_WAVE, "WT SWEEP"}, {BK_PAD, ENGI_WAVE, "VOCAL WT"},
-    {BK_PAD, ENGI_WAVE, "HARMONICS"}, {BK_PAD, ENGI_WAVE, "COMB PAD"}, {BK_PAD, ENGI_WAVE, "PWM STR"},
-    {BK_BASS, ENGI_WAVE, "SYNC BASS"}, {BK_BASS, ENGI_WAVE, "FM GROWL"}, {BK_LEAD, ENGI_WAVE, "WT BASIC"},
-    {BK_LEAD, ENGI_WAVE, "RESO SWP"}, {BK_LEAD, ENGI_WAVE, "FOLD LEAD"}, {BK_LEAD, ENGI_WAVE, "CHIP WT"},
-    {BK_PLUCK, ENGI_WAVE, "DIGI BELL"}, {BK_KEYS, ENGI_WAVE, "CZ WAVE"}, {BK_ORGAN, ENGI_WAVE, "ORGAN WT"},
-    {BK_FX, ENGI_WAVE, "USER WT"},
-    /* Tugboat 0.2: ACID, STRINGS, MACRO */
-    {BK_BASS, ENGI_ACID, "ACID LINE"}, {BK_BASS, ENGI_ACID, "SQUELCH"}, {BK_BASS, ENGI_ACID, "SQR ACID"},
-    {BK_BASS, ENGI_ACID, "DEEP 303"}, {BK_BASS, ENGI_ACID, "RUBBER"}, {BK_BASS, ENGI_ACID, "DIST ACID"},
-    {BK_LEAD, ENGI_ACID, "ACID LEAD"}, {BK_BASS, ENGI_ACID, "BUBBLE"},
-    {BK_PAD, ENGI_STRINGS, "SOLINA"}, {BK_PAD, ENGI_STRINGS, "VIOLINS"}, {BK_PAD, ENGI_STRINGS, "CELLOS"},
-    {BK_PAD, ENGI_STRINGS, "ENSEMBLE"}, {BK_PAD, ENGI_STRINGS, "STR MACHINE"}, {BK_PAD, ENGI_STRINGS, "GLASS STR"},
-    {BK_PAD, ENGI_STRINGS, "DARK ENS"}, {BK_PAD, ENGI_STRINGS, "PULSE STR"},
-    {BK_STAB, ENGI_MACRO, "CHORD STAB"}, {BK_KEYS, ENGI_MACRO, "MAJ7 KEYS"}, {BK_PAD, ENGI_MACRO, "M9 PAD"},
-    {BK_PAD, ENGI_MACRO, "SWARM"}, {BK_BASS, ENGI_MACRO, "SWARM SUB"}, {BK_KEYS, ENGI_MACRO, "ADDITIVE"},
-    {BK_ORGAN, ENGI_MACRO, "HARMONIUM"}, {BK_PLUCK, ENGI_MACRO, "BELL TONE"}, {BK_PLUCK, ENGI_MACRO, "PING"},
-    {BK_LEAD, ENGI_MACRO, "YEAH"}, {BK_BASS, ENGI_MACRO, "WOW BASS"}, {BK_FX, ENGI_MACRO, "VOWELS"},
-    /* Tugboat 0.3: a hundred more */
-    {BK_PAD, 0, "JUNO PAD"}, {BK_STAB, 0, "OBX BRASS"}, {BK_BASS, 0, "TAURUS"}, {BK_LEAD, 0, "PROPH LEAD"},
-    {BK_STAB, 0, "UNI STAB"}, {BK_PLUCK, 0, "SQR PLUCK"}, {BK_BASS, 0, "DYN BASS"}, {BK_LEAD, 0, "WAH LEAD"},
-    {BK_BASS, 1, "DX BASS"}, {BK_KEYS, 1, "SUITCASE"}, {BK_PLUCK, 1, "CHURCH BEL"}, {BK_STAB, 1, "FM BRASS"},
-    {BK_LEAD, 1, "FM LEAD"}, {BK_KEYS, 1, "TOY PIANO"}, {BK_PLUCK, 1, "SYN VIBES"}, {BK_ORGAN, 1, "PERC ORGAN"},
-    {BK_BASS, 2, "CZ SYNBASS"}, {BK_ORGAN, 2, "CZ ORGAN"}, {BK_PLUCK, 2, "CZ BELLS"}, {BK_PAD, 2, "CZ SWEEP"},
-    {BK_PAD, 2, "CZ CHOIR"}, {BK_PLUCK, 2, "CZ PLUCK"}, {BK_LEAD, 2, "CZ SOLO"}, {BK_KEYS, 2, "CZ EPIANO"},
-    {BK_PAD, 3, "GB PAD"}, {BK_LEAD, 3, "NES LEAD"}, {BK_FX, 3, "ZAP"}, {BK_PLUCK, 3, "CHIP ARP"},
-    {BK_PAD, 5, "MALE CHOIR"}, {BK_FX, 5, "WHISPER"}, {BK_LEAD, 5, "ROBO VOX"}, {BK_LEAD, 5, "AAH LEAD"},
-    {BK_BASS, 5, "UH BASS"},
-    {BK_BASS, 6, "C64 BASS"}, {BK_LEAD, 6, "SID LEAD"}, {BK_STAB, 6, "MAJ STAB"}, {BK_STAB, 6, "SUS STAB"},
-    {BK_PAD, 6, "BP PAD"}, {BK_PLUCK, 6, "RING BELL"},
-    {BK_ORGAN, 7, "JAZZ PERC"}, {BK_ORGAN, 7, "FULL ORGAN"}, {BK_ORGAN, 7, "SOFT FLUTE"}, {BK_ORGAN, 7, "BLUES ORGN"},
-    {BK_ORGAN, 7, "STRING ORG"}, {BK_ORGAN, 7, "REED ORGAN"},
-    {BK_PLUCK, ENGI_PHYS, "DULCIMER"}, {BK_PLUCK, ENGI_PHYS, "WOOD MALLET"}, {BK_PLUCK, ENGI_PHYS, "GAMELAN"},
-    {BK_PAD, ENGI_PHYS, "VIOLIN BOW"}, {BK_PLUCK, ENGI_PHYS, "MBIRA"}, {BK_KEYS, ENGI_PHYS, "HARPSICH"},
-    {BK_FX, ENGI_NOISE, "STATIC"}, {BK_FX, ENGI_NOISE, "WHOOSH"}, {BK_FX, ENGI_NOISE, "TONAL NZ"},
-    {BK_LEAD, ENGI_HYBRID, "CLIP WIDE"}, {BK_PAD, ENGI_HYBRID, "DARK PAD"}, {BK_BASS, ENGI_HYBRID, "ACID HARD"},
-    {BK_PLUCK, ENGI_HYBRID, "BRIGHT BEL"}, {BK_LEAD, ENGI_HYBRID, "SOFT SYNC"},
-    {BK_BASS, ENGI_WAVE, "WT BASS"}, {BK_PAD, ENGI_WAVE, "VOCAL PAD"}, {BK_LEAD, ENGI_WAVE, "ODD LEAD"},
-    {BK_PLUCK, ENGI_WAVE, "FM BELLS"}, {BK_KEYS, ENGI_WAVE, "PD KEYS"}, {BK_PAD, ENGI_WAVE, "DIGI PAD"},
-    {BK_BASS, ENGI_WAVE, "CHIP BASS"}, {BK_ORGAN, ENGI_WAVE, "WT ORGAN2"}, {BK_LEAD, ENGI_WAVE, "SYNC SCREAM"},
-    {BK_PLUCK, ENGI_WAVE, "COMB BELL"}, {BK_LEAD, ENGI_WAVE, "WT SUPER"}, {BK_PAD, ENGI_WAVE, "HARM PAD"},
-    {BK_BASS, ENGI_ACID, "ACID HOUSE"}, {BK_BASS, ENGI_ACID, "SQR SQUELCH"}, {BK_BASS, ENGI_ACID, "SOFT 303"},
-    {BK_BASS, ENGI_ACID, "ACID ARP"}, {BK_BASS, ENGI_ACID, "SLIDE BASS"}, {BK_BASS, ENGI_ACID, "FUZZ ACID"},
-    {BK_BASS, ENGI_ACID, "LOW 303"}, {BK_LEAD, ENGI_ACID, "SQR LEAD"},
-    {BK_PAD, ENGI_STRINGS, "OMNI STR"}, {BK_PAD, ENGI_STRINGS, "SLOW STR"}, {BK_STAB, ENGI_STRINGS, "STR STAB"},
-    {BK_PAD, ENGI_STRINGS, "CHOIR STR"}, {BK_PAD, ENGI_STRINGS, "BRIGHT STR"}, {BK_PAD, ENGI_STRINGS, "LOW STR"},
-    {BK_PAD, ENGI_STRINGS, "80S STR"}, {BK_PAD, ENGI_STRINGS, "TAPE STR"},
-    {BK_STAB, ENGI_MACRO, "HOUSE CHRD"}, {BK_PAD, ENGI_MACRO, "SUS PAD"}, {BK_KEYS, ENGI_MACRO, "6/9 KEYS"},
-    {BK_STAB, ENGI_MACRO, "POWER CHRD"}, {BK_PAD, ENGI_MACRO, "M11 PAD"}, {BK_PAD, ENGI_MACRO, "SWARM PAD"},
-    {BK_LEAD, ENGI_MACRO, "SWARM LEAD"}, {BK_ORGAN, ENGI_MACRO, "ORGAN ADD"}, {BK_PLUCK, ENGI_MACRO, "ADD BELL"},
-    {BK_BASS, ENGI_MACRO, "TALK BASS"}, {BK_FX, ENGI_MACRO, "MAMA"}, {BK_LEAD, ENGI_MACRO, "OI LEAD"},
-    /* Tugboat 0.5: VPS and TERRAIN (Felucca discussions #145, #146) */
-    {BK_LEAD, ENGI_VPS, "VPS LEAD"}, {BK_PAD, ENGI_VPS, "FORMANT PAD"}, {BK_BASS, ENGI_VPS, "VPS BASS"},
-    {BK_LEAD, ENGI_VPS, "SYNC SWEEP"}, {BK_PLUCK, ENGI_VPS, "VOX PLUCK"}, {BK_KEYS, ENGI_VPS, "HOLLOW KEYS"},
-    {BK_STAB, ENGI_VPS, "DIGI BRASS"}, {BK_PLUCK, ENGI_VPS, "VPS BELL"}, {BK_BASS, ENGI_VPS, "WOBBLE VPS"},
-    {BK_PAD, ENGI_VPS, "VPS CHOIR"},
-    {BK_KEYS, ENGI_FMX, "FMX EP"}, {BK_PLUCK, ENGI_FMX, "FMX BELL"}, {BK_BASS, ENGI_FMX, "SAW FM BASS"},
-    {BK_STAB, ENGI_FMX, "FMX BRASS"}, {BK_ORGAN, ENGI_FMX, "FMX ORGAN"}, {BK_PLUCK, ENGI_FMX, "RING BELLS"},
-    {BK_BASS, ENGI_FMX, "TRUE FM GRWL"}, {BK_LEAD, ENGI_FMX, "CHIP FM LEAD"}, {BK_KEYS, ENGI_FMX, "OPL KEYS"},
-    {BK_PAD, ENGI_FMX, "FMX PAD"}, {BK_FX, ENGI_FMX, "FM KICK"}, {BK_FX, ENGI_FMX, "METAL HIT"},
-    {BK_LEAD, ENGI_FMX, "FM SYNC LEAD"}, {BK_PLUCK, ENGI_FMX, "FMX PLUCK"}, {BK_BASS, ENGI_FMX, "FM WOBBLE"},
-    {BK_KEYS, ENGI_FMX, "CASCADE"},
-    {BK_LEAD, ENGI_WSEQ, "WAVE STEPS"}, {BK_STAB, ENGI_WSEQ, "RHYTHM SEQ"}, {BK_PAD, ENGI_WSEQ, "SWEEP PAD"},
-    {BK_STAB, ENGI_WSEQ, "FIFTH STAB"}, {BK_LEAD, ENGI_WSEQ, "MINOR SEQ"}, {BK_KEYS, ENGI_WSEQ, "MAJOR SEQ"},
-    {BK_BASS, ENGI_WSEQ, "OCTAVE BASS"}, {BK_PAD, ENGI_WSEQ, "TRANCE GATE"}, {BK_PLUCK, ENGI_WSEQ, "BELL STEPS"},
-    {BK_LEAD, ENGI_WSEQ, "8BIT SEQ"}, {BK_PAD, ENGI_WSEQ, "MORPH PAD"}, {BK_PAD, ENGI_WSEQ, "VOX STEPS"},
-    {BK_FX, ENGI_WSEQ, "NOISY SEQ"}, {BK_BASS, ENGI_WSEQ, "DUB STEPS"}, {BK_LEAD, ENGI_WSEQ, "DORIAN RUN"},
-    {BK_PLUCK, ENGI_WSEQ, "PING PONG"},
-    {BK_PAD, ENGI_TERRAIN, "TERRAIN"}, {BK_PAD, ENGI_TERRAIN, "RIPPLE PAD"}, {BK_KEYS, ENGI_TERRAIN, "CRYSTAL"},
-    {BK_BASS, ENGI_TERRAIN, "BUMPY BASS"}, {BK_LEAD, ENGI_TERRAIN, "SADDLE LEAD"}, {BK_FX, ENGI_TERRAIN, "FOLD DRONE"},
-    {BK_LEAD, ENGI_TERRAIN, "TWISTER"}, {BK_FX, ENGI_TERRAIN, "CHAOS FX"}, {BK_KEYS, ENGI_TERRAIN, "ORBIT KEYS"},
-    {BK_PLUCK, ENGI_TERRAIN, "TERRA PLUCK"},
-#endif
-    /* Tugboat 0.2: the MOOG ladder */
-    {BK_BASS, ENGI_HYBRID, "MOOG BASS"}, {BK_BASS, 0, "MINI BASS"}, {BK_LEAD, ENGI_HYBRID, "MOOG LEAD"},
-    {BK_LEAD, 0, "MINI LEAD"}, {BK_PAD, ENGI_HYBRID, "LADDER PAD"},
-#if FELUCCA_SLICE
-    {BK_FX, ENGI_SLICE, "BREAK 16"}, {BK_FX, ENGI_SLICE, "CHOP 8"}, {BK_FX, ENGI_SLICE, "REVERSE"},
-    {BK_FX, ENGI_SLICE, "USR SLICE"},
-#endif
-#if TUGBOAT_SYNTH                                    /* (appended: the favourites keep their entries' places) */
-    /* Tugboat 0.8: JUNO, VECTOR */
-    {BK_PAD, ENGI_JUNO, "JUNO 106 PAD"}, {BK_STAB, ENGI_JUNO, "JUNO BRASS"}, {BK_BASS, ENGI_JUNO, "JUNO BASS"},
-    {BK_PAD, ENGI_JUNO, "JUNO STRINGS"}, {BK_KEYS, ENGI_JUNO, "POLY KEYS"}, {BK_LEAD, ENGI_JUNO, "SYNTHWAVE LD"},
-    {BK_STAB, ENGI_JUNO, "80S HITS"}, {BK_KEYS, ENGI_JUNO, "JUNO PIANO"}, {BK_PAD, ENGI_JUNO, "DREAM PAD"},
-    {BK_BASS, ENGI_JUNO, "SUB BASS 106"}, {BK_STAB, ENGI_JUNO, "SYNTH BRASS 2"}, {BK_PLUCK, ENGI_JUNO, "ARP PLUCK"},
-    {BK_FX, ENGI_JUNO, "NOISE SWEEP"}, {BK_ORGAN, ENGI_JUNO, "JUNO ORGAN"}, {BK_LEAD, ENGI_JUNO, "SAW LEAD 106"},
-    {BK_LEAD, ENGI_JUNO, "HOOVER JUNO"},
-    {BK_PAD, ENGI_VECTOR, "VS PAD"}, {BK_PAD, ENGI_VECTOR, "VECTOR SWEEP"}, {BK_STAB, ENGI_VECTOR, "VS BRASS"},
-    {BK_KEYS, ENGI_VECTOR, "GLASS VS"}, {BK_PAD, ENGI_VECTOR, "VOX MORPH"}, {BK_PLUCK, ENGI_VECTOR, "DIGI BELLS"},
-    {BK_BASS, ENGI_VECTOR, "VS BASS"}, {BK_LEAD, ENGI_VECTOR, "WAVE LOOP"}, {BK_ORGAN, ENGI_VECTOR, "ORGAN DRIFT"},
-    {BK_PAD, ENGI_VECTOR, "STRING VS"}, {BK_FX, ENGI_VECTOR, "METAL HIT"}, {BK_KEYS, ENGI_VECTOR, "HOLLOW KEYS"},
-    {BK_LEAD, ENGI_VECTOR, "RESO VECTOR"}, {BK_FX, ENGI_VECTOR, "SPACE DRONE"}, {BK_LEAD, ENGI_VECTOR, "VS LEAD"},
-    {BK_PAD, ENGI_VECTOR, "CHOIR VS"},
-    /* Tugboat 0.9 (appended: the favourites keep their places) */
-    {BK_PLUCK, ENGI_JUNO, "TURING JUNO"}, {BK_LEAD, ENGI_VECTOR, "MS20 VECTOR"}, {BK_BASS, ENGI_VECTOR, "DIODE VS BASS"},
-    /* Tugboat 0.9: GRAIN and SAMPLE on Tugboat's own synthesized sources (tools/gen_tugboat_sets.py) */
-    {BK_PAD, ENGI_GRAIN, "VOX CLOUD"}, {BK_PAD, ENGI_GRAIN, "VOWEL DRIFT"}, {BK_PAD, ENGI_GRAIN, "ANGEL HALO"},
-    {BK_FX, ENGI_GRAIN, "GLASS RAIN"}, {BK_PAD, ENGI_GRAIN, "CRYSTAL SWELL"}, {BK_PAD, ENGI_GRAIN, "FROZEN PAD"},
-    {BK_PAD, ENGI_GRAIN, "DARK DRONE"}, {BK_PAD, ENGI_GRAIN, "SCAN PAD"}, {BK_PAD, ENGI_GRAIN, "WIND CHOIR"},
-    {BK_FX, ENGI_GRAIN, "BREATH GRAIN"}, {BK_PAD, 4, "SAMPLE CHOIR"}, {BK_PAD, 4, "GLASS HARP"},
-    {BK_PAD, 4, "SAW ENSEMBLE"}, {BK_LEAD, 4, "AIR FLUTE"},
-#endif
-    /* 26.1: FM6 */
-    {BK_KEYS, ENGI_FM6, "HARBOR EP"}, {BK_KEYS, ENGI_FM6, "REED KEYS"}, {BK_KEYS, ENGI_FM6, "CLAV PICK"},
-    {BK_KEYS, ENGI_FM6, "CABIN PNO"}, {BK_BASS, ENGI_FM6, "SLAP BASS"}, {BK_BASS, ENGI_FM6, "ANCHOR BASS"},
-    {BK_LEAD, ENGI_FM6, "SAIL LEAD"}, {BK_STAB, ENGI_FM6, "FOG HORN"}, {BK_PAD, ENGI_FM6, "SEA STRINGS"},
-    {BK_PAD, ENGI_FM6, "MIST PAD"}, {BK_LEAD, ENGI_FM6, "BOSUN PIPE"}, {BK_PLUCK, ENGI_FM6, "SHIP BELL"},
-    {BK_PLUCK, ENGI_FM6, "TIN KALIMBA"}, {BK_PLUCK, ENGI_FM6, "DECK VIBES"}, {BK_ORGAN, ENGI_FM6, "DOCK ORGAN"},
-    {BK_PLUCK, ENGI_FM6, "STEAM HARP"},
-};
+enum { BK_KEYS, BK_ORGAN, BK_STRG, BK_PAD, BK_BRASS, BK_LEAD, BK_PLUCK, BK_BASS, BK_FX, BK_DRUM };
+static const char *const BANK_KIND[] = {"KEYS", "ORGN", "STRG", "PAD", "BRAS", "LEAD", "PLCK", "BASS", "FX", "DRUM"};
+#include "bank.h"
 #define NBANK (sizeof BANK / sizeof BANK[0])
 static uint8_t bank_pi[NBANK];                       /* the preset index of each entry in its engine */
 static uint8_t bank_ready;
@@ -895,6 +745,19 @@ UI_SMALL static const char *base_kind(uint32_t n) { return n < NBANK ? BANK_KIND
 #define FAV_USER 0x8000u
 static uint16_t fav[FAV_N] = {FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE,
                               FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE};
+#if TUGBOAT_SYNTH
+_Static_assert(NELEM(LIVE_SET) == FAV_N, "the live set fills the favourites");
+UI_SMALL static void fav_live(void)                           /* (persist_boot: before the ones kept are read) */
+{
+    uint32_t i, k;
+    for (k = 0; k < FAV_N; k++)
+        for (i = 0; i < NBANK; i++)
+            if (str_eq(BANK[i].name, LIVE_SET[k]))
+                fav[k] = (uint16_t)i;
+}
+#else
+#define fav_live() ((void)0)
+#endif
 static int8_t fav_at = -1;                           /* the favourite the selected part's sound was loaded from */
 UI_SMALL static uint32_t fav_list(uint32_t *b)                /* the favourites as base list indices, in order */
 {
@@ -986,18 +849,33 @@ UI_SMALL static const char *preset_kind(uint32_t n)
     return n < nf ? "FAV" : base_kind(n - nf);
 }
 
+static uint8_t eng_last[NENGINES];                    /* the sound a synth had when it was left: 1 + its number, 128 + a user slot */
+UI_SMALL static void eng_leave(void)
+{
+    uint32_t k = user_of(TSEL);
+    eng_last[TSEL->eng_req % NENGINES] = (uint8_t)(k < UP_SLOTS ? 128u + k : TSEL->preset < 126u ? 1u + TSEL->preset : 0u);
+}
 UI_SMALL static void preset_go(uint32_t n)                    /* load list index n into the selected track */
 {
     uint32_t k, e = preset_at(n, &k), b[FAV_N];
     if (is_drum(TSEL))
         return;                                      /* one GM kit: nothing to browse */
+#if TUGBOAT_SYNTH
+    if (e < NENGINES && mod_missing(e)) {
+        ui_message("NOT INSTALLED");                 /* (its synth was taken off: the sound now stays) */
+        return;
+    }
+#endif
     fav_at = (int8_t)(n < fav_list(b) ? (int32_t)n : -1);
     if (e == NENGINES) {
         up_load(k);
         return;
     }
-    if (e != TSEL->eng_req)
+    if (e != TSEL->eng_req) {
+        eng_leave();
         select_engine(e);
+        ui.msg_t = 0;                                /* (the foot's icon and the list say which synth) */
+    }
     apply_preset(k);
     ui.force = 1;
 }
@@ -1075,6 +953,8 @@ UI_SMALL static void br_step(int32_t s)                        /* KNOB 1 / PRESE
 UI_SMALL static int br_engine_has(uint32_t e)                  /* the list holds sounds of engine e (NENGINES: user presets) */
 {
     uint32_t total, n, k, b[FAV_N], nf = fav_list(b);
+    if (e < NENGINES && mod_missing(e))
+        return 0;
     preset_pos(&total);
     for (n = nf; n < total; n++)
         if (preset_at(n, &k) == e)
@@ -1104,7 +984,7 @@ UI_SMALL static void br_filter_step(int32_t s)                 /* KNOB 2: ALL, t
     ui.force = 1;
 }
 
-/* Tugboat: ALGORITHM, the kind of sound: the first sound of the next kind (BASS, KEYS, ORGN, PAD, LEAD, PLCK,
+/* Tugboat: KNOB 3 of the PRESETS page, the kind of sound: the first sound of the next kind (BASS, KEYS, ORGN, PAD, LEAD, PLCK,
  * STAB, FX, then the user presets), or of the previous one; round */
 UI_SMALL static uint32_t kind_at(uint32_t n)                  /* (0.7: the favourites first, a kind of their own) */
 {
@@ -1113,9 +993,10 @@ UI_SMALL static uint32_t kind_at(uint32_t n)                  /* (0.7: the favou
 }
 UI_SMALL static void preset_kind_jump(int32_t s)
 {
-    uint32_t total, cur = preset_pos(&total), n = cur, k;
+    uint32_t total, cur = preset_pos(&total), n = cur, k, guard = 12, m, q, e;
     if (is_drum(TSEL) || total < 2u)
         return;
+again:
     while (n && kind_at(n - 1u) == kind_at(cur))        /* the start of the kind shown */
         n--;
     if (s > 0) {
@@ -1130,9 +1011,270 @@ UI_SMALL static void preset_kind_jump(int32_t s)
         while (n && kind_at(n - 1u) == k)
             n--;
     }
-    preset_go(n);
-    ui_message(preset_kind(n));
+    for (m = n; m < total && kind_at(m) == kind_at(n); m++) {   /* (its first sound whose synth is installed) */
+        e = preset_at(m, &q);
+        if (e < NENGINES && mod_missing(e))
+            continue;
+        preset_go(m);
+        return;
+    }
+    cur = n;
+    if (--guard)
+        goto again;                                    /* (none: the kind after it) */
 }
+#if TUGBOAT_SYNTH
+/* 26.1: SELECT is the page, ALGORITHM the synth, PRESETS its sounds, on every page. The synth's own sounds: the factory's in the
+ * list's order, then the user presets made with it. i: the i-th (~0u: only count); returns how many, *at the list's place of
+ * the i-th, *pos where the sound playing now is among them (none of them: how many) */
+UI_SMALL static uint32_t own_sounds(uint32_t i, uint32_t *at, uint32_t *pos)
+{
+    uint32_t b[FAV_N], nf = fav_list(b), n, c = 0, e = TSEL->eng_req, u = user_of(TSEL), r;
+    if (!bank_ready)
+        bank_resolve();
+    *at = nf, *pos = ~0u;
+    for (n = 0; n < NBANK; n++)
+        if (BANK[n].e == e) {
+            if (c == i)
+                *at = nf + n;
+            if (u >= UP_SLOTS && bank_pi[n] == TSEL->preset)
+                *pos = c;
+            c++;
+        }
+    for (n = r = 0; n < UP_SLOTS; n++)
+        if (up_used(n)) {
+            if (up_engine(n) == e) {
+                if (c == i)
+                    *at = nf + NBANK + r;
+                if (u == n)
+                    *pos = c;
+                c++;
+            }
+            r++;
+        }
+    if (*pos == ~0u)
+        *pos = c;
+    return c;
+}
+/* 26.1, three knobs, three levels: SELECT, while the list is on the screen, says how the sounds are grouped (the tabs: by SYNTH, by
+ * KIND, or MINE: the favourites and the user's own), ALGORITHM turns the groups and PRESETS the sounds of the one now. The group is always
+ * the playing sound's, so nothing has to be left again; SELECT changes no sound, and stays as it is until it is turned (kept with the
+ * settings). A group comes back with the sound it had last */
+static uint32_t engine_icon(const char *name), kind_icon(const char *k);
+static const char *engine_title(const char *name);
+enum { FB_SYNTH, FB_KIND, FB_MINE, FB_N };
+enum { FK_USER = 0xFDu, FK_FAV = 0xFEu };             /* the groups of MINE; those of KIND: BANK_KIND's, of SYNTH: the engine */
+#define FIND_T 180u                                   /* frames the list stays after the last turn (3 s) */
+static uint8_t find_by, find_kind, find_mine = FK_FAV;   /* (the group last seen, for a sound that is in none) */
+static uint8_t find_last[NELEM(BANK_KIND)], find_fav, find_own;   /* 1 + the sound a group had when it was left: its place in it */
+_Static_assert(NBANK < 65536u, "the list");
+UI_SMALL static uint32_t find_synth(uint32_t n)              /* the synth of entry n (a user preset's too) */
+{
+    uint32_t k, e = preset_at(n, &k);
+    return e < NENGINES ? e : up_engine(k);
+}
+UI_SMALL static int find_is(uint32_t n, uint32_t nf, uint32_t g)   /* entry n of the list is in this group of KIND or MINE, its synth installed */
+{
+    if (g == FK_FAV ? n >= nf : g == FK_USER ? n < nf + NBANK : n < nf || n >= nf + NBANK || BANK[n - nf].kind != g)
+        return 0;
+    return !mod_missing(find_synth(n));
+}
+/* the groups ALGORITHM turns: how many, *at the one now. by: FB_* */
+UI_SMALL static uint32_t find_groups(uint32_t by, uint8_t *l, uint32_t *at)
+{
+    uint32_t b[FAV_N], nf = fav_list(b), total, i, n = 0, m = 0, cur = base_pos(&total), now;
+    total += nf;
+    if (by == FB_SYNTH) {
+        now = TSEL->eng_req;
+        for (i = 0; i < NENGINES; i++)
+            if (eng_listed(ENG_ORDER[i], now))
+                l[n++] = ENG_ORDER[i];
+    } else if (by == FB_KIND) {
+        if (cur < NBANK)
+            find_kind = BANK[cur].kind;
+        now = find_kind;
+        for (i = nf; i < nf + NBANK; i++)
+            if (!((m >> BANK[i - nf].kind) & 1u) && find_is(i, nf, BANK[i - nf].kind))
+                m |= 1u << BANK[i - nf].kind;
+        for (i = 0; i < NELEM(BANK_KIND); i++)
+            if ((m >> i) & 1u)
+                l[n++] = (uint8_t)i;
+    } else {
+        if (fav_at >= 0 && (uint32_t)fav_at < nf && b[fav_at] == cur)
+            find_mine = FK_FAV;
+        else if (cur >= NBANK && cur + nf < total)
+            find_mine = FK_USER;
+        now = find_mine;
+        for (i = 0; i < nf && !find_is(i, nf, FK_FAV); i++)
+            ;
+        if (i < nf)
+            l[n++] = FK_FAV;
+        for (i = nf + NBANK; i < total && !find_is(i, nf, FK_USER); i++)
+            ;
+        if (i < total)
+            l[n++] = FK_USER;
+    }
+    for (i = *at = 0; i < n; i++)
+        if (l[i] == now)
+            *at = i;
+    return n;
+}
+UI_SMALL static uint32_t find_group(void)                    /* the group now, as find_groups has it */
+{
+    uint8_t l[NENGINES];
+    uint32_t at, n = find_by == FB_KIND ? base_pos(&at) : NBANK;
+    if (find_by == FB_SYNTH || n < NBANK)               /* (every frame: the short way) */
+        return find_by ? find_kind = BANK[n].kind : TSEL->eng_req;
+    n = find_groups(find_by, l, &at);
+    return n ? l[at] : find_by == FB_KIND ? find_kind : find_mine;   /* (none: at power-on, the modules not in yet) */
+}
+/* the sounds PRESETS turns, as own_sounds */
+UI_SMALL static uint32_t find_sounds(uint32_t i, uint32_t *at, uint32_t *pos)
+{
+    uint32_t b[FAV_N], nf = fav_list(b), g = find_group(), total, cur, n, c = 0;
+    if (find_by == FB_SYNTH)
+        return own_sounds(i, at, pos);
+    cur = preset_pos(&total);
+    if (g != FK_FAV)                                    /* (a favourite, among its kind) */
+        cur = nf + base_pos(&n);
+    *at = cur, *pos = ~0u;
+    for (n = 0; n < total; n++)
+        if (find_is(n, nf, g)) {
+            if (c == i)
+                *at = n;
+            if (n == cur)
+                *pos = c;
+            c++;
+        }
+    if (*pos == ~0u)
+        *pos = c;
+    return c;
+}
+UI_SMALL static const char *find_name(uint32_t g)            /* of the group g */
+{
+    static const char *const N[] = {"KEYS", "ORGAN", "STRINGS", "PAD", "BRASS", "LEAD", "PLUCK", "BASS", "FX", "DRUMS"};
+    _Static_assert(NELEM(N) == NELEM(BANK_KIND), "a name for each kind");
+    return find_by == FB_SYNTH ? engine_title(ENGINES[g % NENGINES]->name) : g == FK_FAV ? "FAVOURITES" : g == FK_USER ? "MY SOUNDS" : N[g % NELEM(N)];
+}
+UI_SMALL static uint32_t find_icon(uint32_t by, uint32_t g)
+{
+    return by == FB_SYNTH ? engine_icon(ENGINES[g % NENGINES]->name) : kind_icon(g == FK_FAV ? "FAV" : g == FK_USER ? "USER" : BANK_KIND[g % NELEM(BANK_KIND)]);
+}
+UI_SMALL static uint32_t find_tabs(void)                     /* how many of SELECT's: MINE only when there is something in it */
+{
+    uint8_t l[NENGINES];
+    uint32_t at;
+    return find_groups(FB_MINE, l, &at) ? FB_N : FB_MINE;
+}
+UI_SMALL static void find_open(uint32_t groups)              /* a turn of ALGORITHM or PRESETS */
+{
+    uint8_t l[NENGINES];
+    uint32_t at;
+    if (!ui.brw_t)
+        ui.force = 1;
+    if (find_by && !find_groups(find_by, l, &at))       /* (MINE, and the last one was removed) */
+        find_by = FB_SYNTH;
+    ui.brw_t = FIND_T, ui.brw_eng = (uint8_t)groups;
+}
+UI_SMALL static void find_close(void)
+{
+    ui.brw_t = 0;
+    ui.force = 1;
+}
+UI_SMALL static int find_walk(int32_t s)                     /* SELECT, the list on the screen: how it is grouped. The sound stays */
+{
+    uint32_t was = find_by, i, cur, n, b[FAV_N], nf;
+    if (!ui.brw_t || is_drum(TSEL))
+        return 0;
+    find_open(1);                                       /* (the groups: what ALGORITHM turns now) */
+    find_by = (uint8_t)clamp((int32_t)was + s, 0, (int32_t)find_tabs() - 1);
+    if (find_by == was)
+        return 1;
+    settings_later = 1;
+    ui.force = 1;
+    if (find_by == FB_MINE && fav_at < 0)               /* (the sound playing is a favourite: that one) */
+        for (i = 0, nf = fav_list(b), cur = base_pos(&n); i < nf; i++)
+            if (b[i] == cur) {
+                fav_at = (int8_t)i;
+                break;
+            }
+    return 1;
+}
+UI_SMALL static void sound_step(int32_t s)                    /* PRESETS: the next sound of the group, round */
+{
+    uint32_t at, pos, n;
+    if (is_drum(TSEL))
+        return;
+    find_open(0);
+    n = find_sounds(~0u, &at, &pos);
+    if (!n)
+        return;
+    if (pos == n)                                       /* (a sound that is not in it: its first, its last) */
+        pos = s > 0 ? n - 1u : 0u;
+    find_sounds((uint32_t)(((int32_t)pos + s % (int32_t)n + (int32_t)n) % (int32_t)n), &at, &pos);
+    preset_go(at);
+}
+UI_SMALL static uint8_t *find_mem(uint32_t g) { return g == FK_FAV ? &find_fav : g == FK_USER ? &find_own : &find_last[g % NELEM(BANK_KIND)]; }
+UI_SMALL static void synth_go(uint32_t e)                     /* another synth, with the sound it had last */
+{
+    uint32_t k;
+    if (e == TSEL->eng_req)
+        return;
+    eng_leave();
+    k = eng_last[e];
+    fav_at = -1;
+    if (br_eng != BR_ALL)
+        br_eng = (uint8_t)e;                          /* (the PRESETS page's filter goes along) */
+    if (k >= 128u && up_used(k - 128u) && up_engine(k - 128u) == e) {
+        up_load(k - 128u);
+    } else {
+        select_engine(e);
+        ui.msg_t = 0;                                 /* (the list says which) */
+        if (k && k < 128u && k - 1u < ENGINES[e]->npresets)
+            apply_preset(k - 1u);
+    }
+    ui.force = 1;
+}
+UI_SMALL static void synth_step(int32_t s)                    /* ALGORITHM: the next group, with the sound it had last, round */
+{
+    uint8_t l[NENGINES];
+    uint32_t n, at, g, pos, c, by = !ui.home && !ui.brw_t && cur_page()->graph == GR_ENGS ? FB_SYNTH : find_by, i, k;   /* (EDIT > SYNTH is about the synths) */
+    if (is_drum(TSEL))
+        return;
+    if (by == find_by)
+        find_open(1);
+    if (by)
+        by = find_by;
+    n = find_groups(by, l, &at);
+    if (!n)
+        return;
+    g = l[(uint32_t)(((int32_t)at + s % (int32_t)n + (int32_t)n) % (int32_t)n)];   /* (round, as PRESETS) */
+    if (by == FB_SYNTH) {
+        synth_go(g);
+        return;
+    }
+    c = find_sounds(~0u, &k, &pos);
+    if (pos == c)
+        g = l[at];                                      /* (the sound is in no group: into the one shown) */
+    else if (g == l[at])
+        return;
+    else
+        *find_mem(l[at]) = (uint8_t)(pos < 255u ? pos + 1u : 0u);
+    if (by == FB_KIND)
+        find_kind = (uint8_t)g;
+    {
+        uint32_t b[FAV_N], nf = fav_list(b), total, first = ~0u, want = *find_mem(g);
+        preset_pos(&total);
+        for (i = c = 0; i < total; i++)
+            if (find_is(i, nf, g)) {
+                c++;
+                if (first == ~0u || c == want)
+                    first = i;
+            }
+        if (first != ~0u)
+            preset_go(first);
+    }
+}
+#endif
 
 #if TUGBOAT_SYNTH
 /* 26.1: what HOME's KNOB 1..4 turn is yours, engine by engine: turn a value on its page, then hold HOME and turn the knob
@@ -1145,8 +1287,9 @@ typedef struct {
     uint8_t m[HOME_NE][4];
     uint32_t crc;
 } home_cfg_t;
-_Static_assert(NENGINES <= HOME_NE && P_COUNT <= 127, "HOME's knobs in a byte each");
-static home_cfg_t home_cfg;
+_Static_assert(NENGINES <= 2u * HOME_NE && P_COUNT <= 127, "HOME's knobs in a byte each");
+static home_cfg_t home_cfg, home_cfg2;               /* (.. the second: engines 32 .. 63) */
+#define HOME_ROW(e) ((e) < HOME_NE ? home_cfg.m[e] : home_cfg2.m[(e) - HOME_NE])
 UI_SMALL static int home_can(uint32_t v)                /* a value a knob can turn without harm? */
 {
     if (v >= 128u) {                                  /* the effects, the tempo, the master */
@@ -1170,14 +1313,14 @@ UI_SMALL static uint32_t home_eng(void) { return TSEL->eng_req % NENGINES; }
 UI_SMALL static uint32_t home_own(uint32_t k) { return ENGINES[home_eng()]->macro[k & 3u] + 1u; }
 UI_SMALL static uint32_t home_at(uint32_t k)            /* what KNOB k + 1 turns now */
 {
-    uint32_t v = home_cfg.m[home_eng()][k & 3u];
+    uint32_t v = HOME_ROW(home_eng())[k & 3u];
     return home_can(v) ? v : home_own(k);
 }
 UI_SMALL static int home_put(uint32_t k, uint32_t v)    /* v 0: the engine's own */
 {
     if (v && !home_can(v))
         return 0;
-    home_cfg.m[home_eng()][k & 3u] = (uint8_t)(v == home_own(k) ? 0u : v);
+    HOME_ROW(home_eng())[k & 3u] = (uint8_t)(v == home_own(k) ? 0u : v);
     settings_later = 1;
     ui.force = 1;
     return 1;
@@ -1249,21 +1392,14 @@ UI_SMALL static int home_walk(int32_t s)
 }
 UI_SMALL static void bar_put(uint32_t i, int32_t v)     /* one drawbar: all nine become the sound's own (DRW_OWN) */
 {
-    int32_t b[9];
-    uint32_t e, k;
-    for (k = 0; k < 9u; k++)
-        b[k] = drw_level(TSEL->p, k);
-    b[i % 9u] = clamp(v, 0, 8);
-    for (e = 0; e < 4u; e++) {
-        int32_t r = 0;
-        for (k = DRW_CNT[e]; k-- > 0u;)
-            r = r * 9 + b[DRW_AT[e] + k];
-        TSEL->p[P_E0 + e] = (int16_t)(DRW_OWN + r);
-    }
+    drw_put(TSEL->p, i, v);
 }
 #else
 #define home_bars() 0
 #define home_walk(s) 0
+#define find_walk(s) 0
+#define find_by 0u
+#define find_close() ((void)0)
 #define home_col_bar(vp) 0
 #define bar_put(i, v) ((void)0)
 #endif
@@ -1317,6 +1453,8 @@ UI_SMALL static const param_desc_t *home_param(uint32_t k, int16_t **vp)
         return d ? d : &GP[id - 128u];
     }
     id--;
+    *vp = &TSEL->p[id];
+    return mac_desc(TSEL, id);                        /* (a macro: by its name) */
 #else
     id = ENGINES[TSEL->eng_req % NENGINES]->macro[k & 3u];
 #endif

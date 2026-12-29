@@ -33,7 +33,7 @@ enum { ED_INFO = 1, ED_GET, ED_SET, ED_DUMP, ED_DESC, ED_STEP_GET, ED_STEP_SET, 
        ED_FM6_GET = 68, ED_FM6_PUT, ED_FM6_LIST, ED_FM6_ERASE };                /* v9: FM6 patches (Felucca's numbers) */
 /* v10 (SLOOP 2.5): DSYN_LIST .. DSYN_PLAY = 72..76, editor_dsyn.c; backup object 9 = the SYN kits */
 /* v11 (Tugboat): HY_GET, HY_PUT = 77, 78, editor_hybrid.c */
-#define ED_PROTO (TUGBOAT_SYNTH ? 17u : 11u)           /* the protocol version INFO ends with (12: Tugboat's FMX, 13: its
+#define ED_PROTO (TUGBOAT_SYNTH ? 18u : 11u)           /* the protocol version INFO ends with (12: Tugboat's FMX, 13: its
                                                         * MOD SEQ, JUNO, VECTOR, 14: the TUNING, 15: TYPE,
                                                         * 16: the looper instead of the steps,
                                                         * 17: the organ's own bars) */
@@ -555,8 +555,14 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
         return (const uint8_t *)&t;
     }
     if (id == 17u) {                                      /* (26.1) HOME's knobs (ui.c home_cfg) */
-        static home_cfg_t h;
-        home_fill(&h);
+        static home_cfg_t h[2];                           /* (two halves: engines 0 .. 31, 32 .. 63) */
+        home_fill(&h[0], 0), home_fill(&h[1], 1);
+        *len = sizeof h;
+        return (const uint8_t *)h;
+    }
+    if (id == 18u) {                                      /* (26.1) the macros' names (params.c mac_names) */
+        static mac_names_t h;
+        mac_fill(&h);
         *len = sizeof h;
         return (const uint8_t *)&h;
     }
@@ -608,7 +614,7 @@ static const uint8_t ED_BK_IDS[] = {0, 1,
 #endif
                                      6, 7, 8, 9,
 #if TUGBOAT_SYNTH
-                                     12, 13, 14, 15, 16, 17,
+                                     12, 13, 14, 15, 16, 17, 18,
 #endif
                                      32, 33, 34, 35};   /* 35: USR4 (2.4), 9: SYN kits (2.5); Tugboat: then 36 + t, the
                                                          * shipped wavetable t, only where the user's own is */
@@ -727,7 +733,7 @@ UI_SMALL static uint32_t ed_bk_commit(void)
                         rc = 4;
                 }
             if (proj_restored_sum && x.sum == proj_restored_sum)
-                proj_x10_set(x.m, proj_new_in(&x), proj_fx_in(&x));                         /* (the working project restored: its sounds' values) */
+                proj_x10_set(x.m, proj_new_in(&x), proj_fx_in(&x)), proj_marks(&x);                         /* (the working project restored: its sounds' values) */
         }
         proj_restored_sum = 0;
         return rc;
@@ -737,13 +743,23 @@ UI_SMALL static uint32_t ed_bk_commit(void)
     if (id == 15u)
         return loop_restore(raw, n);
     if (id == 17u) {                                      /* (0: every engine's own again) */
-        home_cfg_t h = {0};
-        if (n && n != sizeof h)
+        static home_cfg_t h[2];
+        if (n && n != sizeof h && n != sizeof h[0])       /* (one half: a backup of before the library) */
             return 2;
-        memcpy(&h, raw, n);
-        if (n && !home_valid(&h))
+        memset(h, 0, sizeof h);
+        memcpy(h, raw, n);
+        if ((n && !home_valid(&h[0])) || (n == sizeof h && !home_valid(&h[1])))
             return 2;
-        home_cfg = h;                                     /* (a value this version cannot turn: home_at passes over it) */
+        home_cfg = h[0], home_cfg2 = h[1];                                     /* (a value this version cannot turn: home_at passes over it) */
+        settings_later = 1;
+        ui.force = 1;
+        return 0;
+    }
+    if (id == 18u) {                                      /* (0: none) */
+        if (n && (n != sizeof mac_names || !mac_valid((const mac_names_t *)raw)))
+            return 2;
+        memset(&mac_names, 0, sizeof mac_names);
+        memcpy(&mac_names, raw, n);
         settings_later = 1;
         ui.force = 1;
         return 0;
@@ -847,7 +863,7 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
         rc = 1;
         if (!flash_ok) {
             rc = 4;
-        } else if (op == 0u && na == 12u && (id <= 9u || (TUGBOAT_SYNTH && id >= 12u && id <= 17u))) {  /* begin: id, length (5), CRC-32 (5) */
+        } else if (op == 0u && na == 12u && (id <= 9u || (TUGBOAT_SYNTH && id >= 12u && id <= 18u))) {  /* begin: id, length (5), CRC-32 (5) */
             len = ed_bk_r32(a + 2);
             if (id >= 2u || len) {                        /* (the working project and the settings are never empty) */
                 if (len <= sizeof proj_tmp) {
@@ -975,7 +991,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_b(NTRK);                                       /* v3 */
         ed_b(ED_PROTO);                                   /* v5..: the protocol version (9: FM6 patches, 10: SYN kits, 11: HYBRID) */
 #if TUGBOAT_SYNTH                                         /* what this build can do besides: bit 0 modules (editor_mod.c), */
-        ed_b((FELUCCA_MODULES ? 1u : 0u) | (FELUCCA_BT ? 2u : 0u) | 12u);   /* 1 the radio (editor_bt.c), 2 HOME (editor_home.c), 3 RACK (editor_rack.c) */
+        ed_b((FELUCCA_MODULES ? 1u : 0u) | (FELUCCA_BT ? 2u : 0u) | 124u);   /* 1 the radio (editor_bt.c), 2 HOME (editor_home.c), 3 RACK, 4 LAYER (editor_rack.c) and CC 115..119, 5 PADS and the macros' names, 6 FAVS */
 #endif
         break;
     case ED_GET:
@@ -1227,6 +1243,10 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
                 r.p[i] = v[i];
 #endif
             rc = ed_flash_busy() ? 3u : up_put(slot, &r) ? 2u : 0u;
+#if TUGBOAT_SYNTH
+            if (!rc)
+                mac_names_store(TSEL, slot, 0), settings_later = 1;   /* (not the names of the sound that was there) */
+#endif
         }
         ed_b(a[0]);
         ed_b(rc);
@@ -1259,7 +1279,14 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         if (na < 1u)
             return;
         ed_b(a[0]);
-        ed_b(a[0] >= UP_SLOTS ? 1u : ed_flash_busy() ? 3u : up_put(a[0], 0) ? 2u : 0u);
+        i = a[0] >= UP_SLOTS ? 1u : ed_flash_busy() ? 3u : up_put(a[0], 0) ? 2u : 0u;
+#if TUGBOAT_SYNTH
+        if (!i) {                                          /* its macros' names go with it */
+            mac_names_store(TSEL, a[0], 0);
+            settings_later = 1;
+        }
+#endif
+        ed_b(i);
         break;
     case ED_WATCH:                                         /* on -> on */
         if (na < 1u)
@@ -1385,8 +1412,15 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         t = &trk[a[0]];
         d = ed_tdesc(t, a[1]);
         if (na >= 4u) {
-            if (d->max > d->min)                           /* as SET: clamped; a fixed value stays */
-                t->p[a[1]] = (int16_t)desc_clamp(d, ed_rv(a + 2));
+            if (d->max > d->min) {                         /* as SET: clamped; a fixed value stays */
+                int16_t nv = (int16_t)desc_clamp(d, ed_rv(a + 2));
+#if TUGBOAT_SYNTH
+                if (nv != t->p[a[1]] && ((a[0] == 1u && (a[1] == P_LYMODE || (a[1] == P_LYCH && layer_multi()))) ||
+                                         (t == PADS && (a[1] == P_PDMODE || a[1] == P_PDCH))))
+                    part_let_go(a[0]);                     /* (its notes came by another way: as on the FM-1's own page) */
+#endif
+                t->p[a[1]] = nv;
+            }
             ed_known(a[0], a[1]);
             ui.force = 1;
         }

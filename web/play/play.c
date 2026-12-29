@@ -41,6 +41,8 @@ int memcmp(const void *a, const void *b, size_t n)
 void play_init(void)
 {
     harness_init();
+    scr_fast = 1;                                      /* (pages slide) */
+    fav_live();                                        /* (the FM-1: persist_boot) */
     song.g[G_BPM] = 120;
     go_home();
     ui.force = 1;
@@ -55,10 +57,14 @@ void play_buttons(uint32_t down)                       /* bit n: button n of pan
 void play_keys(uint32_t down) { fm1_in.notes = down; }  /* bit 0: F3 */
 void play_turn(uint32_t e, int32_t d) { if (e < NE) encs[panel.enc[e]] += d; }
 uint8_t *play_rx(void) { static uint8_t rx[1024]; return rx; }
-void play_sysex(uint32_t n)                            /* a frame in play_rx(), F0..F7 */
+void play_sysex(uint32_t n)                            /* a frame in play_rx(), F0..F7, or a short message */
 {
     const uint8_t *f = play_rx();
     uint32_t i;
+    if (n && n <= 3u && f[0] >= 0x80u && f[0] < 0xF0u) {   /* a note or a control of a controller (the editor's Controllers page) */
+        midi_in_event((uint32_t)f[0] >> 4 | (uint32_t)f[0] << 8 | (n > 1u ? (uint32_t)f[1] << 16 : 0) | (n > 2u ? (uint32_t)f[2] << 24 : 0));
+        return;
+    }
     for (i = 0; i < n; i += 3) {
         uint32_t k = n - i >= 3 ? 3 : n - i, cin = i + k < n ? 4u : 4u + k;
         midi_in_event(cin | (uint32_t)f[i] << 8 | (k > 1 ? (uint32_t)f[i + 1] << 16 : 0) | (k > 2 ? (uint32_t)f[i + 2] << 24 : 0));

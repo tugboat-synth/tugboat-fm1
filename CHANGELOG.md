@@ -5,8 +5,7 @@ published as Clipper. From 26.1 the version is the year and the release of that 
 
 ## 26.1: Tugboat
 
-In beta (26.1-beta1 and on) until it is stable. It is alpha software: in heavy development, not fully tested, at your
-own risk, with no guarantees.
+In beta (26.1-beta1 and on) until it is stable. It has bugs and there is no warranty, so use it at your own risk.
 
 **New name, new home.** [github.com/tugboat-synth/tugboat-fm1](https://github.com/tugboat-synth/tugboat-fm1). The
 FM-1 shows TUGBOAT on its boot screen and in ABOUT; the HYBRID patch CLIPPER is now TUGBOAT. A new logo: a yellow tug
@@ -21,6 +20,254 @@ knobs and presses its keys. Its screens and lights are recorded from the firmwar
 control map is the same FM-1 from above: point at a control and it does its thing. Every engine has an icon of what it
 is. Colours and the logo come from one place (`assets/brand`) for the pages and the device.
 
+**The sounds, gone through one by one.** 258 now. New basses: NIGHT DRIVE, RUBBER BASS, TUBE BASS (through a tube preamp), PICK BASS,
+UPRIGHT BASS, DEEP HOUSE, NEW WAVE, SLOW GROWL. New besides: ROCK GUITAR (through the amp), 80S ARP, FUTURE CHORD, FILM BRAAM. DEEP GROWL and
+FM WOBBLE growl now; they were nearly plain sines. Gone, as a better one sounds the same: OMNI STR, MIN7 STAB, FM SOLID, FM BASS, ACID HOUSE,
+TRANCE and one of three hoovers. Names are whole words: GLOCKENSPIEL, STEEL GUITAR, HOUSE ORGAN; FAT BASS is OCTAVE BASS.
+**The factory favourites on the FM-1 are replaced once by this update**; sounds of your own among them stay.
+
+**Effects, small fixes.** ROOM's PRE works. STUTR keeps a 1/4 a quarter down to 83 BPM (it played eighths below 165). ECHO with two or three
+heads no longer howls from FDBK 84 on, only at the very end of the knob. COMB's lowest notes play an octave up instead of all the same.
+OPTO's SPEED and OTT's TIME say SLOW, MEDIUM, FAST instead of a percentage.
+
+**The desktop app to download.** The editor and installer as an app for macOS (Apple and Intel), Windows and Linux, on the website and with each
+release.
+
+**Clearer text.** The website and the editor say things in fewer and plainer words. Both have links to GitHub and for reporting a problem.
+
+**No more smearing on the screen.** Parts of a picture could stay behind after something moved, like the boat when the FM-1 starts, or after
+you turned a knob quickly and stopped. The picture no longer tears either: all of it now changes in the same refresh.
+
+**No more clicks on repeated notes.** A key struck again while it still rang clicked on the pianos, guitars, mallets, tapes and pipes. The one
+before now fades out first (1.5 ms). Also in the sounds: high notes on STEEL GUITAR and TUBULAR BELL and low ones on XYLOPHONE and GLOCKENSPIEL
+were far too loud; a wide bend or glide up could turn a piano or a bass into noise; a plate or hall put in again played its old tail; COMB went
+out of tune when its note was turned down.
+
+**Playing it is safer.** Fixed:
+
+- REC while the clock runs, with the first note a little early: the take no longer ends on that note.
+- Notes that stayed on: aftertouch rolls with chord mode or QUANT, a layer or pad note held while you change its channel or mode, chords that
+  overlap from a MIDI keyboard with HOLD, MIDI that got lost.
+- A stick held up while you save a sound, set A / B or undo no longer becomes part of the sound.
+- After an update from the editor your sound, its name, the pads' sound and the values of synths not yet put back stay as they were.
+- KIND, SYNTH and the favourites skip sounds whose synth is taken off.
+
+**The editor's undo covers everything.** The HYBRID, FMX and FM6 patches and the MOD SEQ's steps too, and your edits before you load one of your own
+sounds or press Init. Undoing a sound brings its name back, here and on the FM-1, and comparing never loses an edit. The button says what it
+would undo. In the sound list the arrow keys go from sound to sound. The app's window stays open while it writes to the FM-1.
+
+**SPEAKER EQ** (settings, AUDIO) instead of SPEAKER LOWCUT: takes the lows the FM-1's small speaker can't play and adds their overtones, so
+that basses are heard on it. Turn it off with headphones or an amplifier: then the sound is as it always was. USB AUDIO at FULL is recorded without it.
+
+**The Juno's lever.** On JUNO sounds a keyboard's stick (the Akai's) works as the lever did: sideways the filter, up the vibrato. Pressing
+into the keys opens the filter, as on every sound.
+
+**Icons show where you are.** Every page of a button has an icon under the title; the one shown is lit and has its name: you see how many
+there are and how far to turn SELECT. The title says which button you are in. HOME and the settings have the same row, and the editor's FM-1 menus page shows the same icons.
+
+**The settings are a proper menu.** One line a setting, with its value at the right and a word on what it does. Knobs 1 to 4 change the lines,
+and so do the first white keys, drawn on the screen with their numbers.
+
+**ALGORITHM picks the synth, PRESETS its sounds.** On every page, with the list on the screen while you turn. A synth comes back with the
+sound you last had on it. Only where a page is about something else does ALGORITHM pick that: the effect in an FX slot, the effects' layout, the
+filter, an FMX sound's operator. To go through kinds of sound instead of synths, turn SELECT while the list is open.
+
+**Aftertouch.** Every factory sound answers the pressure of a connected keyboard, and the LFO button lights up while it is at work.
+
+**Faster.** The synths take less of the processor, some a quarter less, with exactly the same sound: more room for big chords
+and effects. They also take less space, so all of them fit on the FM-1 at once.
+
+**Instruments that are simulated, not imitated.** The grand piano, the electric pianos, the clavinet, the harpsichord, the guitars and the
+electric bass now work the way the real ones do, and were set by measuring recordings of real ones:
+
+- **Grand piano**: a felt hammer hits stiff strings, two to a note, and the soundboard and the case answer. Hit harder and the hammer
+  gets harder, so the note gets brighter, not just louder. Notes that arrive at the same instant are struck a few
+  milliseconds apart, as hands do, so big chords do not overload the FM-1. The soundboard answers at every pitch and rings on, the
+  strings hang on as long as real ones, and when you let go the felt damps them, the bass slower than the top. The highest notes have
+  no dampers, like the real ones. Soft and hard, low and high follow recordings of a real grand: the weight of the low strings, the
+  crisp top, and how they change with your touch. The other keyboards, the guitars and the bass no longer stop dead when you let go either.
+- **Rhodes and Wurlitzer**: a tine or reed swings in front of its pickup. Played hard it comes so close that it barks. The bell at the start and
+  the knock of the harp are in it.
+- **Clavinet and harpsichord**: a tip throws the string against its anvil in front of two pickups; a quill plucks it. The same string now also
+  makes a nylon, a steel and a clean electric guitar and a finger bass, 8 notes at once (the old guitars had 3).
+- **Mallets and bells**, a new synth: marimba, xylophone, vibraphone, glockenspiel, celesta, kalimba, music box, tubular bells and a church bell.
+  A mallet, soft or hard, hits a bar where you choose; its tones, its tubes and the vibraphone's motor follow. It takes the place of the FM
+  imitations of the same instruments.
+- **Closer to the recordings, without samples.** How the tone, the sustain and the touch change along the keyboard are smooth curves, not a table
+  for each key: small, and they hold for a longer external keyboard too. The harpsichord, the bars and the bells gained the most. Bars and bells
+  are now as even along the keyboard as real ones, and a soft hit is properly soft.
+- **Tuned on many more recordings.** 2,578 openly licensed recordings of real instruments were measured. The Wurlitzer, the clean electric and
+  the nylon guitar and the marimba, xylophone, vibraphone and glockenspiel are closer to the real ones for it.
+- **Hard notes keep their punch.** The piano, the guitars, the harpsichord, the bars and the bells no longer run into a limiter on each note.
+- **No two notes the same.** As on the real ones, every strike lands a little elsewhere and a little harder or softer, every key has its own hammer
+  and pickup, every pipe is a hair off. Before, the same key at the same strength was the same sound each time.
+- **Tonewheel organ**: the notes of a chord share their wheels as on the real one, so chords stand still instead of beating. The contacts close one
+  after another: that is the key click. The rotary speaker is duller when the horn looks away.
+
+**No dropped notes.** Eight notes on any of the 48 synths with the four heaviest effects on: nothing is cut off and nothing crackles,
+measured on the FM-1. The sound itself is the same, bit for bit. The code that makes the sound now runs from RAM, both
+processor cores take the next note from one list, and the FM-1 no longer lets go of a note for a load it can carry.
+
+**A smoother display.** The FM-1 now sends its picture twice as fast and in step with the panel, about 60 times a second. At power-on the boat sails in and the first
+screen rises from the dark. Pages slide into each other, lists glide, the waveform is calm, and the volume shows the moment you turn it. Curves, dials and
+needles have soft edges; text and icons stay pixel for pixel. Lights fade instead of blinking, and no longer flash while the FM-1 saves.
+
+**Keyboards like the real ones.** Every keyboard on the Controllers page was matched with photos of it, part by part: rubber, frosted and lit rims, metal,
+painted and glossy plastic, the shapes of knobs, wheels and faders, colours, lettering and logos, in each finish and from behind.
+
+**More keyboards.** Controllers in the editor knows eleven, in all their sizes: Akai MPK mini mk3, IV, Plus and Play, MPK225, 249 and 261, Arturia MiniLab 3,
+KeyLab Essential and KeyLab mk3, Novation Launchkey and Launchkey Mini MK4. Each is drawn after the real one, in its own colours, and all of it works on the
+picture: rest on a knob to see its value, drag it, press the pads. ([docs/controllers.md](docs/controllers.md))
+
+**Panels like the real thing.** In the editor each synth and effect has a front of its own material, and screens that look like an LCD or a phosphor tube.
+
+**All sound off is at once.** MIDI CC 120 now silences the FM-1 immediately; before, a sound with a long ending rang on.
+
+**A picture for each button's pages.** At the top left of the FM-1's screen, in the style of the tug on HOME: sails for ENV, a wave for LFO, a pedal for FX, keys
+for SEL, a ship's wheel for GLO, a crate for SAVE, a lifebuoy for the looper. A small keyboard shows up beside the title when an external keyboard is
+connected, by MIDI cable or through the editor, and in the editor's title bar too.
+
+**Level, volume and load in the top bar.** Two bars show what leaves the FM-1, left and right. The loudspeaker beside them is the volume, the dots are
+the notes this sound can play and how many do. The chip fills with how
+busy the processor is: orange from 85 %, red from 95 %.
+
+**The menus are in order.** Things that belong together are on one page, under a name that says what is there:
+
+- **SEL** is SCALE (root, scale, quantize, transpose), then CHORD (chord, strum, voice leading).
+- **LFO** has its three LFOs side by side, each with its wave drawn. MOD is now TOUCH: what velocity, the wheel and aftertouch do.
+- **EDIT** has the synth with its level and pan on one page, SYNTH. ENGINE and MIX are gone.
+- **GLO** starts with TEMPO: BPM, click, sync, and whether MIDI in brings notes or only the clock. The fine tuning is under TUNING, what goes
+  to MIDI OUT under MIDI 2, the processor load under MASTER. The old SYSTEM page is gone; key 11 opens SYSTEM, the settings.
+- **SAVE**: TOOLS is CLEAR, and says what it clears: LOOP, SOUND or ALL.
+
+Hold a button and the names of its pages no longer touch. The settings look like every other page. An empty effect says how to fill it. MASTER
+shows its filter and what LO-FI does to a wave. Values have whole names: CHANCE, LENGTH, SOURCE, AMOUNT, SMOOTH, WHEEL, AFTER.
+
+**Every synth and effect has its own picture on the FM-1.** A synth's pages draw what it is: the oscillators by name, the drawbars and the
+rotating speaker, the FM operators as they are wired, the piano's hammer and string, the tines and their pickup, the tape, the organ's pipes, the
+joystick. An effect shows its machine (pedal, rack, tape, amp) with the knobs where yours are, and next to it what it does to the sound. All
+four values work on one picture, and the part you are turning is white. HOME's other groups have the pictures too, macros say what they move,
+and the FX page shows for each effect if it is an insert or a send, and how much of it you hear.
+
+**A denser editor that shows more.** Each synth's panel shows its wave, the filter with the wave's harmonics going through it, and the
+volume envelope, all from the values you set. With the simulator on, the sound you play runs live over them. The scale and the
+chord are also a ring of twelve notes. The lists, panels and effects take much less room, and the FM-1 menus fit in two columns.
+
+**Sets for the occasion.** Not every synth fits on the FM-1 at once, so the editor's Sets page swaps them in one go: Live band, Church, Synth live,
+House and techno, Dubstep, Hip-hop and lo-fi, Ambient and film, Rock and funk, Acoustic. Each brings its synths, its effects and 16 sounds on SAVE + key. A new FM-1
+starts with Live band, the most versatile one, with room left for more. Your sounds and
+settings are backed up before every switch, and one click goes back. Save your own sets, also as files. The sound picker's live set now shows the
+favourites that are on the FM-1.
+
+**A calm screen.** Pages, menus and lists no longer turn black for a moment before they appear: the new screen is drawn over the
+old one, and only the lines that changed are sent. A button's keys are there in under half the time. Taps shorter than a frame count now, and the
+foot of HOME says which group PRESETS goes through.
+
+**Three knobs, three levels, for finding a sound.** Turn PRESETS or ALGORITHM and the list opens. SELECT says how the sounds are grouped: by
+SYNTH, by KIND (keys, organs, strings, pads, basses…) or MINE (your favourites and your own sounds). ALGORITHM goes through those groups and
+PRESETS through the sounds in one. SELECT changes no sound and stays as you set it, also after switching off. A group comes back with the
+sound you last had in it. HOME, any page button or a knob closes the list; by itself it closes after 3 s.
+
+**The pipe organ and the tapes without crackle.** Turning a stop, or changing the tape, under a full chord made the sound late, and with heavy
+effects a note could drop. Their waves are now made a little at a time. The Install page keeps its long log for when something fails.
+
+**No pop at power-on.** The sound chip is muted before anything else starts and opens only after it has had silence for a while. A restart mutes
+it first too.
+
+**Effects without cracks.** Every effect can be put in, bypassed, taken out or turned while notes sound, without a crack, a thump or a piece of an
+older sound: STUTTER's repeats, DIMENSION, ENSEMBLE, HARMONIZER, RESONATOR, ROTARY, the fuzzes and the delays' TIME among them. The resonator and
+the stutter ring out in full, the cloud goes silent when it is done, and the guitar amp, the drives and the spring reverb need up to a fifth less
+of the FM-1's time for the same sound.
+
+**Safer updates.** In the app, an update no longer stops at "Writing" when the editor is connected. With two FM-1s on USB the installer asks for one
+instead of choosing. A change of synths that was cut off on one FM-1 is not applied to another without asking, and modules saved from a
+cut-off tidy are offered back at once. An update leaves every synth and effect you had where it is.
+
+**Controllers and pedals.** The sustain pedal now also holds MONO, LEGATO and UNISON sounds. Unplugging a keyboard lets go of its pedal, bend and
+wheels, not only its notes. A pad lets go of the note it began when the pads change meanwhile. With two keyboards connected, the one you chose is
+used. SEND CC no longer moves an organ's drawbars when its ATTACK is recorded.
+
+**Twelve new synths**, each after a classic: Phat bass (808s, reese, picked and sub basses), Grand piano, Electric piano (Rhodes and Wurlitzer),
+Clavinet, Tape keys (strings, flute and choir on tape), Pipe organ, Five-voice poly, Eight-voice poly, Brass poly, Supersaw, Bassline mono and
+Linear digital. All of it is calculated: no samples of the originals.
+
+**29 more sounds everybody knows**, after a look at the lists of the most famous synth sounds: the 90s house organ bass and the 4-operator
+dance bass, a donk, a disco sequencer bass, the trance pizzicato, an orchestra hit, a breathy shakuhachi, the choir-like 70s string, strings and
+electric piano through a phaser, an 80s fanfare, a combo organ, a slow ballad organ, dubstep's yoi and tearout basses, a long gliding lead and more.
+The sets use them. Three sounds that shared a name with another one got their own: TUTTI ORGAN, WIDE REESE, FIVE SYNC.
+
+**Tube gain, crunch and distortion.** Two new effects: a tube preamp, from warm to crunchy, that follows your touch (BIAS adds the even
+overtones tubes are liked for), and a chainsaw, the Swedish metal pedal. All the drives, the old ones too, now work at twice the sample rate: the
+same sound and level, without the harsh out-of-tune tones on high notes. Each is drawn as its own box, with its wave and the overtones it adds,
+on the FM-1 and in the editor; the tubes glow with GAIN.
+
+**33 new effects.** Distortion: green overdrive, Rat, big fuzz, octave fuzz, guitar amp, tape machine. Dynamics: compressor, multiband,
+pump, trance gate. Filter and EQ: auto wah, ladder filter, resonator, tube EQ, exciter. Modulation: tremolo, auto pan, rotary speaker, string ensemble,
+dimension, vibe, frequency shifter. Pitch: octaver, harmonizer. Delay and reverb: tape echo, analog delay, reverse delay, spring, gated reverb,
+grain cloud. And stutter, old record, stereo width.
+
+**A new library of sounds, and a live set.** Every sound was gone through: more than 250 odd or doubled ones are out, the classics are in, all at the same
+loudness. The 16 favourites (hold SAVE) are now a live set: grand piano, Rhodes, Wurlitzer, DX piano, clavinet, gospel organ, church organ, tape flute,
+string machine, Juno pad, glass pad, jump brass, film brass, supersaw, mono lead, phat bass. **Your own favourites are replaced once by this
+update**; your presets and settings stay. The first sound at power-on is VINTAGE POLY. The list is sorted keys, organ, strings, pads, brass, leads, plucks,
+bass, effects, drums.
+
+**Fewer synths, all on board.** Six synths that hardly anybody missed are gone: Game console, Noise, Macro, Vector phase, Wave terrain and
+Vector. The rest now fits on the FM-1 together; only Phase distortion waits under Add or remove.
+
+**Cleaner screens on the FM-1.** Each of the four knobs shows a small picture of what it does: the filter's curve, the
+envelope's slope, the echoes, the wave, a drawbar, a list's places. The marks for a button's pages are under its name. The foot
+is one row whose parts stay in place: the synth's icon, the kind of sound as an icon, then its number on HOME or its name elsewhere. The pictures
+of a page work together: ATK, DEC, SUS and REL are one envelope, and RES bends the curve that CUT moves. Turning PRESETS shows the sounds before and after.
+
+**Names for your macros.** A macro is called what it moves, with its picture. Or give it a name of your own, up to 7 letters: click its name in
+the editor's HOME row. The name stays with the sound and is in the backup.
+
+**The pads are a part of their own.** The drum machine on the pads (MIDI channel 10) no longer takes the layer's place: pads, a split and a second
+keyboard work side by side, and a pad never plays your synth. EDIT, PADS on the FM-1; **Pads** on the Controllers page. A layer that was set to
+drum pads moves over by itself.
+
+**The FM-1's menus as a tree.** A new page in the editor, FM-1 menus: every button, its pages, their knobs and what each can be
+set to, for the synth you pick. It comes from the firmware itself. Key 7 with GLO held is SCREEN; the guide said MIDI 2.
+
+**Arturia KeyLab mk3.** The second keyboard with full support (49, 61 and 88 keys). Controllers shows it as the KeyLab 61. Its screen lists
+your sounds: turn the main knob, press to play one. The nine knobs are HOME, the synth, the effects or the motion, the nine faders both envelopes, or the organ's drawbars. The
+12 pads are drums in the colours of the theme. Loop buttons, tap, click, undo, redo, save and compare work too. Its screen can only show its own
+small pictures; the editor's drawing of it has ours. Not tried on a real KeyLab yet: [docs/controllers.md](docs/controllers.md).
+
+**Every synth has its own controls on your keyboard.** On the tonewheel organ the MPK's stick is the rotary speaker: left fast, right slow, let go and it keeps
+turning, down stops it; the KeyLab's nine faders are the drawbars, and its second pedal switches the speaker. The church organ has its stops on the
+faders, the vector and orbit synths take the stick as theirs, the second pedal softens the piano's hammers. The rest keep one standard. Controllers
+> **What the controls do** shows it for the synth you have and changes any of it: stick, faders, knobs, pressure and all pedals (sustain, expression, aux).
+A pedal can also run the looper or step through the sounds. Without a computer the standard holds, over a MIDI cable too.
+
+**Play it from a pad keyboard.** A new page, Controllers: plug a keyboard with pads into the computer and it plays the FM-1, drums on the pads and
+your sound on the keys. Play, stop and record run the looper, rewind and forward step through the sounds. Pads and keys go into the same loop. Hold a drum pad and press
+it in: it rolls, louder the harder you press. For the Akai MPK mini Plus there is
+a Tugboat program too: its eight knobs turn the FM-1's own, and its two pad banks are yours to set up: a kit, a second kit, percussion or effects, with
+a sound and a colour for every pad. By themselves they light in the two colours of the FM-1's theme. Pick which of its 8 slots Tugboat goes in, or only try it. The editor copies
+your own program to the browser before it writes anything, and puts it back when you ask. How to do it without a computer:
+[docs/controllers.md](docs/controllers.md). Not tried on a real MPK mini Plus yet.
+
+**Drum machine**, a new synth: twelve kits, from 808 and 909 to jazz, 16 presets. Tune, decay and tone, and a level each for kick, snare, hats and
+percussion, and eight effects (zap, sub drop, laser ..). On the FM-1 every key is a sound of its own: the kit on the white keys, the effects on the black ones. It is a module: after updating, add it on the Synth page, or with the button on the Controllers page.
+
+**The HOME knobs are the macros.** In the editor, **Map** puts a value on a HOME knob, and **+** adds more: one knob then moves them all, each by its
+own amount. The separate Macros card is gone.
+
+**Wheels and pressure on any value.** Turn a value, hold HOME and move the mod wheel, the pitch wheel, or press a key in: it moves that value from now
+on. Once more takes it off. In the editor: **Wheels and pressure** on the Synth page. BEND is a new source in the matrix, and the pitch wheel's range
+can be OFF.
+
+**The layer explains itself.** Pick its sound from a list, say what it is for (on every key, one side of a split keyboard,
+or a second keyboard). The picture shows your keyboard as it looks, its keys in
+the colour of the sound they play; drag the line to split it, here or on the Controllers page. The line now stands where the sound changes; it was drawn four keys too high. A split is for MIDI keyboards: the FM-1's own keys always play your main sound, also through the arpeggiator and in the loop.
+
+**The drum machine shows the FM-1's own keybed**, each key with its sound printed beside it, to play and to press in.
+
+**More pictures, better use of the window.** What a page sets is drawn beside its knobs, and wide windows are filled. The effects are grouped as
+musicians name them: distortion, modulation, filter, delay, reverb. An effect you drag stays under the pointer.
+
 **Every synth and every effect can come off.** **Add or remove** at the top of the editor's Synth and Effects pages has a tick for each. The ones that
 are part of the firmware go and come back at once, without a restart; that makes the lists shorter but frees no memory. The modules
 do free it, and need a restart. One synth always stays. The FM-1 keeps your choice over power-off.
@@ -29,14 +276,16 @@ do free it, and need a restart. One synth always stays. The FM-1 keeps your choi
 free one. Drag it back, or press ×, to take it out.
 
 **A calmer editor.** No headings that repeat the sidebar, units and the simulator stay in one place, a thin scrollbar that moves nothing, a short
-Install page, and Undo and Redo as buttons with names (⌘Z works everywhere in the app). The arpeggiator shows its values when it is off.
+Install page, less text, the backup among the settings, and Undo and Redo as buttons with names (⌘Z works everywhere in the app). The arpeggiator shows its values when it is off.
 
 **One Install page that knows what to do.** It says what is on your FM-1 and offers the update, or says that it is up to date. In the app the flasher is
 part of it: an FM-1 that does not start is noticed in download mode, and this version of Tugboat is chosen already. The flash map shows every
-4 KiB block: hatched where it will be erased and written, filled in as it goes.
+4 KiB block: hatched where it will be erased and written, filled in as it goes. Install, full copy, repair and the official firmware are four tabs.
 
 **The master is in the settings**, on the FM-1 (GLO) and in the editor, where it is drawn: equalizer and DJ filter, compressor, lo-fi. DUST is now
 LO-FI and FILT is DJ FLT. The global SWING is gone: the arpeggiator has its own.
+
+**Links leave the app.** Credits, licences and everything else outside the editor open in your browser.
 
 **Fixed:** an effect put into an empty slot while a note was held could stay silent.
 
@@ -47,10 +296,10 @@ its own MIX: INSERT sends the sound through it, SEND adds it to the sound, BYPAS
 keep them while you change synths, turn on KEEP (FX, page FX MORE). Sounds you have come over by themselves. (User presets saved with this
 version look empty to an older one.)
 
-**One list of synths, with their full names.** The FM-1 (EDIT, page ENGINE) and the editor show the same 23 synths, each with its icon:
+**One list of synths, with their full names.** The FM-1 (EDIT, page ENGINE) and the editor show the same 24 synths, each with its icon:
 Hybrid analog, Six-operator FM, Tonewheel organ and so on. The groups with a TYPE are gone.
 
-**Choose which synths are on the FM-1.** 15 of the synths and two extra effects (a ring modulator and a filter that talks) are modules now: the
+**Choose which synths are on the FM-1.** 16 of the synths and two extra effects (a ring modulator and a filter that talks) are modules now: the
 editor's Synth and Effects pages add and remove them. The other eight are part of the firmware. The FM-1 restarts when modules change. After an update the
 editor puts the same ones back by itself, made for the new version: connect the FM-1 to the editor once. Until then only the eight play.
 
@@ -65,7 +314,7 @@ FM-1 does not start (`tools/app.sh`).
 
 **HOME goes deeper: turn SELECT.** The four knobs step through what the sound is made of: HOME's own four, the engine's others, the envelope, the
 effects. An organ has its drawbars there, a knob each. SELECT, ALGORITHM and PRESETS now do the same everywhere: the next four values, the
-type, the sound. The tempo is on SELECT while any button is held.
+synth, its sounds. The tempo is on SELECT while any button is held.
 
 **All sounds in one list.** The sound's name in the editor's title bar opens every sound of every synth, yours too, by kind, synth or name. ‹ and ›
 step through what the list shows. Undo, redo, compare, randomize and morph are next to it, on every page.
@@ -144,8 +393,7 @@ LFO, EDIT, GLO), the 16 arpeggiator modes (ARP), the root (SEL), 16 favourites (
 and OCT+ redo, of the sound or the loop, whichever changed last. Hold HOME for the map of all of it.
 The settings are GLO + white key 7 to 11.
 
-**ALGORITHM is the type of what you see**: the filter model, the insert, the delay and reverb type, a wave, the
-arpeggiator mode, the engine. On HOME it is still the kind of sound. With EDIT held the black keys do what is printed on them: OP1 to OP6
+**Fewer pages, more on the keys.** With EDIT held the black keys do what is printed on them: OP1 to OP6
 pick an FMX sound's operators, PIT its pitch, GLO its level and pan, MONO and POLY the voices. PRESETS now changes the sound from any page. FX → FILTER is the
 filter of every sound: KNOB 1 its cutoff (or what makes it brighter), KNOB 2 its resonance. Fewer pages: INSERT 2, DLY 2, ENV 2 LOOP and VOICE 3 are part of the others now; new is MIX (level, pan). The organ shows its drawbars.
 Gone: ARP + key to repeat a note (the REPEAT mode does it).

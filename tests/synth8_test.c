@@ -244,7 +244,7 @@ static void t_juno(void)
         trk_note_on(t, 57, 100);
         trk_note_on(t, 61, 100);
         run(600);
-        steady = max_step(4096, 8192);
+        steady = max_step(0, ncap);                         /* (the same chord, untouched, over the chorus's whole sweep) */
         t->p[P_E7] = 3;
         run(60);
         sw = max_step(0, ncap);
@@ -462,6 +462,7 @@ static void t_storage(void)
             def[i] = i >= P_E0 ? 0 : TP[i].def;
         for (i = 0; i < P_COUNT; i++)
             v[i] = (int16_t)(i >= P_E0 ? 40 + i : i < UP_E0V ? i * 3 : TP[i].min + (int32_t)(i * 7u) % (TP[i].max - TP[i].min + 1));
+        v[P_ITYPE] &= 15;                              /* (four bits: a sound's INSERT is in its effect slots since 26.1, here always 0) */
         memset(&r, 0, sizeof r);
         r.used = UP_USED, r.ver = UP_VER, r.name[0] = 'M';
         up_rec_set(&r, v);

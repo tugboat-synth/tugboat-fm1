@@ -171,33 +171,37 @@ static inline void ladder_coef(ladder_t *c, int32_t cut, int32_t res)   /* cut 0
     c->inv = (int32_t)(0xFFFFFFFFu / (uint32_t)(65536 + mul_sh(c->k, c->G4, 12)));   /* (32 bits: the FM-1 has
                                                                                       * no 64-bit divide) */
 }
-/* one sample: x (clamped to +-131072); s[4] the stages (Q12) */
-static inline int32_t ladder_tick(const ladder_t *c, int32_t x, int32_t *s)
+/* the ladder's tanh, at 65536 (Q12): on u / 2 (softclip's range), the bits below a unit added back (its slope ~1 there) */
+static inline __attribute__((always_inline)) int32_t lad_sat(int64_t u)
 {
-    int64_t in = (int64_t)clamp(x, -131072, 131072) << 12, S, y, u;
-    int32_t G = c->G, uq, v, j;
-    in += (in * c->k) >> 13;                                     /* x (1 + k / 2) */
-    S = ((int64_t)G * s[0] >> 16) + s[1];
-    S = ((G * S) >> 16) + s[2];
-    S = ((G * S) >> 16) + s[3];
-    S = (c->H * S) >> 16;
-    y = ((((int64_t)c->G4 * in) >> 16) + S) * c->inv >> 16;    /* the ladder's output, solved */
-    u = in - ((c->k * y) >> 12);                                 /* the ladder's input (Q12) */
-    {                                                            /* tanh at 65536: on u / 2 (softclip's range), the
-                                                                  * bits below a unit added back (its slope ~1 there) */
-        int64_t h = u >> 13;
-        if (h <= -65536 || h >= 65536)
-            uq = softclip(h < 0 ? -65536 : 65536) << 13;
-        else
-            uq = (softclip((int32_t)h) << 13) + (int32_t)(u - (h << 13));
-    }
-    for (j = 0; j < 4; j++) {
-        v = (int32_t)(((int64_t)G * (uq - s[j]) + 32768) >> 16);
-        uq = v + s[j];
-        s[j] = uq + v;
-    }
+    int32_t h = (int32_t)(u >> 13), a = h < 0 ? -h : h, i = a >> 8, y;
+    if (i >= 256)
+        return (h < 0 ? -TANH_Q15[256] : TANH_Q15[256]) * 8192;
+    y = TANH_Q15[i] + (((TANH_Q15[i + 1] - TANH_Q15[i]) * (a & 255)) >> 8);
+    return (h < 0 ? -y : y) * 8192 + (int32_t)((uint32_t)u & 8191u);
+}
+/* one sample: x (clamped to +-131072); s[4] the stages (Q12). (26.1) All but the ladder's input fits in 32 bits, whatever comes in: the
+ * stages stay under 8.1e8, the sums S under 1.3e9, in under 1.7e9 (the sums of their impulse responses' magnitudes, times the tanh's
+ * ceiling, at every G): a 32 x 32 product where a 64 x 32 one costs three */
+static inline __attribute__((always_inline)) int32_t ladder_step(const ladder_t *c, int32_t x, int32_t *s)
+{
+    int32_t G = c->G, in, S, y, uq, v;
+    in = clamp(x, -131072, 131072) * 4096;
+    in += mul_sh(in, c->k, 13);                                  /* x (1 + k / 2) */
+    S = mul_sh(G, s[0], 16) + s[1];
+    S = mul_sh(G, S, 16) + s[2];
+    S = mul_sh(c->H, mul_sh(G, S, 16) + s[3], 16);
+    y = mul_sh(mul_sh(c->G4, in, 16) + S, c->inv, 16);           /* the ladder's output, solved */
+    uq = lad_sat(in - (((int64_t)c->k * y) >> 12));              /* the ladder's input (Q12), through its tanh */
+#define LAD_POLE(j) v = (int32_t)(((int64_t)G * (uq - s[j]) + 32768) >> 16), uq = v + s[j], s[j] = uq + v
+    LAD_POLE(0);
+    LAD_POLE(1);
+    LAD_POLE(2);
+    LAD_POLE(3);
+#undef LAD_POLE
     return (uq + 2048) >> 12;
 }
+static inline int32_t ladder_tick(const ladder_t *c, int32_t x, int32_t *s) { return ladder_step(c, x, s); }
 
 /* Tugboat 0.9: the filter MODELs of FX > FILTER > MODL (P_FMODEL), for the engines with a low-pass of their own
  * (ANALOG, WAVE, VECTOR): their cutoff and resonance, another circuit. SVF and MOOG as before, bit for bit; then
@@ -218,13 +222,6 @@ typedef struct {
     zdf_t z;
 } fmod_t;
 static inline int64_t clamp64(int64_t x, int64_t lo, int64_t hi) { return x < lo ? lo : x > hi ? hi : x; }
-static inline int32_t zdf_sat(int64_t u)               /* the ladder's tanh, at 65536 (Q12) */
-{
-    int64_t h = u >> 13;
-    if (h <= -65536 || h >= 65536)
-        return softclip(h < 0 ? -65536 : 65536) << 13;
-    return (softclip((int32_t)h) << 13) + (int32_t)(u - (h << 13));
-}
 static inline int32_t fmod_g(int32_t cut)              /* the prewarped gain g (Q12), as the ladder's */
 {
     int32_t i, g;
@@ -276,7 +273,7 @@ static inline int32_t fmod_tick(const fmod_t *f, int32_t x, int32_t *sv, int32_t
         in += (in * z->k) >> 14;                       /* (a little of the passband back) */
         S = ((((int64_t)z->G * ls[0]) >> 16) * z->H >> 16) + ((int64_t)z->H * ls[1] >> 16);
         y = ((((int64_t)z->PG * in) >> 16) + S) * z->inv >> 16;
-        u = (int32_t)clamp64(in - (((int64_t)z->k * zdf_sat(y)) >> 12), -(int64_t)400000000, 400000000);
+        u = (int32_t)clamp64(in - (((int64_t)z->k * lad_sat(y)) >> 12), -(int64_t)400000000, 400000000);
         v = (int32_t)(((int64_t)z->G * (u - ls[0]) + 32768) >> 16);
         u = v + ls[0], ls[0] = u + v;
         v = (int32_t)(((int64_t)z->G * (u - ls[1]) + 32768) >> 16);
@@ -294,7 +291,7 @@ static inline int32_t fmod_tick(const fmod_t *f, int32_t x, int32_t *sv, int32_t
         S = mul_sh(mul_sh(mul_sh(z->G, z->G, 16), z->G, 16), z->H1, 16);
         S = ((S * (int64_t)ls[0]) >> 16) + T;
         y = ((((int64_t)z->PG * in) >> 16) + S) * z->inv >> 16;
-        u = zdf_sat(in - ((z->k * y) >> 12));
+        u = lad_sat(in - ((z->k * y) >> 12));
         v = (int32_t)(((int64_t)z->G1 * (u - ls[0]) + 32768) >> 16);
         u = v + ls[0], ls[0] = u + v;
         for (j = 1; j < 4; j++) {
@@ -334,6 +331,11 @@ static inline int32_t fmod_tick(const fmod_t *f, int32_t x, int32_t *sv, int32_t
 #if (1 << CTL_LOG2) != CTL
 #error "CTL_LOG2 does not match CTL"
 #endif
+/* two a turn (n even): where the room for four is not worth it */
+#define EACH2(i, n, ...)                                                                                       \
+    for (i = 0; i < (n);) {                                                                                    \
+        __VA_ARGS__; i++; __VA_ARGS__; i++;                                                                    \
+    }
 /* (26.1) BODY for i = 0 .. n - 1, four a turn: a jump back costs ~9 cycles, more than many a BODY */
 #define EACH4(i, n, ...)                                                                                       \
     for (i = 0; i + 4u <= (n);) {                                                                              \

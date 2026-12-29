@@ -358,31 +358,19 @@ static void trio_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 
 static const preset_t TRIO_PRESETS[] = {
     /* name, {WAVE, INT2, INT3, DTN, MODE, CUT, RES, PW}, {A D S R}, fenv, mono. INT2 / INT3: one-finger chords */
-    {"FAT BASS", {0, 0, -12, 9, 0, 72, 45, 64}, {0, 64, 80, 25}, 40, 1, FX(22, 0, 0, 6), XP(P_TRANS + 1, -24)},
-    {"MIN STAB", {0, 3, 7, 6, 0, 82, 20, 64}, {0, 66, 26, 36}, 30, 0, FX(0, 20, 20, 30)},
-    {"MIN7 STAB", {3, 3, 10, 5, 0, 75, 15, 64}, {0, 66, 28, 40}, 20, 0, FX(0, 25, 18, 30)},
+    {"OCTAVE BASS", {0, 0, -12, 9, 0, 72, 45, 64}, {0, 64, 80, 25}, 40, 1, FX(22, 0, 0, 6), XP(P_TRANS + 1, -24)},
     /* rave: a bright minor stab, the filter snapping shut */
     {"RAVE STAB", {0, 3, 7, 14, 0, 98, 30, 64}, {0, 66, 30, 34}, 40, 0, FX(16, 20, 24, 30)},
     /* dub techno: a dark minor 7th chord into the delay */
     {"DUB CHORD", {3, 3, 10, 6, 0, 68, 40, 64}, {0, 66, 22, 46}, 28, 0, FX(0, 10, 72, 40)},
-    {"SAW PAD", {0, 0, 12, 30, 0, 72, 10, 64}, {52, 90, 115, 86}, 6, 0, FX(0, 40, 20, 60)},
-    {"SYNC LEAD", {9, 9, 0, 0, 0, 82, 30, 64}, {2, 70, 100, 40}, 18, 1, FX(0, 10, 30, 22), XP(P_GLIDE + 1, 56)},
-    {"HOOVER", {0, 0, -12, 40, 0, 70, 20, 64}, {10, 70, 110, 40}, 10, 1, FX(10, 40, 10, 24), XP(P_GLIDE + 1, 70)},
     /* SLOOP 2.5: a musette accordion, a 70s string machine, an 80s poly synth */
-    {"ACCORDION", {1, 0, 12, 14, 0, 92, 10, 40}, {6, 70, 118, 24}, 0, 0, FX(0, 20, 0, 22)},
-    {"ENSEMBLE", {0, 12, 0, 10, 0, 85, 0, 64}, {50, 90, 118, 80}, 0, 0, FX(0, 90, 10, 55)},
-    {"80S POLY", {0, 0, 12, 12, 0, 70, 30, 64}, {2, 72, 70, 50}, 34, 0, FX(0, 50, 22, 34)},
-    {"SQR LEAD", {1, 0, 12, 4, 0, 90, 20, 50}, {2, 70, 110, 30}, 10, 1, FX(0, 10, 28, 22), XP(P_GLIDE + 1, 40)},
-    {"POWER STAB", {0, 7, 12, 8, 0, 85, 25, 64}, {0, 70, 50, 36}, 30, 0, FX(16, 10, 20, 25)},
-    {"PULSE PAD", {1, 0, 12, 20, 0, 70, 10, 30}, {60, 90, 115, 85}, 0, 0, FX(0, 50, 20, 60), XP(P_LD_SHP + 1, 25, P_LRATE + 1, 30)},
 #if TUGBOAT_SYNTH
     /* Tugboat 0.3 */
-    {"C64 BASS", {1, 0, -12, 4, 0, 60, 50, 40}, {0, 62, 70, 20}, 40, 1, FX(0, 0, 0, 5), XP(P_TRANS + 1, -12)},
     {"SID LEAD", {10, 12, 0, 0, 0, 85, 30, 50}, {2, 70, 110, 40}, 10, 1, FX(0, 10, 28, 24), XP(P_GLIDE + 1, 30, P_MWDST + 1, MD_VIB)},
-    {"MAJ STAB", {0, 4, 7, 6, 0, 82, 20, 64}, {0, 66, 26, 36}, 30, 0, FX(0, 20, 20, 30)},
-    {"SUS STAB", {0, 5, 7, 6, 0, 82, 20, 64}, {0, 66, 26, 36}, 30, 0, FX(0, 20, 20, 30)},
-    {"BP PAD", {0, 0, 12, 24, 1, 70, 60, 64}, {60, 90, 115, 85}, 0, 0, FX(0, 50, 20, 60), XP(P_LRATE + 1, 30, P_LD_FLT + 1, 20)},
-    {"RING BELL", {12, 7, 12, 0, 0, 100, 10, 64}, {0, 90, 0, 70}, 0, 0, FX(0, 10, 20, 50)},
+    /* 26.1: 90s house: a triangle and one 19 semitones above, short; a trance pizzicato; a 2004 club lead that falls into each note */
+    {"ORGAN BASS", {4, 19, 0, 0, 0, 92, 0, 64}, {0, 68, 56, 14}, 24, 1, FX(0, 0, 0, 6), XP(P_TRANS + 1, -12)},
+    {"PIZZICATO", {0, 0, 12, 9, 0, 56, 24, 64}, {0, 58, 0, 34}, 52, 0, FX(0, 0, 40, 50)},
+    {"CLUB LEAD", {6, 0, 12, 0, 0, 104, 16, 50}, {0, 70, 118, 18}, 0, 1, FX(0, 0, 14, 10), XP(P_ED_PIT + 1, 6, P_LRATE + 1, 60, P_LD_PIT + 1, 1)},
 #endif
 };
 

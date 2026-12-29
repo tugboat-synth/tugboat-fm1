@@ -278,7 +278,7 @@ the byte after `sel` (format 5 unchanged; 0 in older projects).
 ## v6: backup / restore (SLOOP 2.3)
 
 `INFO` ends with 6. Objects: **0** the working project (a `project_t`, as the autosave), **1** the settings
-(`persist_t`: colours, low cut, zoom, the panel calibration, the song order, the lights word: lights, SYNC,
+(`persist_t`: colours, speaker EQ, zoom, the panel calibration, the song order, the lights word: lights, SYNC,
 the REC screen's mode and start, USB AUDIO and, since 2.4, MIDI OUT = SEQ (bit 14) and IN = CLOCK (bit 15)),
 **2..5** the projects 1..4 (song sections A..D; length 0 = empty; Tugboat 26.1 has none: not listed, and taken without effect from an older backup), **6..7** the user preset banks (`up_bank_t`,
 16 records each; 0 = empty), **32..35** the user sample slots USR1..4 (35: SLOOP 2.4) (header + ADPCM data, as in flash; 0 =
@@ -508,6 +508,7 @@ a scale sent here (a Scala .scl file: the editor reads it):
 | cmd | name | request | reply |
 |---|---|---|---|
 | 95 | TUNE_GET | - | rc, system, root, n, period (3 bytes), n - 1 degrees (3 bytes each), (Tugboat 1.0) A4 - 400 Hz |
+| 99 | KBD | on (0, 1) | rc. v18: a keyboard plays through the editor: its icon in the top bar, for a minute; the editor says it again every 20 s |
 | 96 | TUNE_PUT | system, root, n, period (3 bytes), n - 1 degrees (3 bytes each) [, A4 - 400 Hz] | rc |
 
 - system 0..13: EQUAL, JUST, PYTHA, MEANT, WERCK (Werckmeister III), KIRNB (Kirnberger III), RAST, BAYAT, SLEND,
@@ -533,7 +534,7 @@ No new command: INFO still ends with 14 and reports the layout. 1.0 adds 27 para
 | 100..117 | the matrix's slots 7..12 (SRC, DST, AMT each, as slots 1..6 at 60..77) |
 | global 33 | G_DMODE, the delay's MODE (DLY 2: MONO, PING, TAPE) |
 
-P_E0 is 118, P_COUNT 126, G_COUNT 34. The matrix's sources gain LFO3 (15) and MAC1..MAC4 (16..19), in every slot. The
+P_E0 is 118, P_COUNT 126, G_COUNT 34. The matrix's sources gain LFO3 (15) and MAC1..MAC4 (16..19), in every slot. 26.1: BEND (20), and a macro that a slot routes moves only what it is routed to. The
 reverb's TYPE (global 28) goes ROOM, PLATE, HALL, SHIMMER (0..3). A sound of an older layout maps by count (the editor's
 patchByCount: the common values by place up to the older P_E0, the engine's 8 by theirs, the rest left as the device has
 them). UP_PUT carries P_COUNT values as before (126).
@@ -585,9 +586,10 @@ G_COUNT is 61. The effects are globals, but belong to the sound:
 | 57 + k | slot k's mode: 0 INSERT, 1 SEND, 2 BYPASS |
 
 TYPE: 0 OFF, 1 DRIVE, 2 SOFT, 3 HARD, 4 FOLD, 5 FUZZ, 6 CRUSH, 7 PHASR, 8 FLANG, 9 MCHOR, 10 JUNO1, 11 JUNO2, 12 JUN12, 13 FILT, 14 CHOR,
-15 DELAY, 16 PING, 17 TAPE, 18 ROOM, 19 PLATE, 20 HALL, 21 SHIMR, 22 and 23 the modules (`-`: not installed). What A, B, C mean depends on
+15 DELAY, 16 PING, 17 TAPE, 18 ROOM, 19 PLATE, 20 HALL, 21 SHIMR, 22..56 the modules, in the order of `fx_mods.h` (`-`: not
+installed; module number = TYPE - 10). What A, B, C mean depends on
 TYPE (`params.c` fx_desc); DESC answers for the TYPE the slot has now. Setting another TYPE sets the slot's MIX, A, B, C and mode to where that
-effect starts (SEND for 14..21, else INSERT).
+effect starts (SEND for 14..21 and the delays and reverbs among the modules, else INSERT).
 
 In a stored sound (UP_GET, UP_PUT) the effects are 23 values, 34..56, each less its minimum, as v14 numbers. The second is the four modes, two
 bits a slot from the lowest: 0 the usual one of its effect, else the mode + 1.
@@ -624,9 +626,11 @@ shorter ones are still taken. Older firmware shows a user preset stored by this 
 |---|---|---|---|
 | 106 | HOME | 0 | 0, rc, engine, 4 × (what the knob turns, the engine's own) |
 | 106 | HOME | 1, knob 0–3, value | 1, the same: this knob of the engine that plays turns this value |
+| 106 | HOME | 2 | 2, rc, engine, 4 × (yours 0 / 1, length, characters): the macros' names as the FM-1 shows them (bit 5) |
+| 106 | HOME | 3, macro 0–3, 0–7 characters | 3, the same: this sound's macro is called this; none: what it moves |
 
 - A value is two bytes, as in SET: scope (0 the sound, 1 global) and number. 127, 127: the engine's own again.
-- rc 0 ok, 1 not a value a knob can turn. Kept with the settings, for each engine; backup object 17.
+- rc 0 ok, 1 not a value a knob can turn. Kept with the settings, for each engine; backup object 17. The names: object 18, 48 of them, the oldest goes first.
 - A change made on the FM-1 (HOME held + KNOB 1–4) comes as RELOAD: ask again.
 
 ## THEME: the screen's colours (Tugboat 26.1)
@@ -670,13 +674,20 @@ effect type *n* (1 to 21). *u35*: 5 bytes of 7 bits, low first.
 |---|---|---|---|
 | 107 | RACK | nothing | rc, u35 engines built in, u35 engines off, u35 effects built in, u35 effects off |
 | 107 | RACK | u35 engines off, u35 effects off | the same after the change; rc 1: refused (a number that is not built in). The editor keeps at least one synth |
+| 108 | LAYER | nothing | rc, engine, preset, user preset (0: none, 1..): the sound of the layer |
+| 108 | LAYER | engine, preset | the same after loading that factory sound; rc 1: there is none |
+| 108 | LAYER | 127, user preset (1..) | the same after loading it; rc 1: that place is empty |
+| 109 | PADS | as LAYER | the same for the pads (bit 5): the drum machine on a channel of its own, track 2 of TRACK_PARAM: 31 on (1) or off (2), 32 the channel, 0 the level |
+| 103 | FAVS | place 0..15 | rc, place, what, number, name (ends with 0): the favourite on SAVE + that key (bit 6). *what*: an engine; 127 a user preset, *number* its place from 0; 126 nothing |
+| 103 | FAVS | place, engine, 0, name | the same after putting that factory sound there, also one of a synth that is not installed yet; rc 1: there is none |
+| 103 | FAVS | place, 127, number; or place, 126 | the same for a user preset, or nothing |
 
 An engine that is off has the name `MISSING` in INFO. An effect that is off lets the sound through; its name stays in PARAM_DESC.
 
 ## Modules (firmware built with `FELUCCA_MODULES=1`)
 
 On by default ([modules.md](modules.md)). INFO still ends with the protocol version, then **one more byte: what this build
-can do: bit 0 modules, bit 1 Bluetooth (BT), bit 2 HOME, bit 3 RACK**. Without that byte the commands get no reply. Numbers 99 to 103, 108 and 109 are free. An engine whose module is
+can do: bit 0 modules, bit 1 Bluetooth (BT), bit 2 HOME, bit 3 RACK, bit 4 LAYER, bit 5 PADS and the macros' names, bit 6 FAVS**. Without that byte the commands get no reply. Numbers 100 to 102 are free. An engine whose module is
 not installed has the name `MISSING` in INFO.
 
 A page is 256 bytes, counted from the start of the area (flash 0x93000, CPU 0x0208F000). Pages 16 to 511 can be used. *page*,

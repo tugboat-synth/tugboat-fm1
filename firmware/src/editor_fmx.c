@@ -75,13 +75,14 @@ UI_SMALL static int ed_fmx_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
  *   MSEQ_GET  part              -> part, rc, 64 bytes (lane 1's 16 steps, then lane 2's ..: each value + 8, 0..15)
  *   MSEQ_PUT  part, 64 bytes    -> part, rc        the part's steps at once (each clamped to -8..7)
  * rc: 0 ok, 1 bad request */
-enum { ED_MSEQ_GET = 93, ED_MSEQ_PUT, ED_TUNE_GET, ED_TUNE_PUT };    /* (97: beta8's TYPE, gone) */
+enum { ED_MSEQ_GET = 93, ED_MSEQ_PUT, ED_TUNE_GET, ED_TUNE_PUT, ED_KBD = 99 };    /* (97: beta8's TYPE, gone) */
 /* v14 (Tugboat 0.9): the TUNING (voice.c tune_cfg), kept with the settings
  *   TUNE_GET                                   -> rc, system, root, n, period (3 x 7 bits), n - 1 degrees (3 x 7 bits),
  *                                                 (1.0) A4 - 400 Hz (0..80)
  *   TUNE_PUT  system, root, n, period, degrees [, A4 - 400] -> rc   (the USER scale: n 1..48 degrees of a period, 1/16
  *             cent, each above the one before; from a Scala .scl: the editor converts it. 1.0: the A4 byte optional,
  *             without it A4 stays as it is; 0.9 took no such byte, so the editor sends it only when GET gave one)
+ *   KBD on                                     -> rc: a keyboard plays through the editor (1; again every 20 s) or not (0): the top bar's icon
  * rc: 0 ok, 1 bad request */
 UI_SMALL static uint32_t ed_u21(const uint8_t *a) { return (uint32_t)(a[0] & 127u) | (uint32_t)(a[1] & 127u) << 7 | (uint32_t)(a[2] & 127u) << 14; }
 UI_SMALL static int ed_mseq_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
@@ -95,6 +96,11 @@ UI_SMALL static int ed_mseq_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
         if (!rc)
             for (i = 0; i < MSEQ_LANES * MSEQ_STEPS; i++)
                 ed_b((uint32_t)(trk[a[0]].ms[i / MSEQ_STEPS][i % MSEQ_STEPS] + 8));
+        return 1;
+    case ED_KBD:
+        ed_b(n != 1u);
+        if (n == 1u)
+            ext_kb = a[0] ? 3600u : 0u;
         return 1;
     case ED_TUNE_GET:
         ed_b(0);

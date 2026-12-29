@@ -56,7 +56,8 @@ static void quiet(void)
 static void neutral(track_t *t)
 {
     t->p[P_DLY] = t->p[P_REV] = 0;                     /* (the tails would mix the before into the after) */
-    t->p[P_LD_PIT] = 0, t->p[P_AMODE] = 0, t->p[P_ATK] = t->p[P_ATK] > 40 ? 40 : t->p[P_ATK];
+    t->p[P_LD_PIT] = t->p[P_LD_SHP] = 0, t->p[P_AMODE] = 0,   /* (host_preset, unlike the firmware, leaves the last sound's LFO) */
+    t->p[P_ATK] = t->p[P_ATK] > 40 ? 40 : t->p[P_ATK];
 }
 typedef void (*change_fn)(track_t *t, uint32_t k);
 static int attacks_ok;           /* (sounds loaded: from silence, a new sound's own attack is not a click) */

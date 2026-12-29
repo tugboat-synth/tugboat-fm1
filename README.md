@@ -1,12 +1,13 @@
 <p align="center"><img src="assets/brand/family/tugboat-fm1-banner.svg" alt="Tugboat FM-1" width="640"></p>
 
 <p align="center"><b>Free synthesizer firmware for the M-VAVE FM-1.</b><br>
-23 synths, 423 sounds, a web editor. Install it from your browser, and go back any time.</p>
+31 synths, 258 sounds, a web editor. Install it from your browser, and go back any time.</p>
 
 <p align="center">
 <a href="https://tugboat-synth.github.io/tugboat-fm1/"><b>Website</b></a> ·
 <a href="https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/#install">Install</a> ·
 <a href="https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/">Editor</a> ·
+<a href="https://tugboat-synth.github.io/tugboat-fm1/#app">Desktop app</a> ·
 <a href="docs/guide.md">Guide</a> ·
 <a href="CHANGELOG.md">Changelog</a>
 </p>
@@ -15,9 +16,9 @@
 
 ## Install
 
-**Alpha:** Tugboat is in heavy development and not fully tested. Install it at your own risk, with zero guarantees.
+**This is a beta.** It has bugs and there is no warranty, so install it at your own risk.
 
-1. Back up your sounds with the [editor](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/) (Backup tab), if
+1. Back up your sounds with the [editor](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/) (Settings, Backup), if
    the FM-1 already runs Tugboat, Clipper or SLOOP.
 2. Plug the FM-1 into your computer with a USB data cable.
 3. Open the [installer](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/#install) in Chrome or Edge and press
@@ -27,18 +28,16 @@ To go back to the official firmware, use "Go back to the official firmware" on t
 
 ## What you get
 
-- **23 synths**: analog (with a hybrid of 3 oscillators and 2 filters, a Juno, a 303), FM (DX7 patches, free routing), wavetables, wave
-  sequencing, vector and phase synthesis, strings, a tonewheel organ, a singing voice, samples, grains. 15 of them are modules: choose which are on
-  yours.
-- **Shaping**: a modulation matrix, three LFOs, two envelopes, four macros, eight filter models.
-- **Effects**: four slots per sound in ten layouts (in a row, side by side, loops): drives, filter, phaser, flanger, choruses,
-  delays, reverbs. EQ, compressor and limiter at the end.
-- **Playing**: 8 voices (12 or 16 as a build option), mono / legato / unison, layer and split, an arpeggiator, a
-  looper with layers, scales and chords on the keys, many tunings.
-- **MIDI** over USB and TRS, with MPE. The FM-1 also works as a USB audio interface.
-- **Web editor**: every parameter live, full patch editing, DX7 banks, your own wavetables, backups.
+- **31 synths**, like grand piano, Rhodes, organs, Juno, supersaw, 303, FM (plays DX7 patches), wavetables, strings and drums.
+  They don't all fit at once, so you choose which ones are on your FM-1.
+- **58 effects**, up to four per sound: distortion, compressors, filters, modulation, pitch, delays and reverbs.
+- **Modulation**: a matrix, three LFOs, two envelopes and four macro knobs.
+- **Playing**: 8 voices, mono, legato, unison, layer and split, an arpeggiator, a looper, scales, chords and tunings.
+- **MIDI** over USB, TRS and Bluetooth, with MPE. The FM-1 also works as a USB audio interface.
+- **Editor**: change sounds on your computer, load DX7 banks, add your own wavetables and make backups. It runs in your browser or as a
+  [desktop app](https://tugboat-synth.github.io/tugboat-fm1/#app).
 
-The [guide](docs/guide.md) explains the buttons and menus.
+The [guide](docs/guide.md) explains the buttons and menus. Found a bug? [Tell us](https://github.com/tugboat-synth/tugboat-fm1/issues).
 
 ## Build it yourself
 
@@ -71,7 +70,8 @@ by 3dSam, based on [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshi
 core's HAL is Charles Vestal's ([X0X](https://github.com/charlesvestal/fm1-x0x)), after Kerem Kilic's
 [Melodee](https://github.com/keremimo/melodee), brought over by Andre Rezemini. Bluetooth is
 [Optimist](https://github.com/w0ts/optimist)'s, through Melodee and [ChoralRoot](https://github.com/Quixotic7/ChoralRootFM1). FM6 is msfa (Dexed); PHYS comes from
-DaisySP and Mutable Instruments Rings. Full details: [LICENSING.md](LICENSING.md).
+DaisySP and Mutable Instruments Rings. The pianos, clavinet, harpsichord and guitars were set by measuring free recordings. Full details: [LICENSING.md](LICENSING.md).
 
-GPL-3.0. No warranty: installing custom firmware is at your own risk. M-VAVE and FM-1 are trademarks of their owners;
-Tugboat is not affiliated with them.
+GPL-3.0. No warranty: installing custom firmware is at your own risk. M-VAVE and FM-1 are trademarks of M-VAVE;
+Akai Professional, MPK and the AKAI logo are trademarks of inMusic Brands, Inc.; Arturia, KeyLab and the Arturia logo are trademarks of Arturia.
+Tugboat is not affiliated with any of them.

@@ -125,6 +125,9 @@ RAMINL void fl_inval(uint32_t off, uint32_t len)
         fl_cache_idle();
     }
 }
+#ifndef FL_WAIT_TICK
+#define FL_WAIT_TICK() ((void)0)
+#endif
 RAMINL int fl_wait_ready(uint32_t max_us, uint32_t *took_us)
 {
     uint32_t t0 = T4_CNT, dt;
@@ -132,6 +135,7 @@ RAMINL int fl_wait_ready(uint32_t max_us, uint32_t *took_us)
         dt = (T4_CNT - t0) / 24u;
         if (!(fl_rdsr(0x05) & 1u)) { *took_us = dt; return 0; }
         if (dt > max_us) { *took_us = dt; return -4; }
+        FL_WAIT_TICK();
     }
 }
 

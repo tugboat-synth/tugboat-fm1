@@ -5,6 +5,7 @@
 
   docs/guide.md         the table between <!--MENU MAP--> and <!--MENU MAP END-->
   web/site/index.html   the map between /*MENUS*/ and /*MENUS-END*/
+  web/editor.html       the whole tree, down to every knob's values, between /*MENUTREE*/ and /*MENUTREE-END*/
 
 gen_menu_map.py [--check]     (needs build/gen: ./build.sh makes it)
 --check only compares: exit 1 when a page is out of date.
@@ -19,17 +20,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TEXT = {
-    "FX": ("Effects for the sound and the whole mix.", ""),
-    "SEL": ("Play in a key: scales and chords on the keys.", "Any key is the root."),
-    "ENV": ("How the sound rises and falls, and a second envelope that can loop.", ""),
-    "LFO": ("Movement: three LFOs, the 12-slot matrix and a modulation sequencer.", ""),
-    "EDIT": ("The sound: its engine's values, then how it plays.", "The black keys do what is printed on them: OP1 to OP6 an FMX sound's operators, PIT its pitch, GLO its level and pan, MONO and POLY the voices."),
-    "GLO": ("Settings for everything: tempo, tuning, MIDI, the screen, Bluetooth.", ""),
-    "SAVE": ("Find and keep sounds.", "The 16 white keys are 16 favourites. An empty one keeps the sound you have now."),
-    "ARP": ("The arpeggiator, and variations of it.", ""),
-    "SEQ": ("The looper, as a loop pedal: REC, play, REC. It loops; REC again layers on top.", "OCT− takes the last layer off, OCT+ brings it back."),
+    "FX": ("Effects.", ""),
+    "SEL": ("Scales and chords.", "Press a key to choose the root note."),
+    "ENV": ("Two envelopes. The second one can loop.", ""),
+    "LFO": ("Three LFOs, a modulation matrix with 12 slots, and a modulation sequencer.", ""),
+    "EDIT": ("Synth settings, level, pan and voices.", "The black keys are shortcuts for what is printed on them. OP1 to OP6 are the operators of FMX sounds, PIT is pitch, GLO is synth, level and pan, MONO and POLY are the voices."),
+    "GLO": ("Settings like tempo, tuning, MIDI, screen and Bluetooth.", ""),
+    "SAVE": ("Find and save sounds.", "The 16 white keys are your favourites. Press an empty one to save the current sound there."),
+    "ARP": ("Arpeggiator.", ""),
+    "SEQ": ("Looper. Press REC, play, and press REC again to loop. Press REC once more to add a layer.", "OCT− removes the last layer, OCT+ brings it back."),
 }
-KEY_TEXT = {"ARP": "Each white key is a mode."}
+KEY_TEXT = {"ARP": "The white keys choose the mode."}
+# the two pages whose knobs the firmware draws itself (ui_draw.c draw_columns)
+FIXED = {"PRESETS": [["No.", "1", "the last"], ["ENG", "all", "one synth"], ["KIND", ["KEYS", "ORGN", "STRG", "PAD", "BRAS", "LEAD", "PLCK", "BASS", "FX", "DRUM"]], ["FAV", ["--", "ON"]]],
+         "USER": [["SLOT", "1", "the last"], ["LOAD", ["--", "GO"]], ["ERASE", ["--", "GO"]], ["SAVE", ["--", "GO"]]]}
 
 
 def read():
@@ -66,10 +70,27 @@ def web(menus):
     return "const MENUS = [\n" + ",\n".join("  " + json.dumps(x, ensure_ascii=False) for x in out) + "\n];"
 
 
+def tree(data):
+    """[button, about, [key, what] .., pages [title, key, knobs, ALGORITHM, kind]]; kind: 1 FMX only, 2 the synth's own (its n-th)"""
+    out = []
+    for m in data["menus"]:
+        pages = []
+        for p in m["pages"]:
+            kind = 1 if p["fmx"] else 0
+            if m["button"] == "EDIT" and p["title"] in ("EDIT 1", "EDIT 2"):
+                kind = 2
+            pages.append([p["title"], p["key"], p["full"] or FIXED.get(p["title"], []), [x for x in p.get("algorithm", []) if x != "-"], kind])
+        out.append([m["button"], TEXT[m["button"]][0], TEXT[m["button"]][1] or KEY_TEXT.get(m["button"], ""), m["keys"], pages])
+    d = {"menus": out, "synths": {x["name"]: [x["home"], x["edit"], x["filter"]] for x in data["synths"]}, "effects": data["effects"], "settings": data["settings"]}
+    return "const MENUTREE = " + json.dumps(d, ensure_ascii=False, separators=(",", ":")) + ";"
+
+
 def main():
-    menus, stale = read(), []
+    data, stale = read(), []
+    menus = data["menus"]
     for path, a, z, new in ((ROOT / "docs" / "guide.md", "<!--MENU MAP-->", "<!--MENU MAP END-->", table(menus)),
-                            (ROOT / "web" / "site" / "index.html", "/*MENUS*/", "/*MENUS-END*/", web(menus))):
+                            (ROOT / "web" / "site" / "index.html", "/*MENUS*/", "/*MENUS-END*/", web(menus)),
+                            (ROOT / "web" / "editor.html", "/*MENUTREE*/", "/*MENUTREE-END*/", tree(data))):
         old = path.read_text(encoding="utf-8")
         text, n = re.subn(re.escape(a) + ".*?" + re.escape(z), lambda m: f"{a}\n{new}\n{z}", old, flags=re.S)
         if n != 1:

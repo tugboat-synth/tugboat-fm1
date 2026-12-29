@@ -28,9 +28,18 @@ typedef struct {               /* proportional, see tools/gen_font.py */
 #include "felucca_font.h"
 
 #define CV_MAX (240u * 124u)      /* the graph strip is 240 x 124 */
-static uint16_t cv_px[CV_MAX] __attribute__((section(".pool")));
+static uint16_t cv_buf[CV_MAX] __attribute__((section(".pool"), aligned(4)));
+/* A strip of half of it or less is drawn in the half that is not on its way to the display: drawing and sending at once */
+static uint16_t *cv_px = cv_buf;
+static uint8_t cv_half, cv_fly;  /* the half drawn in; those the last blit sends: 1, 2, 3 both */
 static uint32_t cv_w, cv_h;
+#ifndef FT0                       /* (lcd.c: the bench's clock) */
+#define FT0
+#define FT1(i)
+#endif
 static int32_t cv_oy;            /* y offset for graph drawing */
+static int32_t cv_by;            /* .. and the canvas's first row, of a picture drawn in bands (cv_band) */
+static int32_t cv_ox, cv_x0, cv_x1;   /* x offset, and the columns cv_x0 .. cv_x1 - 1 that may be drawn (a page sliding in: ui_draw.c) */
 
 #define RGB(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
 #define C_BLACK 0x0000u
@@ -190,49 +199,158 @@ static uint16_t mix565(uint16_t a, uint16_t b, int32_t k)              /* a -> b
 
 static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
 {
-    uint32_t i, n;
+    uint32_t i, n, c = swap16(bg), *p;
     if (w * h > CV_MAX)
         h = CV_MAX / w;
-    lcd_sync();                     /* the last blit may still read cv_px */
+    n = w * h;
+    cv_half = n * 2u <= CV_MAX && cv_fly == 1u;
+    if (cv_fly == 3u || n * 2u > CV_MAX)
+        lcd_sync();                 /* the last blit may still read it */
+    cv_px = cv_buf + (cv_half ? CV_MAX / 2u : 0u);
+    cv_by = 0;
     cv_w = w;
     cv_h = h;
-    n = w * h;
-    for (i = 0; i < n; i++)
-        cv_px[i] = swap16(bg);
+    cv_ox = cv_x0 = 0, cv_x1 = (int32_t)w;
+    p = (uint32_t *)(void *)cv_px, c |= c << 16;
+    FT0;
+    for (i = (n + 1u) / 2u; i; i--)
+        *p++ = c;
+    FT1(8);
+}
+/* rows y .. y + h - 1 of a picture of the whole width: drawn band by band, one is on its way while the next is drawn */
+#define CV_BAND (CV_MAX / 480u)                         /* the most rows of one */
+static void cv_band(uint32_t y, uint32_t h)
+{
+    cv_begin(240, h, C_BLACK);
+    cv_by = (int32_t)y;
+}
+/* to the screen. When no row of it changed nothing is sent, and the blit before may still be on its way from the other half:
+ * then that one stays noted (else the next picture was drawn over it, and its rows stayed smeared until they changed again) */
+static void cv_send(uint32_t x, uint32_t y, uint32_t h, const uint16_t *px)
+{
+    if (lcd_blit(x, y, cv_w, h, px))
+        cv_fly = cv_w * cv_h * 2u > CV_MAX ? 3u : cv_half + 1u;
 }
 
-static void cv_blit(uint32_t x, uint32_t y) { lcd_blit(x, y, cv_w, cv_h, cv_px); }
+/* 26.1: another screen comes up without a black one between (a full clear takes 31 ms, and was seen as
+ * flicker): scr_clear only notes what has to go; what is drawn until the end of the frame covers it, and scr_end (ui_draw.c)
+ * blackens the rest */
+typedef struct { uint8_t x, y, w, h; } scr_rect_t;
+#define SCR_CLEAR 8u
+#define SCR_COVER 40u
+static scr_rect_t scr_c[SCR_CLEAR], scr_d[SCR_COVER];
+static uint8_t scr_nc, scr_nd;                          /* .. to clear, .. drawn since */
+static void scr_clear(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+{
+    if (!w || !h || x + w > 240u || y + h > 240u)
+        return;
+    if (w == 240u && h == 240u)                         /* (all of it: also what this frame has drawn so far) */
+        scr_nc = scr_nd = 0;
+    if (scr_nc < SCR_CLEAR)
+        scr_c[scr_nc++] = (scr_rect_t){(uint8_t)x, (uint8_t)y, (uint8_t)w, (uint8_t)h};
+}
+static void scr_drawn(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+{
+    if (!scr_nc || !w || !h)
+        return;
+    if (scr_nd == SCR_COVER)
+        scr_nd--;                                       /* (never on our screens: tests/flicker_test.c) */
+    scr_d[scr_nd++] = (scr_rect_t){(uint8_t)x, (uint8_t)y, (uint8_t)w, (uint8_t)h};
+}
+
+/* The first screen after the logo rises from the dark as a wave from the top down (ui_draw.c ui_draw moves it): row y is
+ * scr_k(y) / 256 as bright. A third of the rows change in a frame, what the display takes in one */
+#define SCR_RISE 340u                                   /* ms */
+#define SCR_END 976u                                    /* .. and it is through */
+static uint32_t scr_p = SCR_END, scr_pp = SCR_END, scr_ms;   /* where it is; a frame ago; when */
+static uint32_t scr_k(uint32_t y) { return scr_p <= y * 3u ? 0u : scr_p - y * 3u > 256u ? 256u : scr_p - y * 3u; }
+static int scr_zone(uint32_t y, uint32_t h)             /* do rows y .. y + h - 1 look different from a frame ago? (always, but for the wave) */
+{
+    return scr_pp >= SCR_END || (scr_p > y * 3u && scr_pp < (y + h) * 3u + 256u);
+}
+static uint8_t scr_fast;                                /* the display takes a picture every frame (main.c, lcd.c) */
+static void cv_dim_row(uint32_t r, uint32_t k)          /* row r, k / 32 as bright (32 steps: all three colours in one multiplication) */
+{
+    uint32_t i;
+    for (i = r * cv_w; k < 32u && i < (r + 1u) * cv_w; i++)
+        if (cv_px[i]) {
+            uint32_t c = swap16(cv_px[i]);
+            c = (((c | c << 16) & 0x07E0F81Fu) * k >> 5) & 0x07E0F81Fu;
+            cv_px[i] = swap16((c | c >> 16) & 0xFFFFu);
+        }
+}
+static void cv_dim(uint32_t r, uint32_t y)              /* the canvas from row r on, that goes to screen row y + r */
+{
+    for (; r < cv_h; r++)
+        cv_dim_row(r, (scr_k(y + r) + 4u) >> 3);
+}
+
+static void cv_blit(uint32_t x, uint32_t y)
+{
+    if (scr_p < SCR_END)
+        cv_dim(0, y);
+    scr_drawn(x, y, cv_w, cv_h);
+    cv_send(x, y, cv_h, cv_px);
+}
 
 /* canvas rows r0 .. cv_h-1 only, to screen row y + r0 */
 static void cv_blit_from(uint32_t x, uint32_t y, uint32_t r0)
 {
-    if (r0 < cv_h)
-        lcd_blit(x, y + r0, cv_w, cv_h - r0, cv_px + r0 * cv_w);
+    if (r0 < cv_h) {
+        if (scr_p < SCR_END)
+            cv_dim(r0, y);
+        scr_drawn(x, y + r0, cv_w, cv_h - r0);
+        cv_send(x, y + r0, cv_h - r0, cv_px + r0 * cv_w);
+    }
 }
 
 static inline void cv_pset(int32_t x, int32_t y, uint16_t c)
 {
-    y += cv_oy;
-    if ((uint32_t)x < cv_w && (uint32_t)y < cv_h)
+    y += cv_oy - cv_by, x += cv_ox;
+    if (x >= cv_x0 && x < cv_x1 && (uint32_t)y < cv_h)
         cv_px[(uint32_t)y * cv_w + (uint32_t)x] = swap16(c);
 }
 
 static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 {
-    int32_t x1 = x + w, y1 = y + h + cv_oy, i;
-    uint16_t sc = swap16(c);
-    y += cv_oy;                             /* clipped once, then filled row by row */
-    if (x < 0)
-        x = 0;
+    int32_t x1 = x + w + cv_ox, y1 = y + h + cv_oy - cv_by, i;
+    uint16_t sc = swap16(c), *p;
+    y += cv_oy - cv_by, x += cv_ox;                 /* clipped once, then filled row by row */
+    if (x < cv_x0)
+        x = cv_x0;
     if (y < 0)
         y = 0;
-    if (x1 > (int32_t)cv_w)
-        x1 = (int32_t)cv_w;
+    if (x1 > cv_x1)
+        x1 = cv_x1;
     if (y1 > (int32_t)cv_h)
         y1 = (int32_t)cv_h;
-    for (; y < y1; y++)
-        for (i = x; i < x1; i++)
-            cv_px[(uint32_t)y * cv_w + (uint32_t)i] = sc;
+    x1 -= x;
+    for (p = cv_px + (uint32_t)y * cv_w + (uint32_t)x; y < y1; y++, p += cv_w)
+        for (i = 0; i < x1; i++)
+            p[i] = sc;
+}
+
+/* column x from y0 to y1 (1/256 pixel), its ends anti-aliased: a wave of these has no steps */
+static void cv_col(int32_t x, int32_t y0, int32_t y1, uint16_t c)
+{
+    int32_t y, end = (int32_t)cv_h * 256;
+    uint16_t sc = swap16(c), *p;
+    y0 += (cv_oy - cv_by) * 256, y1 += (cv_oy - cv_by) * 256, x += cv_ox;
+    if (x < cv_x0 || x >= cv_x1)
+        return;
+    y0 = y0 < 0 ? 0 : y0, y1 = y1 > end ? end : y1;
+    if (y0 >= y1)
+        return;
+    y = y0 >> 8;
+    p = cv_px + (uint32_t)y * cv_w + (uint32_t)x;
+    if (y0 & 255) {
+        *p = swap16(mix565(swap16(*p), c, (y1 < y * 256 + 256 ? y1 : y * 256 + 256) - y0));
+        y++, p += cv_w;
+    }
+    for (; y * 256 + 256 <= y1; y++, p += cv_w)
+        *p = sc;
+    if (y * 256 < y1)
+        *p = swap16(mix565(swap16(*p), c, y1 - y * 256));
 }
 
 /* a filled box with its corner pixels off, as the bootloader's */
@@ -247,25 +365,187 @@ UI_SMALL static void cv_rr(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t 
     cv_rect(x + w - 1, y + 1, 1, h - 2, c);
 }
 
-static void cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
+/* 26.1: slanted and round shapes know how much of every pixel at their edge they cover, and mix it in. Places are in 1/256
+ * pixel where it says so (pixel n is n * 256 .. + 255); level and upright lines on whole pixels stay as sharp as boxes */
+static void cv_mix(int32_t x, int32_t y, uint16_t c, int32_t k)     /* k / 256 of the pixel */
 {
-    int32_t dx = x1 > x0 ? x1 - x0 : x0 - x1, sx = x0 < x1 ? 1 : -1;
-    int32_t dy = y1 > y0 ? y0 - y1 : y1 - y0, sy = y0 < y1 ? 1 : -1;
-    int32_t err = dx + dy, guard = 2000;
-    while (guard--) {                       /* bounded: a line is never longer than 480 px */
-        int32_t e2 = 2 * err;               /* both tests use the same error value */
-        cv_pset(x0, y0, c);
-        if (x0 == x1 && y0 == y1)
-            break;
-        if (e2 >= dy) {
-            err += dy;
-            x0 += sx;
-        }
-        if (e2 <= dx) {
-            err += dx;
-            y0 += sy;
+    y += cv_oy - cv_by, x += cv_ox;
+    if (k > 0 && x >= cv_x0 && x < cv_x1 && (uint32_t)y < cv_h) {
+        uint16_t *p = cv_px + (uint32_t)y * cv_w + (uint32_t)x;
+        *p = swap16(k >= 256 ? c : mix565(swap16(*p), c, k));
+    }
+}
+static uint32_t cv_sqrt(uint32_t v)
+{
+    uint32_t q = 0, b = 1u << 30;
+    while (b > v)
+        b >>= 2;
+    for (; b; b >>= 2) {
+        if (v >= q + b)
+            v -= q + b, q = (q >> 1) + b;
+        else
+            q >>= 1;
+    }
+    return q;
+}
+/* a straight stroke, w wide, all in 1/256; its ends reach w / 2 further */
+UI_SMALL static void cv_seg(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t w, uint16_t c)
+{
+    int32_t dx = x1 - x0, dy = y1 - y0, up = (dy < 0 ? -dy : dy) > (dx < 0 ? -dx : dx), s, t, a, i, j;
+    if (up)
+        t = x0, x0 = y0, y0 = t, t = x1, x1 = y1, y1 = t, t = dx, dx = dy, dy = t;
+    if (dx < 0)
+        x0 = x1, y0 = y1, dx = -dx, dy = -dy;
+    s = dx ? dy * 4096 / dx : 0;                        /* never steeper than 1 */
+    a = w + (w * (s * s >> 12) >> 12) * 106 / 256;      /* as high as it is across: w * sqrt(1 + s * s) */
+    y0 -= s * (w / 2) >> 12, x0 -= w / 2, x1 = x0 + dx + w;
+    for (i = x0 >> 8; i * 256 < x1; i++) {
+        int32_t m = i * 256 + 128, yc = y0 + (s * (m - x0) >> 12), h = (a + 256) / 2;
+        t = (x1 < m + 128 ? x1 : m + 128) - (x0 > m - 128 ? x0 : m - 128);
+        for (j = (yc - h) >> 8; j * 256 - 128 < yc + h; j++) {
+            int32_t k = h - (j * 256 + 128 > yc ? j * 256 + 128 - yc : yc - j * 256 - 128);
+            k = (k > 256 ? 256 : k > a ? a : k) * t >> 8;
+            up ? cv_mix(j, i, c, k) : cv_mix(i, j, c, k);
         }
     }
+}
+static void cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)   /* 1 pixel, from pixel to pixel */
+{
+    if (x0 == x1)
+        cv_rect(x0, y0 < y1 ? y0 : y1, 1, (y0 < y1 ? y1 - y0 : y0 - y1) + 1, c);
+    else if (y0 == y1)
+        cv_rect(x0 < x1 ? x0 : x1, y0, (x0 < x1 ? x1 - x0 : x0 - x1) + 1, 1, c);
+    else
+        cv_seg(x0 * 256 + 128, y0 * 256 + 128, x1 * 256 + 128, y1 * 256 + 128, 256, c);
+}
+static void cv_fat(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)    /* 2 pixels: these and the next right and down */
+{
+    cv_seg(x0 * 256 + 256, y0 * 256 + 256, x1 * 256 + 256, y1 * 256 + 256, 512, c);
+}
+
+/* a curve, one point a column from left to right: cu_to(&q, x, y, c) for each, then cu_end(&q). y: its upper edge in 1/256;
+ * q = {.fat = 1}: 2 pixels thick, else 1. A column is drawn once the two points after it are known: four slices of it, each
+ * from the highest to the lowest place the round pen covers there */
+typedef struct { int32_t fat, n, x, y[5]; uint16_t c[5]; } cv_curve_t;
+static void cu_column(const cv_curve_t *q)
+{
+    static const uint8_t PEN[2][4] = {{128, 111, 0, 0}, {255, 248, 222, 169}};
+    int32_t p[16], t[4], b[4], i, j, x = q->x - 2, t0 = 0x7FFFFFFF, t1 = -t0, b0 = t0, b1 = t1, reach = q->fat ? 3 : 1;
+    int32_t top = (cv_by - cv_oy) * 256, end = top + (int32_t)cv_h * 256;
+    if (x + cv_ox < cv_x0 || x + cv_ox >= cv_x1)
+        return;
+    for (i = 0; i < 5; i++) {
+        if (q->y[i] < t0) t0 = q->y[i];
+        if (q->y[i] > t1) t1 = q->y[i];
+    }
+    i = q->fat ? 256 : 128;
+    if (t1 + i <= top || t0 - i >= end)                 /* not in this band */
+        return;
+    if (t0 == t1 && !((t0 - i) & 255)) {                /* level, on whole pixels */
+        cv_rect(x, (t0 - i) >> 8, 1, q->fat + 1, q->c[2]);
+        return;
+    }
+    t0 = 0x7FFFFFFF, t1 = -t0;
+    for (i = 0; i < 16; i++)
+        p[i] = q->y[i >> 2] + ((q->y[(i >> 2) + 1] - q->y[i >> 2]) * ((i & 3) * 2 + 1) >> 3);
+    for (i = 0; i < 4; i++) {
+        t[i] = 0x7FFFFFFF, b[i] = -0x7FFFFFFF;
+        for (j = -reach; j <= reach; j++) {
+            int32_t v = p[6 + i + j], h = PEN[q->fat][j < 0 ? -j : j];
+            if (v - h < t[i]) t[i] = v - h;
+            if (v + h > b[i]) b[i] = v + h;
+        }
+        if (t[i] < top) t[i] = top;
+        if (b[i] > end) b[i] = end;
+        if (b[i] < t[i]) b[i] = t[i];
+        if (t[i] < t0) t0 = t[i];
+        if (t[i] > t1) t1 = t[i];
+        if (b[i] < b0) b0 = b[i];
+        if (b[i] > b1) b1 = b[i];
+    }
+    for (j = t0 >> 8; j * 256 < b1; j++) {
+        int32_t k = 0;
+        if (j * 256 >= t1 && b0 >> 8 > j) {             /* whole pixels in the middle */
+            cv_rect(x, j, 1, (b0 >> 8) - j, q->c[2]);
+            j = (b0 >> 8) - 1;
+            continue;
+        }
+        for (i = 0; i < 4; i++) {
+            int32_t o = (b[i] < j * 256 + 256 ? b[i] : j * 256 + 256) - (t[i] > j * 256 ? t[i] : j * 256);
+            k += o > 0 ? o : 0;
+        }
+        cv_mix(x, j, q->c[2], k >= 1020 ? 256 : k >> 2);   /* (the pen is 255 / 256 high) */
+    }
+}
+static void cu_to(cv_curve_t *q, int32_t x, int32_t y, uint16_t c)
+{
+    int32_t i;
+    y += q->fat ? 256 : 128;
+    if (!q->n)
+        for (i = 0; i < 5; i++)
+            q->y[i] = y, q->c[i] = c;
+    for (i = 0; i < 4; i++)
+        q->y[i] = q->y[i + 1], q->c[i] = q->c[i + 1];
+    q->y[4] = y, q->c[4] = c, q->x = x;
+    if (++q->n > 2)
+        cu_column(q);
+}
+static void cu_end(cv_curve_t *q)
+{
+    int32_t y = q->y[4] - (q->fat ? 256 : 128);
+    if (q->n)
+        cu_to(q, q->x + 1, y, q->c[4]), cu_to(q, q->x + 1, y, q->c[4]);
+}
+
+/* an ellipse around the middle of pixel cx, cy, half as wide as rx, as high as ry (1/256); line: only an edge so thick, 0: filled */
+static int32_t ell_half(int32_t rx, int32_t ry, int32_t v)   /* half its width, v from the middle */
+{
+    return v >= ry ? 0 : (int32_t)cv_sqrt((uint32_t)(ry * ry - v * v)) * (rx >> 2) / (ry >> 2 ? ry >> 2 : 1);
+}
+static int32_t ell_cov(int32_t wo, int32_t wi, int32_t k, int32_t j)   /* of pixel j of a row: its widest, its narrowest, its height */
+{
+    int32_t l = j * 256 - 128;
+    return l >= wo ? 0 : l + 256 <= wi ? k : (wo - l < wo - wi + 256 ? (wo - l) * 256 / (wo - wi + 256) : 256) * k >> 8;
+}
+UI_SMALL static void cv_ell(int32_t cx, int32_t cy, int32_t rx, int32_t ry, int32_t line, uint16_t c)
+{
+    int32_t y, j;
+    for (y = 0; y * 256 - 128 < ry; y++) {
+        int32_t v = y ? y * 256 - 128 : 0, wo = ell_half(rx, ry, v), wi = ell_half(rx, ry, y * 256 + 128);
+        int32_t k = ry - v < 256 ? ry - v : 256, ho = 0, hi = 0, hk = 0, s, at = (wi - 128) >> 8;
+        if (line && ry - line > v) {
+            ho = ell_half(rx - line, ry - line, v), hi = ell_half(rx - line, ry - line, y * 256 + 128);
+            hk = ry - line - v < 256 ? ry - line - v : 256;
+        }
+        if (hk) {
+            at = (hi - 128) >> 8;
+        } else if (k == 256 && at >= 0) {               /* the whole pixels of the row in one go */
+            cv_rect(cx - at, cy - y, 2 * at + 1, 1, c);
+            if (y)
+                cv_rect(cx - at, cy + y, 2 * at + 1, 1, c);
+            at++;
+        } else {
+            at = 0;
+        }
+        for (j = at < 0 ? 0 : at; j * 256 - 128 < wo; j++) {
+            s = ell_cov(wo, wi, k, j) - (hk ? ell_cov(ho, hi, hk, j) : 0);
+            cv_mix(cx + j, cy - y, c, s);
+            if (j)
+                cv_mix(cx - j, cy - y, c, s);
+            if (y) {
+                cv_mix(cx + j, cy + y, c, s);
+                if (j)
+                    cv_mix(cx - j, cy + y, c, s);
+            }
+        }
+    }
+}
+static void cv_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+{
+    if (r > 2)
+        cv_ell(cx, cy, r * 256 + 128, r * 256 + 128, 0, c);
+    else if (r >= 0)                                    /* a dot: whole pixels, its corners off */
+        cv_rect(cx - r, cy - r + (r > 0), 2 * r + 1, 2 * r + 1 - 2 * (r > 0), c), cv_rect(cx - r + (r > 0), cy - r, 2 * r + 1 - 2 * (r > 0), 2 * r + 1, c);
 }
 
 /* glyph index of a character: lower case folds to upper case when the font

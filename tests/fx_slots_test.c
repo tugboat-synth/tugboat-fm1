@@ -254,7 +254,7 @@ static void test_types(void)
     ok(sh->v[0] == FT_PLATE && sh->v[1] == FT_OFF, "two reverbs asked for: the first one plays");
     fresh();
     put(0, FT_TAPE, -1);
-    ok(!fx_free(1, FT_DELAY) && fx_free(0, FT_PING) && fx_free(1, FT_DRIVE) && !fx_free(1, FT_MOD1), "ALGORITHM passes what another slot has, and a module that is not there");
+    ok(!fx_free(1, FT_DELAY) && fx_free(0, FT_PING) && fx_free(1, FT_DRIVE) && fx_free(1, FT_MOD1) && !fx_free(1, FT_N), "ALGORITHM passes what another slot has, and one that is not there");
 }
 static void four(void) { put(0, FT_FOLD, 90), put(1, FT_DELAY, 70), put(2, FT_FILTER, 127), song.g[G_FX3A] = -30, put(3, FT_ROOM, 60); }
 /* each slot's own MODE: INSERT at full MIX leaves nothing of what came in, SEND all of it; one slot's leaves the others alone */
@@ -356,7 +356,7 @@ static void test_clicks(void)
 {
     uint32_t i, k, end;
     int32_t base = 0, a, dry;
-    char b[140];
+    char b[200], w[60];
     ALONE(track_t *t = fresh(); chord(t); run(600); run(1200));
     dry = d2max();
     for (i = 0; i < 3u * FL_N; i++) {                  /* each one's own sound, settled */
@@ -368,6 +368,17 @@ static void test_clicks(void)
     TURN("LAYOUT", base, SOFTFOUR, song.g[G_FXLAY] = (int16_t)((j * 3u + 1u) % FL_N));
     TURN("MODE", base, SOFTFOUR, modes((int)((j + 1u) % 3u)));
     TURN("MIX from one end to the other", base, SOFTFOUR, for (i = 0; i < 4u; i++) song.g[G_FXT(i) + 1u] = j & 1u ? 127 : 0);
+    {   /* the drives, each alone: their dry sound waits for the wet (fx.c ins_wait) */
+        static const struct { uint8_t t; const char *n; } D[] = {{FT_DRIVE, "DRIVE"}, {FT_FUZZ, "FUZZ"}, {FT_MOD1 + 47u - 12u, "VALVE"}, {FT_MOD1 + 18u - 12u, "AMP"}};
+        uint32_t q;
+        for (q = 0; q < 4u; q++) {
+            int32_t own;
+            ALONE(track_t *t = fresh(); put(0, D[q].t, 127); chord(t); run(600); run(1200));
+            own = d2max() > dry ? d2max() : dry;
+            snprintf(w, sizeof w, "%s, MIX from one end to the other", D[q].n);
+            TURN(w, own, put(0, D[q].t, 127), song.g[G_FXT(0) + 1u] = j & 1u ? 127 : 0);
+        }
+    }
     TURN("FILTER through the middle", dry, put(0, FT_FILTER, 127), song.g[G_FX1A] = (int16_t)(j & 1u ? -6 : 5));
     for (k = FT_OFF + 1; k < FT_MOD1; k++) {
         char w[40];
@@ -497,6 +508,55 @@ static void test_stores(void)
     }
     ok(old_ok, "a user preset as an older version reads it: the new slots OFF, the rest kept");
 }
+/* SPEAKER EQ (fx.c, settings): the level of one frequency before and after, no DC, bounded, and it ends */
+static double eq_at(const int32_t *x, uint32_t n, double f)
+{
+    double a = 0, b = 0;
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        a += x[i] * cos(2 * M_PI * f * i / 44100), b += x[i] * sin(2 * M_PI * f * i / 44100);
+    return 2 * sqrt(a * a + b * b) / n;
+}
+static void eq_tone(double f, double amp)              /* two seconds; the last one, whole periods, in cl */
+{
+    int32_t l[CTL], r[CTL];
+    uint32_t i, k;
+    memset(&spk, 0, sizeof spk);
+    for (k = 0; k + CTL <= 88200u; k += CTL) {
+        for (i = 0; i < CTL; i++)
+            l[i] = r[i] = (int32_t)(amp * sin(2 * M_PI * f * (k + i) / 44100));
+        speaker_eq(l, r, CTL);
+        for (i = 0; i < CTL; i++)
+            if (k + i >= 44100u)
+                cl[k + i - 44100u] = l[i], cr[k + i - 44100u] = r[i];
+    }
+}
+static void test_speaker(void)
+{
+    const uint32_t n = 44064;
+    int32_t l[CTL], r[CTL], pk = 0;
+    double dc = 0;
+    uint32_t i, k;
+    eq_tone(50, 8000);
+    for (i = 0; i < n; i++)
+        dc += cl[i];
+    printf("  50 Hz at 8000: 50 Hz %.0f, 200 Hz %.0f, 250 Hz %.0f, DC %.1f\n", eq_at(cl, n, 50), eq_at(cl, n, 200), eq_at(cl, n, 250), dc / n);
+    ok(eq_at(cl, n, 50) < 2500 && eq_at(cl, n, 200) > 300 && eq_at(cl, n, 250) > 300 && fabs(dc / n) < 8, "SPEAKER EQ: the deep bass goes, its overtones come, no DC");
+    ok(!memcmp(cl, cr, n * sizeof *cl), "SPEAKER EQ: left and right alike");
+    eq_tone(1000, 8000);
+    ok(eq_at(cl, n, 1000) > 7000 && eq_at(cl, n, 1000) < 11500, "SPEAKER EQ: the middle stays as it is");
+    eq_tone(60, MIX_MAX);
+    for (i = 0; i < n; i++)
+        pk = cl[i] > pk ? cl[i] : -cl[i] > pk ? -cl[i] : pk;
+    ok(pk < 6 * MIX_MAX, "SPEAKER EQ: the loudest bass stays bounded");
+    for (k = 0; k < 1400u; k++) {
+        memset(l, 0, sizeof l), memset(r, 0, sizeof r);
+        speaker_eq(l, r, CTL);
+    }
+    for (pk = 0, i = 0; i < CTL; i++)
+        pk = l[i] > pk ? l[i] : -l[i] > pk ? -l[i] : pk;
+    ok(pk <= 8, "SPEAKER EQ: it ends with the sound");
+}
 int main(void)
 {
     sh = mmap(0, sizeof *sh, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
@@ -511,6 +571,7 @@ int main(void)
     test_clicks();
     test_old();
     test_stores();
+    test_speaker();
     printf("fx slots: %d failed\n", fails);
     return fails != 0;
 }

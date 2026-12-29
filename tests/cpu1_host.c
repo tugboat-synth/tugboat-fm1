@@ -111,6 +111,10 @@ static int cpu1_run(cpu1_job_t fn, uint32_t arg)
 }
 
 static uint32_t c1h_drops;
+/* core 1 the even pieces, core 0 the odd ones: on the FM-1 whoever is free, here the same every time */
+static uint32_t c1h_q[2];
+static void cpu1_deal(void) { c1h_q[0] = 1, c1h_q[1] = 0; }
+static uint32_t cpu1_next(uint32_t core) { uint32_t k = c1h_q[core & 1u]; c1h_q[core & 1u] = k + 2u; return k; }
 static void cpu1_drop(void) { c1h.on = 0; c1h_drops++; }   /* (voice.c vs_job: a wrong job handed back) */
 
 static int cpu1_wait(void)

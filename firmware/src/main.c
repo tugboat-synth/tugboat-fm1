@@ -8,6 +8,7 @@
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
 extern uint32_t _pool_start[], _pool_end[], _rt_start[], _rt_end[], _rt_load[];
 extern uint32_t _c1_start[], _c1_end[], _c1_load[];
+extern uint32_t _rs_start[], _fast_start[], _fast_end[], _fast_load[];
 extern uint32_t _lr_start[], _lr_end[];
 
 /* .lowram (app.ld): the SRAM between the second core's loop and the boot status words at 0x01C07F00, which no
@@ -198,9 +199,24 @@ UI_SMALL static void felucca_init(void)
     ui.force = 1;
 }
 
+/* the codec's mute comes off after 0.25 s of silence with its clocks running, and the sound fades in 40 ms later; it used
+ * to come off before the clocks ran, a pop at every start. 1: done */
+static int audio_open(void)
+{
+    static uint32_t t0;
+    if (!boot_hold)
+        return 1;
+    if (!t0)
+        t0 = fm1_ms | 1u;
+    if (fm1_ms - t0 >= 250u)
+        fm1_audio_mute(0);
+    if (fm1_ms - t0 >= 290u)
+        boot_hold = 0;
+    return !boot_hold;
+}
+
 static void fm1_main(void)
 {
-    int32_t knob = 512 * 16;
     uint32_t healthy_since;
     persist_boot();
 #if FELUCCA_MODULES
@@ -222,6 +238,7 @@ static void fm1_main(void)
     bt_boot(bootguard.failed);                          /* (its supplies before the screen, the audio and core 1) */
 #endif
     lcd_init();
+    scr_fast = lcd_baud == 0u;
     sloop_splash();                                     /* the logo (splash.c) */
     if (felucca_dbg.magic != DBG_MAGIC) {
         memset(&felucca_dbg, 0, sizeof felucca_dbg);
@@ -257,6 +274,7 @@ static void fm1_main(void)
     cpu1_boot();                                        /* (0.7) the second core: at power-on, before the audio and the
                                                          * timers (X0X: started later it never reaches its entry);
                                                          * if it does not answer, Tugboat runs on one core (cpu1.c) */
+    boot_hold = 1;
     audio_init();
 #if FELUCCA_CDC
     usb_cdc_on = usb_serial;                            /* menu USB SERIAL (persist_boot read it): before USB starts */
@@ -287,37 +305,44 @@ static void fm1_main(void)
                                                          * button goes straight on */
         uint32_t t0 = fm1_ms, t;
         while ((t = fm1_ms - t0) < SPL_MS && !fm1_in.buttons && !fm1_in.notes) {
+            uint32_t from = fm1_ticks(), due;
             fm1_wdt_feed();
-            sloop_logo_draw(6, t);
+            audio_open();
+            lcd_frame();
+            sloop_splash_at(t);
+#if FELUCCA_BENCH
+            if (t > 1240u)
+                ft_mark(from, 1u);
+#endif
+            for (due = lcd_frame_due(from); (int32_t)(due - fm1_ticks()) > 0;)
+                ;                                       /* (a picture a refresh: an even pace) */
         }
+        if (t >= SPL_MS)
+            sloop_splash_at(SPL_MS);                    /* (all dark) */
+        else
+            lcd_fill(0, 0, 240, 240, C_BLACK);
     }
-    lcd_fill(0, 0, 240, 240, C_BLACK);
+    while (!audio_open())
+        fm1_wdt_feed();
+    scr_p = scr_pp = 0u, scr_ms = 0;                    /* the first screen rises from the dark: ui_draw */
 
 #if FELUCCA_BT
     if (bt_came_back())
         km_menu(MI_BT);
 #endif
     healthy_since = fm1_ms;
+    uint32_t slot = fm1_ticks();                        /* when this frame's turn began */
     for (;;) {
-        uint32_t m = fm1_ms;
+        uint32_t m = fm1_ms, tick0 = fm1_ticks(), due;
         fm1_wdt_feed();
         usb_retry(fm1_ms);
         if ((uint32_t)(m - healthy_since) >= 30000u && bootguard.pending) {
             bootguard_clear(&bootguard);     /* 30 s of this boot, even if TIMER4 survived reset */
         }
         {
-            int32_t b = fm1_adc_read(FM1_ADC_BATT);     /* battery: slow IIR */
-            if (b > 0)
+            int32_t b = batt_adc;                       /* battery: slow IIR (read with MASTER: audio.c) */
+            if (b >= 0)
                 song.batt_raw = song.batt_raw ? song.batt_raw + (b - song.batt_raw) / 32 : b;
-        }
-        {
-            int32_t a = fm1_adc_read(FM1_ADC_MASTER);
-            if (a >= 0) {
-                uint32_t k10;
-                knob += (a * 16 - knob) / 8;
-                k10 = (uint32_t)(knob / 16);
-                song.master_q12 = (k10 * k10) >> 8;            /* 0 .. ~4096 */
-            }
         }
         {   /* OCT- + OCT+ held 5 s, stopped: enter UBOOT with RAM intact (debug / update); a countdown
              * shows from 2 s, letting go cancels it. Not while playing: on the drum track these are the
@@ -368,8 +393,10 @@ static void fm1_main(void)
 #if FELUCCA_ARRANGER
             persist_flush_now();                        /* an update ends in a reset: RAM-only work first */
 #endif
+            fm1_audio_mute(1);                          /* (it ends in a reset) */
             if (flash_ok)
                 ota_session();                          /* returns only if nothing was committed */
+            fm1_audio_mute(0);
             lcd_fill(0, 0, 240, 240, C_BLACK);
             ui.force = 1;
         }
@@ -397,6 +424,7 @@ static void fm1_main(void)
         ui_input();
         felucca_dbg.stage = 2;
         ui_leds();
+        lcd_frame();
         ui_draw();
 #if FELUCCA_BT
         bt_poll();                                      /* a new pairing: saved with the settings */
@@ -428,12 +456,16 @@ static void fm1_main(void)
         sections_flush();                               /* live sections / the recorded song, when quiet */
 #endif
         felucca_dbg.stage = 9;
-        while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
+#if FELUCCA_BENCH
+        ft_mark(tick0, 0);
+#endif
+        for (due = lcd_frame_due(slot); (int32_t)(due - fm1_ticks()) > 0;) {   /* a frame a refresh of the panel (lcd.c), 60 a second */
             ui_input();
 #if FELUCCA_OTA
             ed_service();                       /* editor replies without waiting for the next frame */
 #endif
         }
+        slot = fm1_ticks() - due > 16000u * FM1_TICKS_PER_US ? fm1_ticks() : due;   /* (a frame a little late: the next one makes up for it) */
     }
 }
 
@@ -442,6 +474,7 @@ UI_SMALL void fm1_cstart(void)
     uint32_t *s, *d, p3, src, wdt, boot_mode;
     fm1_cpu1_halt();                            /* (SLOOP 2.8.3, X0X 20353c9) a second core left running by the reset would
                                                  * read the RAM cleared below (fm1_sys.h: registers only) */
+    fm1_audio_mute(1);                          /* before anything else: no pop (audio_open) */
     fm1_time_init();
     fm1_supplies_stock();                       /* (2.7) VDC14 1.60 V, SYSVDD 1.38 V, as M-VAVE's firmware: both cores
                                                  * read the flash and SRAM right on every unit (fm1_sys.h) */
@@ -466,10 +499,12 @@ UI_SMALL void fm1_cstart(void)
     stack_paint(_sstack_lo, _sstack_top);
     for (s = _data_load, d = _data_start; d < _data_end; s++, d++)
         *d = *s;
-    for (s = _rt_load, d = _rt_start; d < _rt_end; s++, d++)
+    for (s = _rt_load, d = _rs_start; d < _c1_start; s++, d++)
         *d = *s;                                /* flash driver code that must run from RAM */
     for (s = _c1_load, d = _c1_start; d < _c1_end; s++, d++)
         *d = *s;                                /* the second core's waiting loop (fm1_cpu1.h) */
+    for (s = _fast_load, d = _fast_start; d < _fast_end; s++, d++)
+        *d = *s;                                /* the sound's code (app.ld .fast_text) */
     fm1_mailbox_clear();
     fm1_guard_enable(FM1_GUARD_STACK | FM1_GUARD_WRITE | FM1_GUARD_BUS | FM1_GUARD_PC);
     fm1_boot.p3_rst = (uint8_t)p3;

@@ -311,11 +311,11 @@ static void orders(void)
     expect("DEL: gone after it", mod_insert(12) == 0, 1);
     for (i = 0; i < 2; i++) {                           /* what BEGIN refuses */
         expect("kind 0", c_begin(0, 12, 700, 8, 0), MOD_EKIND);
-        expect("a send", c_begin(3, 12, 700, 8, 0), MOD_EKIND);
+        expect("a kind there is not", c_begin(MODK_STEREO + 1u, 12, 700, 8, 0), MOD_EKIND);
         expect("a built-in engine", c_begin(MODK_ENGINE, 12, 700, 8, 0), MOD_EID);
         expect("an engine past the table", c_begin(MODK_ENGINE, NENGINES, 700, 8, 0), MOD_EID);
         expect("a built-in insert", c_begin(MODK_INSERT, 11, 700, 8, 0), MOD_EID);
-        expect("an insert past the table", c_begin(MODK_INSERT, 14, 700, 8, 0), MOD_EID);
+        expect("an insert past the table", c_begin(MODK_INSERT, MOD_FX_FIRST + MOD_FX_N, 700, 8, 0), MOD_EID);
         expect("size 0", c_begin(MODK_INSERT, 13, 0, 8, 0), MOD_ESIZE);
         expect("only a head", c_begin(MODK_INSERT, 13, 64, 8, 0), MOD_ESIZE);
         expect("an odd size", c_begin(MODK_INSERT, 13, 701, 8, 0), MOD_ESIZE);
@@ -415,6 +415,64 @@ static void types(void)                                 /* the list of synths wi
     restart();
     expect("ENGINE: now it is", listed(), n + 101u);
     set_engine_of(&trk[0], 0), trk[0].engine = trk[0].eng_req;
+}
+
+/* the first start after an update: the modules are not in yet. The working sound waits for them, and its name with it */
+static void updated(void)
+{
+    static project_t pj;
+    track_t *t = &trk[0];
+    const engine_t *was0 = ENGINES[0];
+    proj_x10_t *x = &proj_x10s[proj_x10_at(&pj)];
+    int16_t v[P_COUNT], g[5];
+    uint32_t i, k, bad = 0;
+    side2_t sd;
+    fresh();
+    set_engine_of(t, 0), apply_preset_to(t, 3);
+    t->p[P_E0] = 1080, t->p[P_E3] = 1555;              /* (as the organ's own drawbars) */
+    fx_set_type(1, FT_MOD1 + 5);
+    song.g[G_FXT(1) + 2u] = 77, song.g[G_FXT(1) + 3u] = 33, song.g[G_FXT(1) + 4u] = 101;
+    memcpy(v, t->p, sizeof v), memcpy(g, &song.g[G_FXT(1)], sizeof g);
+    proj_capture(&pj);
+    ENGINES[0] = &ENG_NONE;
+    for (k = 0; k < 2u; k++) {                          /* (loaded, and saved again by itself) */
+        t->p[P_E0] = 5, t->preset = 0, song.g[G_FXT(1) + 2u] = 0;
+        proj_apply(&pj, 1);
+        expect("its synth not in: the sound as it was", memcmp(v, t->p, sizeof v), 0);
+        expect("its effect not in: the values as they were", memcmp(g, &song.g[G_FXT(1)], sizeof g), 0);
+        expect("its number kept", t->preset, 3);
+        proj_capture(&pj);
+    }
+    ENGINES[0] = was0;
+    pj.t[0].preset = 1;                                 /* (the sounds moved from this version to the next) */
+    proj_apply(&pj, 1);
+    expect("the sounds moved: found by its name", t->preset, 3);
+    apply_preset_to(t, 4);
+    proj_capture(&pj);
+    memset(x->snd, 0, sizeof x->snd), x->chk = proj_hash(x, PROJ_X10_V1 - 4u);
+    pj.t[0].preset = 1;
+    proj_apply(&pj, 1);
+    expect("an older version's: found by its values", t->preset, 4);
+    pj.t[0].preset = 1, pj.t[0].p[PROJ_E0]++;
+    proj_apply(&pj, 1);
+    expect("an older version's, changed by hand: no wrong name", t->preset, PRESET_NONE);
+    for (i = 0; i < ENGINES[0]->npresets; i++) {        /* the pads: another synth's sound comes back whole */
+        set_engine_of(PADS, 0), apply_preset_to(PADS, i);
+        memcpy(v, PADS->p, sizeof v);
+        proj_capture(&pj);
+        memset(&PADS->p[PROJ_E0], 0, (P_E0 - PROJ_E0) * 2u);
+        proj_apply(&pj, 1);
+        bad += memcmp(v, PADS->p, sizeof v) != 0;
+    }
+    expect("the pads' sound the same after a restart", bad, 0);
+    fav[2] = FAV_USER | 4u, fav[5] = 11;
+    side_fill(&sd);
+    fav[2] = 1, fav[5] = 2;
+    sd.a.magic = 0x37504C43u, sd.a.crc = st_crc32(&sd.a, sizeof sd.a - 4u);
+    side_take(&sd);
+    expect("favourites of before: the player's own stay, the factory ones are the live set", fav[2] == (FAV_USER | 4u) && fav[5] == 2, 1);
+    fx_set_type(1, FT_OFF);
+    set_engine_of(PADS, 0), set_engine_of(t, 0), t->engine = t->eng_req;
 }
 
 static void again(void)                                 /* RESTART: asked for here, main.c does it */
@@ -648,6 +706,7 @@ int main(int argc, char **argv)
     busy();
     again();
     types();
+    updated();
     full();
     cuts();
     wipes();

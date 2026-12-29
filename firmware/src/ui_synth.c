@@ -28,6 +28,9 @@ enum { X_LYMODE, X_LYSOUND, X_LYSPLIT, X_LYLEVEL, X_LYOCT, X_LYPAN, X_LYFILT, X_
        X_MBRTH,                                        /* 1.0: EWI (seq.c midi_breath) */
        X_ENG,                                          /* 26.1: the engine (eng_list.c) */
        X_LPLEV, X_LPQNT,                               /* 26.1: the loop's LEVEL and QUANT (looper.c) */
+       X_PDON, X_PDKIT, X_PDCH, X_PDLEV,               /* 26.1: the pads (core.h PADS) */
+       X_GMIDI, X_GTUNE,                               /* 26.1: MIDI OUT takes the loop too; the fine tuning (song.g's own) */
+       X_ELEV, X_EPAN,                                 /* 26.1: the sound's LEVEL and PAN, beside its synth */
        X_COUNT };
 static void mseq_fill(struct track *t, uint32_t l, uint32_t f);
 static const char *const N_QFILL[] = {"--", "RAMP+", "RAMP-", "TRI", "SINE", "SQR", "RND", "FLAT", "INVRT", "SHIFT"};
@@ -46,11 +49,12 @@ _Static_assert(X_FOP == 19 && X_FSTORE == 40 && X_HPOS == 41 && X_QLANE == 43 &&
 static const char *const N_CMP[] = {"EDIT", "ORIG"};
 static const char *const N_MIN_CH[17] = {"OMNI", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
                                          "15", "16"};
-static const char *const N_MBEND[25] = {"AUTO", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
-                                        "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"};
+static const char *const N_MBEND[26] = {"AUTO", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
+                                        "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "OFF"};
+static const char *const N_MLOOP[] = {"KEYS", "+LOOP"};   /* (the arp too) */
 static const char *const N_MCCO[] = {"OFF", "CC"};   /* (5 characters a value: "IN+OUT" did not fit) */
 static const char *const N_MBRTH[] = {"OFF", "VOL", "V+AT"};
-_Static_assert(X_MIN == 50 && X_MOUT == 51 && X_MBEND == 52 && X_MCCO == 55 && X_MBRTH == 56 && X_ENG == 57 && X_LPLEV == 58 && X_LPQNT == 59,
+_Static_assert(X_MIN == 50 && X_MOUT == 51 && X_MBEND == 52 && X_MCCO == 55 && X_MBRTH == 56 && X_ENG == 57 && X_LPLEV == 58 && X_LPQNT == 59 && X_PDLEV == 63 && X_GMIDI == 64 && X_GTUNE == 65 && X_ELEV == 66 && X_EPAN == 67,
                "params.c PAGES: MIDI's ids, ENGINE's");
 static const char *const N_LPQ[] = {"OFF", "1/8", "8T", "1/16", "16T", "1/32"};   /* (looper.c LP_Q) */
 static param_desc_t xd_sound = {"SOUND", F_INT, 0, 0, 0, 0, 0};   /* (its range: the list's length, syn_desc) */
@@ -58,6 +62,9 @@ static const param_desc_t XD[X_COUNT] = {
     [X_LYMODE] = PE("MODE", N_LYMODE, LY_OFF),
     [X_LPLEV] = PD("LEVEL", F_PCT, 0, 127, 127),
     [X_LPQNT] = PE("QUANT", N_LPQ, 0),
+    [X_PDON] = PE("PADS", N_ONOFF, 1),
+    [X_PDCH] = PD("CH", F_INT, 1, 16, 10),
+    [X_PDLEV] = PD("LEVEL", F_DB, 0, 127, 104),
     [X_LYSPLIT] = {"SPLIT", F_SPLIT, 16, 127, 64, 0, 0},
     [X_LYLEVEL] = PD("LEVEL", F_DB, 0, 127, 104),
     [X_LYOCT] = PE("OCT", N_OCTS, 2),
@@ -67,9 +74,9 @@ static const param_desc_t XD[X_COUNT] = {
     [X_MORPH] = PD("MORPH", F_PCT, 0, 127, 0),
     [X_SETA] = PE("SET A", N_GO, 0),
     [X_SETB] = PE("SET B", N_GO, 0),
-    [X_RNDAMT] = PD("AMT", F_PCT, 0, 127, 40),
+    [X_RNDAMT] = PD("AMOUNT", F_PCT, 0, 127, 40),
     [X_RNDWHAT] = PE("WHAT", N_RNDWHAT, 1),
-    [X_RNDGO] = PE("RAND", N_GO, 0),
+    [X_RNDGO] = PE("ROLL", N_GO, 0),
     [X_RNDBACK] = PE("BACK", N_GO, 0),
     [X_MSLOT] = PD("SLOT", F_INT, 1, 12, 1),   /* (1.0: 12) */
     [X_FOP] = PD("OP", F_INT, 1, 6, 1),
@@ -86,7 +93,7 @@ static const param_desc_t XD[X_COUNT] = {
     [X_FREL] = PD("REL", F_TIME, 0, 127, 40),
     [X_FTO] = PD("TO", F_INT, 1, 6, 1),
     [X_FFROM] = PD("FROM", F_INT, 1, 6, 2),
-    [X_FAMT] = PD("AMT", F_INT, 0, 127, 0),
+    [X_FAMT] = PD("AMOUNT", F_INT, 0, 127, 0),
     [X_FOUT] = PD("OUT", F_INT, 0, 127, 0),
     [X_FDTN] = PD("DTUNE", F_INT, -7, 7, 0),
     [X_FFIX] = PE("FREQ", N_FMX_FIX, 0),
@@ -97,7 +104,7 @@ static const param_desc_t XD[X_COUNT] = {
     [X_QSTEP] = PD("STEP", F_INT, 1, 16, 1),
     [X_QVAL] = PD("VALUE", F_INT, -8, 7, 0),
     [X_QFILL] = PE("SHAPE", N_QFILL, 0),
-    [X_TSYS] = PE("TUNE", N_TUNE, 0),
+    [X_TSYS] = PE("TEMPER", N_TUNE, 0),
     [X_TROOT] = PE("ROOT", N_NOTE, 0),
     [X_TA4] = {"A4", F_INT, 400, 480, 440, 0, "Hz"},
     [X_MIN] = PE("IN CH", N_MIN_CH, 0),
@@ -107,9 +114,11 @@ static const param_desc_t XD[X_COUNT] = {
     [X_MPROG] = PE("PROG", N_ONOFF, 1),
     [X_MCCO] = PE("SEND", N_MCCO, 0),
     [X_MBRTH] = PE("EWI", N_MBRTH, 0),       /* (a breath controller, CC 2) */
+    [X_GMIDI] = PE("NOTES", N_MLOOP, 0),
+    [X_GTUNE] = {"FINE", F_INT, -50, 50, 0, 0, "ct"},
     [X_FSTORE] = PE("STORE", N_GO, 0),
     [X_HPOS] = PD("UNDO", F_INT, -16, 0, 0),
-    [X_HCMP] = PE("CMP", N_CMP, 0),
+    [X_HCMP] = PE("HEAR", N_CMP, 0),
 };
 
 /* ---- a sound (engine + every parameter) as a snapshot */
@@ -128,6 +137,7 @@ UI_SMALL static void snap_take(syn_snap_t *s, const track_t *t)
     s->preset = t->preset;
     s->user = t->user;
     memcpy(s->p, t->p, sizeof s->p);
+    ctl_rest(s->p, t->p, P_COUNT);                    /* (not what a stick bends just now) */
     memcpy(s->ms, t->ms, sizeof s->ms);
     fxs_take(s->fxs);
 }
@@ -165,7 +175,7 @@ typedef struct {
     syn_snap_t s;
     fmx_patch_t fx;                                   /* (the part's FMX patch, eng_fmx.c fmx_cur) */
 } hist_t;
-static hist_t hist[HIST_N] __attribute__((section(".pool")));   /* a ring: hist_n steps back, then hist_r steps
+static hist_t hist[HIST_N] __attribute__((section(".lowram")));   /* a ring: hist_n steps back, then hist_r steps
                                                                   * forward (1.0: in the pool, RAM is near full) */
 static hist_t hist_cur, hist_orig, hist_cmp;          /* the step now (committed), the sound as loaded, the edits */
 static uint32_t hist_head, hist_n, hist_r, hist_t0;   /* hist_head: the next free place; hist_t0: the last change */
@@ -638,6 +648,10 @@ UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
         return &hd;
     }
     case X_HCMP: xv[X_HCMP] = hist_cmp_on; *valp = &xv[X_HCMP]; break;
+    case X_GMIDI: *valp = &song.g[G_MIDI]; break;
+    case X_GTUNE: *valp = &song.g[G_TUNE]; break;
+    case X_ELEV: *valp = &TSEL->p[P_LEVEL]; return &TP[P_LEVEL];
+    case X_EPAN: *valp = &TSEL->p[P_PAN]; return &TP[P_PAN];
     case X_LPLEV: *valp = &lp_level; break;
     case X_LPQNT: *valp = &lp_quant; break;
     case X_TSYS: xv[X_TSYS] = (int16_t)(tune_cfg.sys % TU_N); *valp = &xv[X_TSYS]; break;
@@ -645,7 +659,7 @@ UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
     case X_TA4: xv[X_TA4] = (int16_t)(440 + clamp(tune_cfg.a4, -40, 40)); *valp = &xv[X_TA4]; break;
     case X_MIN: xv[X_MIN] = (int16_t)(midi_in_ch % 17u); *valp = &xv[X_MIN]; break;
     case X_MOUT: xv[X_MOUT] = (int16_t)(1 + (midi_out_ch & 15u)); *valp = &xv[X_MOUT]; break;
-    case X_MBEND: xv[X_MBEND] = (int16_t)(midi_bend % 25u); *valp = &xv[X_MBEND]; break;
+    case X_MBEND: xv[X_MBEND] = (int16_t)(midi_bend % 26u); *valp = &xv[X_MBEND]; break;
     case X_MLOCAL: xv[X_MLOCAL] = !midi_local_off; *valp = &xv[X_MLOCAL]; break;
     case X_MPROG: xv[X_MPROG] = !midi_pc_off; *valp = &xv[X_MPROG]; break;
     case X_MCCO: xv[X_MCCO] = midi_cc_out != 0u; *valp = &xv[X_MCCO]; break;
@@ -727,6 +741,23 @@ UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
         }
         return &XD[id];
     }
+    case X_PDON: xv[X_PDON] = pads_on(); *valp = &xv[X_PDON]; break;
+    case X_PDCH: xv[X_PDCH] = (int16_t)pads_ch(); *valp = &xv[X_PDCH]; break;
+    case X_PDLEV: *valp = &PADS->p[P_LEVEL]; break;
+    case X_PDKIT: {                                   /* (its factory kits, by name) */
+        static param_desc_t kd = {"KIT", F_ENUM, 0, 0, 0, 0, 0};
+        static const char *names[32];
+        uint32_t i, n = mod_missing(PADS->eng_req) ? 0u : ENGINES[PADS->eng_req]->npresets;
+        for (i = 0; i < n && i < NELEM(names); i++)
+            names[i] = preset_name(PADS->eng_req, i), names[i] += names[i][0] == 'K' && names[i][1] == 'I' && names[i][2] == 'T' && names[i][3] == ' ' ? 4u : 0u;
+        if (!i)
+            names[i++] = "NONE";
+        kd.max = (int16_t)(i - 1u);
+        kd.names = names;
+        xv[X_PDKIT] = (int16_t)(PADS->preset < i ? PADS->preset : 0u);
+        *valp = &xv[X_PDKIT];
+        return &kd;
+    }
     case X_LYSOUND: {
         uint32_t total;
         xv[X_LYSOUND] = (int16_t)layer_pos(&total);
@@ -752,8 +783,27 @@ UI_SMALL static void syn_changed(uint32_t id, int16_t *vp)
     case X_LYSOUND:
         layer_load((uint32_t)*vp);
         break;
+    case X_LYSPLIT:
+        if (layer_multi())                            /* (there it is its channel) */
+            part_let_go(1);
+        break;
+    case X_PDON:
+        if (mod_missing(PADS->eng_req)) {
+            ui_message("ADD DRUM MACHINE");
+            break;
+        }
+        part_let_go(2);
+        PADS->p[P_PDMODE] = *vp ? PD_ON : PD_OFF;
+        break;
+    case X_PDCH:
+        part_let_go(2);
+        PADS->p[P_PDCH] = *vp;
+        break;
+    case X_PDKIT:
+        apply_preset_to(PADS, (uint32_t)*vp);
+        break;
     case X_LYMODE:
-        trk_all_off1(&trk[1]);                        /* (its notes came by another way: let them go) */
+        part_let_go(1);                               /* (its notes came by another way: let them go) */
         ui_say("MODE ", N_LYMODE[clamp(*vp, 0, LY_MULTI)]);
         break;
     case X_ENG: {
@@ -825,7 +875,7 @@ UI_SMALL static void syn_changed(uint32_t id, int16_t *vp)
         settings_later = 1;
         break;
     case X_MBEND:                                     /* (1.0) GLO > MIDI, MIDI 2: kept with the settings */
-        midi_bend = (uint8_t)clamp(*vp, 0, 24);
+        midi_bend = (uint8_t)clamp(*vp, 0, 25);
         settings_later = 1;
         break;
     case X_MLOCAL:
@@ -944,10 +994,66 @@ UI_SMALL static void syn_changed(uint32_t id, int16_t *vp)
     }
 }
 
+/* 26.1: a controller's transport (seq.c, CC 117..119): STOP, PLAY, REC as the FM-1's buttons, but PLAY only starts and
+ * STOP only stops (<< and >>, CC 115 and 116, are PRESETS: seq.c ext_button) */
+static void km_undo(int redo, int loop);
+UI_SMALL static void ext_transport(void)
+{
+    uint32_t b;
+    fm1_irq_off();
+    b = ext_tr;
+    ext_tr = 0;
+    fm1_irq_on();
+    if (!b)
+        return;
+    if ((b & 4u) && (song.playing || rec_wait)) {
+        rec_wait = 0;
+        transport_req = 2;
+    } else if ((b & 8u) && !song.playing) {
+        transport_req = 1;
+    }
+    if (b & 16u)
+        rec_toggle();
+    if (b & 96u)
+        km_undo(b >> 6 & 1u, 1);                      /* (ui_keys.c) */
+    ui.force = 1;
+}
+
+/* the pads not set up yet: the drum machine, on channel 10. A layer that was the pads (MULTI with it, before the pads had
+ * a part of their own) becomes them, with what the loop holds for it */
+UI_SMALL static void mpads_tick(void)
+{
+    track_t *l = &trk[1];
+    int was = l->p[P_LYMODE] == LY_MULTI && l->eng_req == ENGI_DRUMS;
+    uint32_t i;
+    if (PADS->p[P_PDMODE] != PD_NEW || mod_missing(ENGI_DRUMS))
+        return;
+    if (PADS->eng_req != ENGI_DRUMS)
+        set_engine_of(PADS, ENGI_DRUMS);
+    apply_preset_to(PADS, was && l->preset != PRESET_NONE ? l->preset : 0u);
+    PADS->p[P_PDCH] = was ? (int16_t)layer_ch() : 10;
+    PADS->p[P_LEVEL] = was ? l->p[P_LEVEL] : TP[P_LEVEL].def;
+    PADS->p[P_PAN] = was ? l->p[P_PAN] : 0;
+    PADS->p[P_TFLT] = was ? l->p[P_TFLT] : 0;
+    if (was) {
+        trk_all_off1(l);
+        l->p[P_LYMODE] = LY_OFF;
+        fm1_irq_off();
+        for (i = 0; i < lp_cnt; i++)
+            if (lp_ev[i].note & LP_PART)
+                lp_ev[i].note &= 127u, lp_ev[i].pad = 1;
+        lp_change = 1;
+        fm1_irq_on();
+    }
+    PADS->p[P_PDMODE] = PD_ON;
+}
+
 /* once a UI frame: MIDI CC 20 moves MORPH */
 UI_SMALL static void syn_tick(void)
 {
     hist_poll();                                      /* (0.7) the sound's history */
+    mpads_tick();
+    ext_transport();
     int16_t r = syn_morph_req;
     uint32_t pc = midi_pc_req, total, b[FAV_N];
     if (pc) {                                         /* (1.0) a MIDI program change (bank: CC 0): the sound at that
@@ -978,12 +1084,12 @@ UI_SMALL static void graph_layer(void)
     else
         str_cpy(nm, preset_name(l->eng_req, l->preset), sizeof nm);
     if (m == LY_MULTI) {                              /* 0.6: two parts, the layer on its channel */
-        char c[12];
+        char c[16];
         str_cpy(c, "MULTI  CH ", sizeof c);
         fmt_int(c + str_len(c), (int32_t)layer_ch());
         cv_text(8, 4, &FONT_S, c, C_GRAY);
     } else {
-        cv_text(8, 4, &FONT_S, m ? "LAYER" : "LAYER OFF", m ? C_GRAY : C_DIM);
+        cv_text(8, 4, &FONT_S, m == LY_SPLIT ? "SPLIT, MIDI KEYS" : m ? "LAYER" : "LAYER OFF", m ? C_GRAY : C_DIM);
     }
     cv_text(8, 22, &FONT_S, nm, m ? C_WHITE : C_GRAY);
     cv_text(8, 40, &FONT_S, e->name, C_DIM);
@@ -999,6 +1105,29 @@ UI_SMALL static void graph_layer(void)
     }
     cv_text(8, 58, &FONT_S, "1", C_HI);
     cv_text(24, 69, &FONT_S, "2", m ? TE_COL[1] : C_DIM);
+}
+/* the PADS page: a bank as it lies on a keyboard, each pad lit while its drum sounds */
+UI_SMALL static void graph_pads(void)
+{
+    static const struct { const char *n; uint8_t note; } P[8] = {{"CLAP", 39}, {"HAT", 42}, {"OPEN", 46}, {"CRASH", 49}, {"KICK", 36}, {"RIM", 37}, {"SNARE", 38}, {"TOM", 45}};
+    uint32_t i, k;
+    char c[24];
+    int on = pads_on();
+    for (i = 0; i < 8u; i++) {
+        int32_t x = 8 + (int32_t)(i & 3u) * 57, y = 4 + (int32_t)(i >> 2) * 44, lit = 0, w = 0;
+        for (k = 0; k < NVOICE; k++)
+            lit |= PADS->v[k].active && PADS->v[k].note == P[i].note;
+        while (P[i].n[w])
+            w++;
+        cv_rr(x, y, 53, 40, on && lit ? C_HI : C_LINE);
+        cv_text(x + (53 - w * 8) / 2, y + 12, &FONT_S, P[i].n, on && lit ? C_BLACK : on ? C_WHITE : C_DIM);
+    }
+    if (on) {
+        str_cpy(c, "MIDI CHANNEL ", sizeof c);
+        fmt_int(c + str_len(c), (int32_t)pads_ch());
+    } else
+        str_cpy(c, mod_missing(PADS->eng_req) ? "NO DRUM MACHINE" : "PADS OFF", sizeof c);
+    cv_text(8, 98, &FONT_S, c, C_DIM);
 }
 UI_SMALL static void graph_morph(void)
 {
@@ -1060,9 +1189,9 @@ UI_SMALL static void graph_hist(void)
             fmt_int(tag + 1, (int32_t)(i < now ? now - i : i - now));
         }
         if (i == now)
-            cv_rect(4, (int32_t)y + 6, 3, 3, C_WHITE);
-        cv_text(12, (int32_t)y, &FONT_S, tag, i == now ? C_WHITE : C_DIM);
-        cv_text(52, (int32_t)y, &FONT_S, lab, i == now ? C_WHITE : i < now ? C_GRAY : C_DIM);
+            cv_rr(0, (int32_t)y, 240, 15, C_LINE);
+        cv_text(6, (int32_t)y, &FONT_S, tag, i == now ? C_WHITE : C_DIM);
+        cv_text(46, (int32_t)y, &FONT_S, lab, i == now ? C_WHITE : i < now ? C_GRAY : C_DIM);
     }
     if (hist_edited)
         cv_text(184, 2, &FONT_S, "EDITED", C_AMB);
@@ -1150,6 +1279,7 @@ static const uint8_t FXL_TO[FL_N][8][2] = {
     [FL_DUB] = {{4, 0}, {0, 1}, {1, 2}, {2, 3}, {3, 4}, {0xFF}},
 };
 #define FXL_W 54
+static void cv_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c);   /* ui_frame.c */
 UI_SMALL static void fxl_xy(uint32_t lay, uint32_t k, int32_t *x, int32_t *y)   /* the box's left, its middle row */
 {
     *x = 3 + FXL_AT[lay][k][0] * 30;
@@ -1188,6 +1318,24 @@ UI_SMALL static void graph_route(void)
         char nb[2] = {(char)('1' + i), 0};
         const char *s = ty == FT_OFF ? "-" : N_FXT[ty];
         fxl_xy(lay, i, &x, &y);
+        if (FXL_AT[lay][0][1] == 3 && FXL_AT[lay][1][1] == 3 && FXL_AT[lay][2][1] == 3) {   /* all in a row: room for how it is mixed */
+            uint16_t e = i == ui.hot_col && ui.hot_t ? C_WHITE : on ? C_HI : C_LINE;
+            static const char *const M[FM_N] = {"INSERT", "SEND", "BYPASS"};
+            const char *m = ty == FT_OFF ? "EMPTY" : M[(uint32_t)song.g[G_FXM(i)] % FM_N];
+            int32_t mix = song.g[G_FXT(i) + 1u] * (FXL_W - 8) / 127;
+            cv_rr(x, 6, FXL_W, 62, e);
+            cv_rr(x + 1, 7, FXL_W - 2, 60, C_BLACK);
+            cv_text(x + 4, 8, &FONT_S, nb, on ? C_HI : C_DIM);
+            cv_disc(x + FXL_W - 8, 15, 3, on ? C_WHERE : C_LINE);
+            cv_text(x + (FXL_W - text_w(&FONT_S, s)) / 2, 25, &FONT_S, s, on ? C_WHITE : C_DIM);
+            cv_text(x + (FXL_W - text_w(&FONT_S, m)) / 2, 41, &FONT_S, m, C_DIM);
+            if (ty != FT_OFF) {
+                cv_rr(x + 4, 60, FXL_W - 8, 4, C_LINE);
+                if (mix > 0)
+                    cv_rr(x + 4, 60, mix, 4, on ? e : C_DIM);
+            }
+            continue;
+        }
         cv_rr(x, y - 9, FXL_W, 19, i == ui.hot_col && ui.hot_t ? C_WHITE : on ? C_HI : C_LINE);
         cv_rr(x + 1, y - 8, FXL_W - 2, 17, C_BLACK);
         cv_text(x + 3, y - 7, &FONT_S, nb, on ? C_HI : C_DIM);

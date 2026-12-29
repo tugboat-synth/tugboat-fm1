@@ -12,7 +12,7 @@
  *             back as they were)
  *   MORPH     SET A, SET B, MORPH half way: the values half way, the switches at B's; 0 and 127: A and B exactly
  *   RANDOM    RAND moves the engine's values (AMT 127: most of them), inside their ranges; BACK: the sound as it was
- *   the pages: EQ+COMP, MOD, LAYER, LAYER 2, MORPH, RANDOM (screens to DIR/synth3-*.ppm) */
+ *   the pages: EQ+COMP, TOUCH, LAYER, LAYER 2, MORPH, RANDOM (screens to DIR/synth3-*.ppm) */
 #define UI_PAGES_HARNESS_ONLY
 #include "ui_pages_test.c"
 #include <math.h>
@@ -292,7 +292,10 @@ static void t_layer(void)
     trk_note_on(&trk[0], 60, 100);
     frames(2);
     ok(held_gate(0, 60) == 1 && held_gate(1, 72) == 1, "LAYER, OCT +1: a note on both sounds, the layer's an octave up");
-    ok(!trk_silent(&trk[1]) && trk_silent(&trk[2]), "LAYER: track 2 sounds, track 3 does not");
+    trk[2].p[P_PDMODE] = PD_OFF;
+    ok(!trk_silent(&trk[1]) && trk_silent(&trk[2]) && trk_silent(&trk[3]), "LAYER: track 2 sounds, the pads (off) and track 4 do not");
+    trk[2].p[P_PDMODE] = PD_ON;
+    ok(!trk_silent(&trk[2]), "PADS on: track 3 sounds");
     trk[1].p[P_LYMODE] = LY_SPLIT;                      /* the mode changes under the held note */
     trk_note_off(&trk[0], 60);
     frames(2);
@@ -305,6 +308,15 @@ static void t_layer(void)
     trk_note_off(&trk[0], 55), trk_note_off(&trk[0], 62);
     frames(2);
     ok(!held_gate(0, 62) && !held_gate(1, 55), "SPLIT: the note-offs");
+    own_key = 1, trk_note_on(&trk[0], 55, 100), own_key = 0;
+    frames(2);
+    ok(held_gate(0, 55) == 1 && !held_gate(1, 55), "SPLIT: the FM-1's own keys play the main sound, below the split too");
+    trk_note_on(&trk[0], 55, 100);
+    frames(2);
+    ok(!held_gate(0, 55) && held_gate(1, 55) == 1, "SPLIT: the same note from a controller moves to the layer");
+    trk_note_off(&trk[0], 55);
+    frames(2);
+    ok(!held_gate(0, 55) && !held_gate(1, 55), "SPLIT: .. and nothing hangs");
     trk[1].p[P_LYMODE] = LY_OFF;
     trk_note_on(&trk[0], 60, 100);
     frames(2);
@@ -414,7 +426,7 @@ static double max_step(uint32_t a, uint32_t b)
 static void t_fade(void)
 {
     char w[160];
-    static const char *const TO[] = {"SUB BASS", "SINE PAD", "FUNK BASS", "TRAP PLUCK", "MINI LEAD"};
+    static const char *const TO[] = {"SUB BASS", "SINE PAD", "G-FUNK BASS", "TRAP PLUCK", "MINI LEAD"};
     uint32_t k, worst_ok = 1;
     double worst = 0;
     trk[1].p[P_LYMODE] = LY_OFF;
@@ -446,8 +458,8 @@ static void t_fade(void)
         uint32_t pa = 0, pb = 0, i, passes = 0;
         double before, after;
         for (i = 0; i < ENGINES[ENGI_WAVE]->npresets; i++) {
-            if (!strcmp(ENGINES[ENGI_WAVE]->presets[i].name, "WT BASIC")) pa = i;
-            if (!strcmp(ENGINES[ENGI_WAVE]->presets[i].name, "VOCAL WT")) pb = i;
+            if (!strcmp(ENGINES[ENGI_WAVE]->presets[i].name, "WT SUPER")) pa = i;
+            if (!strcmp(ENGINES[ENGI_WAVE]->presets[i].name, "VOCAL PAD")) pb = i;
         }
         sound(0, ENGI_WAVE, pa);
         while (wt_have != (int16_t)(trk[0].p[P_E0] % WT_NALL) && passes < 100)
@@ -490,11 +502,11 @@ static void t_fade(void)
 
 static void t_pages(void)
 {
-    static const char *const T[] = {"EQ+COMP", "MOD", "LAYER", "LAYER 2", "MORPH", "RANDOM"};
+    static const char *const T[] = {"EQ+COMP", "TOUCH", "LAYER", "LAYER 2", "MORPH", "RANDOM"};
     uint32_t i, all = 1;
     for (i = 0; i < 6u; i++)
         all &= page_idx(T[i]) >= 0;
-    ok(all, "the pages: EQ+COMP, MOD, LAYER, LAYER 2, MORPH, RANDOM");
+    ok(all, "the pages: EQ+COMP, TOUCH, LAYER, LAYER 2, MORPH, RANDOM");
     fxs_put(0), go_page("FX");                            /* 26.1: the four effects: what each knob brings in, the LAYOUT */
     ui.force = 1, frame(), ppm("synth3-fx-0");
     knob(1, 20), knob(3, 30), frames(2), ppm("synth3-fx-1");
@@ -521,7 +533,7 @@ static void t_pages(void)
     ok(song.g[G_EQLOW] == EQ_LOW_C + 3 && song.g[G_COMP] > 0, "EQ+COMP page: LOW +3 dB, COMP up");
     ppm("synth3-eqcomp");
     song.g[G_EQLOW] = EQ_LOW_C, song.g[G_COMP] = 0;
-    go_page("MOD");
+    go_page("TOUCH");
     ppm("synth3-mod");
     go_page("VOICE");
     knob(0, 4);

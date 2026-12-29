@@ -52,21 +52,21 @@ int main(void)
     harness_init(); settings.magic = SETTINGS_MAGIC; go_home(); ui_frame();
     check(!ask(0, 0, 0) && in_eng == RACK_ENG && in_fx == RACK_FX && !off_eng && !off_fx, "at first: everything built in is on");
     all = in_eng;
-    for (e = 0; e < NENGINES; e++) {
+    for (e = 0; e < 32u; e++) {                      /* (a bit each; the ones from 32 on are only ever modules) */
         if (!(all >> e & 1u)) continue;
         set_engine(e); rest();
         loud[e] = play(200); rest();
         bad += loud[e] < 1;
     }
     check(!bad, "every synth sounds");
-    for (e = bad = 0; e < NENGINES; e++) {
+    for (e = bad = 0; e < 32u; e++) {
         if (!(all >> e & 1u)) continue;
         set_engine(e); rest(); play(40);                 /* taken off, and put back, under sounding voices (JUNO's
                                                           * chorus, an effect, hisses on) */
         bad += ask(1, 1u << e, 0) != 0 || off_eng != 1u << e || !mod_missing(e) || strcmp(eng_label(e), "MISSING") != 0;
         rest();
         bad += play(200) > 5; ui.force = 1; ui_frame();
-        for (k = 0; k < NENGINES; k++) bad += k != e && (all >> k & 1u) && mod_missing(k);
+        for (k = 0; k < 32u; k++) bad += k != e && (all >> k & 1u) && mod_missing(k);
         bad += ask(1, 0, 0) != 0 || mod_missing(e);
         rest();
         bad += play(200) < loud[e] / 4; rest();
@@ -90,13 +90,24 @@ int main(void)
     for (k = at; k + 7u < tx_n; k++) n += !memcmp(tx + k, "MISSING", 7);
     for (e = k = 0; e < NENGINES; e++) k += (uint32_t)mod_missing(e);
     check(n == k && mod_missing(0) && mod_missing(ENGI_HYBRID), "the editor's list says so");
+    {   /* LAYER: the layer's sound from the editor */
+        enum { ENGI_SAMPLE = 4 };                      /* (engines.c: ENGINES) */
+        uint8_t q[2] = {ENGI_SAMPLE, 1}; uint32_t e1 = trk[0].eng_req, ok;
+        ok = frame(ED_LAYER, q, 0, &at) && !tx[at] && tx[at + 1] == trk[1].eng_req && tx[at + 2] == trk[1].preset;
+        ok = ok && frame(ED_LAYER, q, 2, &at) && !tx[at] && tx[at + 1] == ENGI_SAMPLE && tx[at + 2] == 1u && trk[1].eng_req == ENGI_SAMPLE && trk[1].preset == 1u && trk[0].eng_req == e1;
+        check((int)ok, "LAYER: asked and set, the main sound stays");
+        q[0] = ENGI_HYBRID; ok = frame(ED_LAYER, q, 2, &at) && tx[at] == 1u;
+        q[0] = ENGI_SAMPLE, q[1] = 99; ok = ok && frame(ED_LAYER, q, 2, &at) && tx[at] == 1u;
+        q[0] = 127, q[1] = 0; ok = ok && frame(ED_LAYER, q, 2, &at) && tx[at] == 1u && trk[1].eng_req == ENGI_SAMPLE;
+        check((int)ok, "LAYER: a synth taken off, a sound or a user sound there is not: refused");
+    }
     home_put(1, P_MAC1 + 1u);
     settings_save();
     power_cycle();
     check(rack_cfg.eng == (1u << ENGI_HYBRID | 1u) && rack_cfg.fx == 1u << FT_FUZZ && mod_missing(0) && home_at(1) == P_MAC1 + 1u, "kept over a power cycle");
     {   /* what beta 12 leaves: Bluetooth's part and HOME's, no rack */
         persist_t p;
-        persist_fill(&p); bt_fill(&tail_out.bt); home_fill(&tail_out.home);
+        persist_fill(&p); bt_fill(&tail_out.bt); home_fill(&tail_out.home, 0);
         st_tail = &tail_out, st_tail_len = __builtin_offsetof(__typeof__(tail_out), rack);
         st_save3(OBJ_SETTINGS, &p, sizeof p, &dsu, sizeof dsu, set_tail, set_tail_n), st_tail = 0;
         memset(&home_cfg, 0, sizeof home_cfg);

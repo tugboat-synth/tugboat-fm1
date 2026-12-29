@@ -8,6 +8,7 @@
 #include "hostsim.c"
 #undef main
 #define NB 1200u                                      /* blocks a note (~0.9 s) */
+static const int16_t ARCADE[8] = {NZ_LFSR, 0, 127, 0, 127, 112, 0, 84};
 static int32_t cap[24][NB * CTL];
 static int fails;
 static void ok(int c, const char *what)
@@ -33,12 +34,11 @@ int main(void)
     static int32_t o[CTL * 2];
     const engine_t *en = ENGINES[ENGI_NOISE];
     host_tracks_init();
-    for (k = 0; k < en->npresets; k++)
-        if (!strcmp(en->presets[k].name, "NZ ARCADE"))
-            pi = k;
-    ok(!strcmp(en->presets[pi].name, "NZ ARCADE"), "NZ ARCADE found");
     e = ENGI_NOISE;
     host_preset(&trk[0], e, pi);
+    for (k = 0; k < 8u; k++)                              /* (the sound itself left the library in 26.1) */
+        trk[0].p[P_E0 + k] = ARCADE[k];
+    trk[0].p[P_ATK] = 0, trk[0].p[P_DEC] = 80, trk[0].p[P_SUS] = 0, trk[0].p[P_REL] = 50;
     trk[0].p[P_VOICE] = V_POLY;
     for (k = 36; k <= 102; k += 3, nn++) {
         trk_all_off(&trk[0]);
@@ -55,7 +55,7 @@ int main(void)
     }
     for (k = 0; k < nn; k++) {
         uint32_t note = 36 + 3 * k, n = 16384, a = 4000, j;
-        double clock = 440.0 * pow(2.0, (note + en->presets[pi].e[7] - 69) / 12.0), f0 = clock / 127.0, m, med;
+        double clock = 440.0 * pow(2.0, (note + ARCADE[7] - 69) / 12.0), f0 = clock / 127.0, m, med;
         static double s[64];
         if (k + 1 < nn && !memcmp(&cap[k][a], &cap[k + 1][a], 4096u * 4u))
             same++;

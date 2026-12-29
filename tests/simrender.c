@@ -40,6 +40,9 @@ static uint32_t c1_arg, c1_pending, c1_live = 1;
 static int cpu1_on(void) { return (int)c1_live; }
 static uint32_t cpu1_ticks(void) { return 0; }
 static void cpu1_drop(void) { c1_live = 0; }
+static uint32_t c1_q[2];                       /* (as tests/cpu1_host.c: core 1 the even pieces, core 0 the odd) */
+static void cpu1_deal(void) { c1_q[0] = 1, c1_q[1] = 0; }
+static uint32_t cpu1_next(uint32_t core) { uint32_t k = c1_q[core & 1u]; c1_q[core & 1u] = k + 2u; return k; }
 static int cpu1_run(cpu1_job_t fn, uint32_t arg)
 {
     if (!c1_live)

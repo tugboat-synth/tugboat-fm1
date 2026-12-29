@@ -159,6 +159,21 @@ static int fm1_cpu1_start(void)
     return 0;
 }
 
+/* the next number of *q, for whichever core asks first: under the cores' shared lock (lockset, as the AC79 SDK's critical
+ * sections take it; measured on the FM-1, pi32v2-isa hw/fm1-2026-10-24-app4: two cores' 1000 locked increments each gave
+ * 2000). Held for a few instructions, never nested */
+static inline uint32_t fm1_cpu1_take(volatile uint32_t *q)
+{
+    uint32_t k;
+    __asm__ volatile("lockset" ::: "memory");
+    FM1_C1_SYNC();
+    k = *q;
+    *q = k + 1u;
+    FM1_C1_SYNC();
+    __asm__ volatile("lockclr" ::: "memory");
+    return k;
+}
+
 /* hand core 1 a job: 1 = it took it (fm1_cpu1_wait before touching what it works on) */
 static inline int fm1_cpu1_run(void (*fn)(uint32_t), uint32_t arg)
 {

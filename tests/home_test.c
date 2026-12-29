@@ -67,6 +67,47 @@ static void power_cycle(void)
     persist_boot(), settings_init();
 }
 
+static uint32_t favs(const uint8_t *a, uint32_t na)      /* FAVS as the editor sends it; the answer's rc (255: none) */
+{
+    uint8_t f[40] = {ED_HDR0, ED_HDR1, ED_HDR2, ED_FAVS};
+    uint32_t i, n = 0;
+    memcpy(f + 4, a, na);
+    rx_take(), tx_n = 0;
+    usb_sysex(f, 4 + na);
+    for (i = 0; i + 6u < tx_n && !(tx[i] == 0xF0 && tx[i + 4] == ED_FAVS); i++) ;
+    if (i + 6u >= tx_n) return 255;
+    for (i += 5; i < tx_n && tx[i] != 0xF7 && n < sizeof an; i++) an[n++] = tx[i];
+    return an[0];
+}
+#define FAVS(...) favs((const uint8_t[]){__VA_ARGS__}, sizeof((const uint8_t[]){__VA_ARGS__}))
+static uint32_t fav_name(uint32_t k, uint32_t e, const char *n)
+{
+    uint8_t a[24] = {(uint8_t)k, (uint8_t)e, 0};
+    uint32_t l = (uint32_t)strlen(n);
+    memcpy(a + 3, n, l);
+    return favs(a, 3 + l);
+}
+static void favs_test(void)
+{
+    uint32_t k, e, i, bad = 0;
+    uint16_t was[FAV_N];
+    memcpy(was, fav, sizeof fav);
+    check(!FAVS(0) && an[1] == 0 && an[2] == ENGI_GRAND && !strcmp((char *)an + 4, "GRAND PIANO"), "FAVS: the live set's first");
+    for (i = 0; i < NBANK; i++)
+        bad += fav_name(i % FAV_N, BANK[i].e, BANK[i].name) != 0 || BANK[fav[i % FAV_N]].e != BANK[i].e || strcmp(BANK[fav[i % FAV_N]].name, BANK[i].name) || an[2] != BANK[i].e || strcmp((char *)an + 4, BANK[i].name);
+    check(!bad, "FAVS: every factory sound can be put there, by its synth and name");
+    settings_later = 0;
+    check(!fav_name(3, ENGI_HYBRID, "WOBBLE") && settings_later, "FAVS: kept with the settings");
+    k = fav[3];
+    check(!strcmp(BANK[k].name, "WOBBLE") && BANK[k].e == ENGI_HYBRID, "FAVS: WOBBLE of HYBRID, not the other one");
+    check(fav_name(3, ENGI_HYBRID, "WOBB") == 1 && fav_name(3, ENGI_HYBRID, "WOBBLEX") == 1 && fav_name(3, ENGI_GRAND, "WOBBLE") == 1 && FAVS(3, ENGI_PHAT) == 1 && FAVS(3, ENGI_PHAT, 0) == 1 && fav[3] == k, "FAVS: a name that is not there changes nothing");
+    check(FAVS(16) == 1 && FAVS(16, 126) == 1 && FAVS(127, 126) == 1 && favs(0, 0) == 1, "FAVS: no such place");
+    for (e = 0; e < UP_SLOTS && up_used(e); e++) ;
+    check(FAVS(4, 127, (uint8_t)e) == 1 && FAVS(4, 127) == 1 && FAVS(4, 127, 127) == 1, "FAVS: an empty user preset is refused");
+    check(!FAVS(3, 126) && fav[3] == FAV_NONE && an[2] == 126 && !an[4], "FAVS: taken away");
+    memcpy(fav, was, sizeof fav);
+}
+
 int main(int argc, char **argv)
 {
     uint32_t i, k, e, bad = 0, own[4];
@@ -109,7 +150,7 @@ int main(int argc, char **argv)
     check(!ASK(0) && an[2] == ed_eng(TSEL) && shown(2) == i && shown(0) == own[0] && an[14] == own[2] - 1u, "the editor reads them");
     check(!ASK(1, 1, 0, P_MAC1) && shown(1) == P_MAC1 + 1u && home_at(1) == P_MAC1 + 1u && settings_later, "the editor puts a macro on KNOB 2");
     check(ASK(1, 1, 0, P_MUTE) == 1 && ASK(1, 1, 1, G_LOAD) == 1 && ASK(1, 1, 1, G_SLOT) == 1 && ASK(1, 4, 0, 1) == 1 && ASK(1, 1, 0, 127) == 1 &&
-          ASK(1, 1, 2, 1) == 1 && ASK(1, 1) == 1 && ASK(2) == 1 && home_at(1) == P_MAC1 + 1u, "nothing that is not a value, nothing half sent");
+          ASK(1, 1, 2, 1) == 1 && ASK(1, 1) == 1 && ASK(4) == 1 && home_at(1) == P_MAC1 + 1u, "nothing that is not a value, nothing half sent");
     set_engine((e + 1u) % NENGINES); fr(3);
     bad = 0;
     for (k = 0; k < 4u; k++) bad += home_at(k) != home_own(k);
@@ -181,15 +222,62 @@ int main(int argc, char **argv)
     {
         uint32_t n;
         const uint8_t *p;
-        home_cfg_t h;
+        home_cfg_t h[2];                             /* (the engines from 32 on: the second) */
         home_put(3, P_CHOR + 1u);
         p = ed_bk_obj(17, &n);
-        memcpy(&h, p, n);
+        memcpy(h, p, n);
         home_put(3, 0);
-        check(n == sizeof h && !put_back(&h, n) && home_at(3) == P_CHOR + 1u, "a backup brings them back");
-        h.m[0][0] ^= 1u;
-        check(put_back(&h, n) == 2 && home_at(3) == P_CHOR + 1u, "a damaged one is refused");
-        check(!put_back(&h, 0) && home_at(3) == own[3], "an empty one: every engine's own");
+        check(n == sizeof h && !put_back(h, n) && home_at(3) == P_CHOR + 1u, "a backup brings them back");
+        h[1].m[0][0] ^= 1u;
+        check(put_back(h, n) == 2 && home_at(3) == P_CHOR + 1u, "a damaged one is refused");
+        check(!put_back(h, sizeof h[0]) && home_at(3) == P_CHOR + 1u, "one from before the library: taken");
+        check(!put_back(h, 0) && home_at(3) == own[3], "an empty one: every engine's own");
+    }
+    {   /* a wheel, the pitch wheel, a key pressed in: HOME held and moved, it moves the value turned last */
+        uint32_t k; int16_t *p = TSEL->p;
+        set_engine(0); go_home(); fr(3);
+        for (k = 0; k < MX_SLOTS; k++) p[mx_pid(k)] = p[mx_pid(k) + 1u] = p[mx_pid(k) + 2u] = 0;
+        p[P_MWDST] = MD_VIB; part_ctl[0].mw = part_ctl[0].at = 0; part_ctl[0].bend = 0;
+        home_last = P_E0 + 2u;
+        part_ctl[0].mw = 100; fr(2);
+        check(!p[P_M1SRC], "a wheel by itself: nothing");
+        part_ctl[0].mw = 0; hold(1); fr(1); part_ctl[0].mw = 90; fr(3); part_ctl[0].mw = 0; fr(3);
+        check(p[P_M1SRC] == MS_MW && p[P_M1DST] == MT_E1 + 1 && p[P_M1AMT] == 32 && !p[P_MWDST] && !p[P_M2SRC], "HOME + the mod wheel: on the value, its vibrato off");
+        ppm("wheel");
+        part_ctl[0].bend = 20000; fr(2); part_ctl[0].bend = 0; fr(2); hold(0); fr(2);
+        check(p[P_M2SRC] == MS_BEND && p[P_M2DST] == MT_E1 + 1, "HOME + the pitch wheel, the same hold");
+        hold(1); fr(1); part_ctl[0].mw = 90; fr(2); hold(0); part_ctl[0].mw = 0; fr(2);
+        check(!p[P_M1SRC] && !p[P_M1AMT] && p[P_M2SRC] == MS_BEND, "once more: off again");
+        home_last = P_VOICE + 1u;
+        hold(1); fr(1); part_ctl[0].at = 90; fr(2); hold(0); part_ctl[0].at = 0; fr(2);
+        check(!p[P_M1SRC] && !p[P_M3SRC], "a value no wheel can move: nothing");
+        p[P_M1SRC] = MS_MAC1, p[P_M1DST] = MT_E1, p[P_M1AMT] = 32, p[P_M3SRC] = MS_MAC1, p[P_M3DST] = MT_E1 + 1, p[P_M3AMT] = -20;
+        home_put(0, P_MAC1 + 1u);
+        check(mac_routed(p) == 1u && !strncmp(home_param(0, &vp)->label, ENGINES[0]->edit[0].label, 3) && strchr(home_param(0, &vp)->label, '+') && vp == &p[P_MAC1],
+              "a knob that moves several values: named after the first, and a +");
+        ppm("several");
+        home_put(0, 0);
+        for (k = 0; k < MX_SLOTS; k++) p[mx_pid(k)] = p[mx_pid(k) + 1u] = p[mx_pid(k) + 2u] = 0;
+    }
+    {   /* the macros' names: yours for this sound, over a power cycle, in a stored sound; else what the macro moves */
+        static mac_names_t keep;
+        uint32_t tot, at;
+        set_engine(0); apply_preset(3); go_home(); fr(3); at = preset_pos(&tot);
+        int16_t *p = TSEL->p; k = mx_pid(11); p[k] = MS_MAC2, p[k + 1u] = MT_CUT, p[k + 2u] = 30;
+        ASK(2);
+        check(an[0] == 2 && !an[1] && !an[3] && an[4] == 5 && !memcmp(an + 5, "BRITE", 5) && an[11] == 3 && !memcmp(an + 12, "CUT", 3), "macros: BRITE, and the one routed is called what it moves");
+        settings_later = 0; ASK(3, 1, 'G', 'R', 'O', 'W', 'L');
+        check(!an[1] && an[10] == 1 && an[11] == 5 && !memcmp(an + 12, "GROWL", 5) && settings_later, "macros: a name of your own");
+        check(str_eq(mac_desc(TSEL, P_MAC2)->label, "GROWL") && icon_for_label(mac_to[1]) == ICON_CUTOFF, ".. on the screen, with the picture of what it moves");
+        ASK(3, 4, 'A'); bad = an[1] == 1; ASK(3, 0, 'A', 7); bad &= an[1] == 1; ASK(3, 0, 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'); bad &= an[1] == 1;
+        check(bad && mac_find(TSEL->eng_req, TSEL->preset, TSEL->user, 0) < 0, "macros: a fifth one, a control character, eight letters: no");
+        preset_go(list_walk(at, tot, 1)); check(!str_eq(mac_desc(TSEL, P_MAC2)->label, "GROWL"), "the next sound has its own");
+        preset_go(at); check(mac_find(TSEL->eng_req, TSEL->preset, TSEL->user, 1) >= 0, ".. and back");
+        up_store(5, "MINE"); up_load(5); check(str_eq(mac_desc(TSEL, P_MAC2)->label, "GROWL"), "a stored sound keeps them");
+        mac_fill(&keep); check(mac_valid(&keep), "a record that checks out"); keep.n[0].s[0] ^= 1; check(!mac_valid(&keep), ".. and one that does not");
+        for (i = 0; i < 60u; i++) mac_name_put(1, i, 0, 0, "X");
+        check(mac_find(1, 59, 0, 0) >= 0 && mac_find(1, 0, 0, 0) < 0, "full: the oldest goes");
+        memset(&mac_names, 0, sizeof mac_names);
     }
     bad = 0;
     for (e = 0; e < NENGINES; e++) {                    /* every value on every engine: drawn, turned, never outside its range */
@@ -210,5 +298,6 @@ int main(int argc, char **argv)
     }
     check(!bad, "every value there is, on every engine");
     printf("home: %s\n", fails ? "FAILED" : "ok");
+    favs_test();
     return fails != 0;
 }

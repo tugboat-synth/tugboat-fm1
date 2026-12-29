@@ -122,12 +122,15 @@ export class Updater {
   }
 
   // every in/out pair with the same port name that answers the handshake
-  async find(filter) {
-    const outs = [...this.access.outputs.values()];
+  // (two with the same name: the first input with the first output, and so on). not: an input to pass over
+  async find(filter, not) {
+    const outs = [...this.access.outputs.values()].filter((o) => o.state !== "disconnected"), nth = {};
     for (const input of this.access.inputs.values()) {
       if (input.state === "disconnected") continue;
       if (!FM1_PORT.test(input.name || "") || BT_PORT.test(input.name)) continue;   // never probe other gear
-      const output = outs.find((o) => o.name === input.name) || (outs.length === 1 ? outs[0] : null);
+      const k = nth[input.name] = (nth[input.name] ?? -1) + 1;
+      if (input === not) continue;
+      const output = outs.filter((o) => o.name === input.name)[k] || (outs.length === 1 ? outs[0] : null);
       if (!output) continue;
       try { await input.open(); await output.open(); } catch (_) { continue; }
       const link = new Link(input, output);
@@ -189,6 +192,8 @@ export class Updater {
     const step = onStep || (() => {});
     const dev = await this.find((id) => !IS_OTA(id));
     if (!dev) throw fail("notfound", "FM-1 not found (USB cable, and no other app using it?)", this.seen());
+    const two = await this.find(null, dev.link.input);
+    if (two) { two.link.close(); dev.link.close(); throw fail("many", "more than one FM-1 is connected"); }
     const [model] = product.split("_");
     if (dev.id.model !== model) { dev.link.close(); throw fail("model", `the device is ${dev.id.text}, the package is for ${product}`); }
     step("start", dev.id.text);

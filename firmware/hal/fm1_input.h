@@ -32,7 +32,7 @@
  * mid-click taught the complement as a rest and every click counted twice, and short mid-click
  * pauses of a slow turn taught the mid states and the knob went dead (the 0.9 learner).
  * fm1_enc_take() returns the steps.
- * LEDs: set fm1_led[col] (packed row bits, bit1 PA5..bit4 PA8); they are lit while that column is
+ * LEDs: fm1_led[col] (packed row bits, bit1 PA5..bit4 PA8), for the timer fm1_led_ph (fm1_led_level); lit while that column is
  * selected (one tick, ~95 us a frame). Two dim layers (fm1_input_tick only), after Felucca 1.0.1 (its
  * #35: the eye is logarithmic, an LED lit 1/4 or 1/6 of the time reads as nearly lit): a short pulse on
  * every frame (~910 Hz, no flicker) at the start of the column's next tick, riding on the 595 shift of
@@ -102,6 +102,8 @@ static volatile uint32_t fm1_remote_btn;
 static volatile uint32_t fm1_remote_key;                 /* a test build: note keys too (editor_bench.c) */
 #endif
 static uint8_t fm1_led[FM1_NCOL];
+static uint8_t fm1_led_ph[8][FM1_NCOL];  /* what fm1_input_tick lights, frame by frame, eight frames round (114 Hz): how an LED fades */
+static uint8_t fm1__lit;                 /* .. and what is lit now */
 #ifndef FM1_GLOW_NS
 #define FM1_GLOW_NS 4000u        /* the glow pulse a frame (ns); a lit LED ~95 us: ~1/24 the brightness */
 #endif
@@ -294,18 +296,77 @@ static void fm1__frame(void)
     fm1_in.frames++;
 }
 
+static uint8_t fm1__tick_col;
+#if defined(FELUCCA_BENCH) && FELUCCA_BENCH
+static volatile uint32_t fm1_led_t[6];           /* (a test build) lit: shortest, longest; the glow's pulse: the same; ticks: shortest, longest apart */
+static uint32_t fm1__lt, fm1__tt;
+static void fm1__led_seen(uint32_t i, uint32_t d)
+{
+    if (!fm1_led_t[i] || d < fm1_led_t[i]) fm1_led_t[i] = d;
+    if (d > fm1_led_t[i + 1u]) fm1_led_t[i + 1u] = d;
+}
+#endif
+/* The lights while the flash is erased or written: the interrupts are off (up to ~100 ms, fm1_flash.h), and the column lit at that
+ * moment stayed on alone, eleven times as bright: a flash at every save. fl_wait_ready calls this between its polls. Runs from
+ * RAM: no calls, no tables in the flash. It reads no keys; the timer goes on from the column it leaves */
+static inline __attribute__((always_inline)) void fm1_led_wait_tick(void)
+{
+    static uint32_t at, frame;
+    uint32_t p = fm1__tick_col, lit = fm1__lit, a, b, w, i, o, t;
+    if (fm1_ticks() - at < 100u * FM1_TICKS_PER_US)
+        return;
+#if defined(FELUCCA_BENCH) && FELUCCA_BENCH
+    if (fm1__lt && fm1_ticks() - fm1__lt > fm1_led_t[1])
+        fm1_led_t[1] = fm1_ticks() - fm1__lt;
+    fm1_led_t[5]++;                                /* (so many columns in a wait) */
+#endif
+    a = fm1_led_dim[p] & ~lit;
+    b = fm1_led_bg_ns ? fm1_led_bg[p] & ~lit : 0u;
+    p = p + 1u == FM1_NCOL ? 0u : p + 1u;
+    frame += p == 0u;
+    w = 0xFFFFu ^ (1u << p) ^ (p < 2u ? 1u << (11u + p) : 0u);
+    for (i = 0; i < 4u; i++) {                     /* the backlight and the glow, the glow alone, dark (the next column), its lit ones */
+        uint32_t m = i == 0u ? a | b : i == 1u ? a : i == 2u ? 0u : fm1_led_ph[frame & 7u][p];
+        t = FM1_PR(FM1_PH, FM1_OUT) & ~((1u << 6) | (1u << 9));
+        o = FM1_PR(FM1_PA, FM1_OUT) & ~((3u << 9) | (1u << 4) | (1u << 3));
+        FM1_PR(FM1_PA, FM1_OUT) = o |= (m >> 1 & 3u) << 9;                       /* rows 1, 2: PA9, PA10 */
+        FM1_PR(FM1_PH, FM1_OUT) = t | (m >> 3 & 1u) << 6 | (m >> 4 & 1u) << 9;   /* rows 3, 4: PH6, PH9 */
+        fm1__lit = (uint8_t)m;
+        t = at = fm1_ticks();
+        if (i < 2u && m)
+            while (fm1_ticks() - t < (i ? (FM1_GLOW_NS * FM1_TICKS_PER_US / 1000u) / 2u : (uint32_t)fm1_led_bg_ns >> 5))
+                ;
+        if (i == 2u) {
+            for (t = 0x8000u; t; t >>= 1) {
+                uint32_t q = w & t ? o | 1u << 4 : o;
+                FM1_PR(FM1_PA, FM1_OUT) = q;
+                FM1_PR(FM1_PA, FM1_OUT) = q | 1u << 3;
+            }
+            FM1_PR(FM1_PA, FM1_OUT) = o | 1u << 1;
+            FM1_PR(FM1_PA, FM1_OUT) = o;
+        }
+    }
+    fm1__tick_col = (uint8_t)p;
+#if defined(FELUCCA_BENCH) && FELUCCA_BENCH
+    fm1__lt = at;
+#endif
+}
+#define FL_WAIT_TICK() fm1_led_wait_tick()
+
 /* one column per call, from a timer ISR (see top). The dim pulses of column p ride on the shift of
  * column n: the lines go lit | glow | backlight of p, each layer ends when its time is up (TIMER4,
  * checked after every bit), and the latch comes with the lines dark. */
-static uint8_t fm1__tick_col;
 static void fm1_input_tick(void)
 {
     uint32_t p = fm1__tick_col, n = p + 1u == FM1_NCOL ? 0u : p + 1u, i;
     uint32_t w = 0xFFFFu ^ (1u << n) ^ (n < 2u ? 1u << (11u + n) : 0u);
-    uint32_t lit = fm1_led[p], a = fm1_led_dim[p] & ~lit, b = fm1_led_bg[p] & ~lit & ~a;
+    uint32_t lit = fm1__lit, a = fm1_led_dim[p] & ~lit, b = fm1_led_bg[p] & ~lit & ~a;
     uint32_t ta = a ? FM1__NS_T(FM1_GLOW_NS) : 0u, tb = b ? FM1__NS_T(fm1_led_bg_ns) : 0u;
     uint32_t tmax = ta > tb ? ta : tb;
     fm1__led_lines(0);
+#if defined(FELUCCA_BENCH) && FELUCCA_BENCH
+    { uint32_t now = fm1_ticks(); if (fm1__lt) fm1__led_seen(0, now - fm1__lt), fm1__led_seen(4, now - fm1__tt); fm1__tt = now; }
+#endif
     fm1_in.raw[p] = (uint8_t)fm1__rows();          /* column p has been latched one tick (the lines dark) */
     if (tmax) {
         uint32_t t0 = fm1_ticks(), cur = lit | a | (tb ? b : 0u), on, d;
@@ -317,6 +378,9 @@ static void fm1_input_tick(void)
             on = d < tmax ? lit | (d < ta ? a : 0u) | (d < tb ? b : 0u) : 0u;
             if (on != cur) {
                 fm1__led_lines(on);
+#if defined(FELUCCA_BENCH) && FELUCCA_BENCH
+                if ((cur & a) && !(on & a)) fm1__led_seen(2, fm1_ticks() - t0);
+#endif
                 cur = on;
             }
         }
@@ -324,7 +388,11 @@ static void fm1_input_tick(void)
     } else {
         fm1__sr_word(w);
     }
-    fm1__led_lines(fm1_led[n]);
+    fm1__lit = fm1_led_ph[(fm1_in.frames + (n == 0u)) & 7u][n];
+    fm1__led_lines(fm1__lit);
+#if defined(FELUCCA_BENCH) && FELUCCA_BENCH
+    fm1__lt = fm1_ticks();
+#endif
     fm1__tick_col = (uint8_t)n;
     fm1__keys(p);                                  /* its keys now: no wait for the frame's end */
     if (n == 0u)
@@ -374,6 +442,18 @@ static uint32_t fm1_input_note_edges(void)
     return p;
 }
 
+/* row r of column p at level 0..8 of its full light */
+static void fm1_led_level(uint32_t p, uint32_t r, uint32_t level)
+{
+    static const uint8_t AT[8] = {0, 4, 2, 6, 1, 5, 3, 7};   /* spread over the eight frames */
+    uint32_t f;
+    for (f = 0; f < 8u; f++)
+        if (AT[f] < level)
+            fm1_led_ph[f][p] |= (uint8_t)(1u << r);
+        else
+            fm1_led_ph[f][p] &= (uint8_t)~(1u << r);
+}
+
 /* LED of key id (button 0..13 or note key 14..40) */
 static void fm1_led_key(uint32_t id, int on)
 {
@@ -385,5 +465,6 @@ static void fm1_led_key(uint32_t id, int on)
                     fm1_led[p] |= (uint8_t)(1u << r);
                 else
                     fm1_led[p] &= (uint8_t)~(1u << r);
+                fm1_led_level(p, r, on ? 8u : 0u);
             }
 }

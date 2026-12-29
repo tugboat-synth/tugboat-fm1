@@ -118,7 +118,7 @@ fn midi_send(request: Request<'_>) -> Result<(), String> {
     })
 }
 
-/// prompt(): rfd has no field to type in, so the system's own; the texts go as arguments, never as code
+/// prompt() (not on Windows, whose web view has its own): rfd has no field to type in, so the system's own; the texts go as arguments, never as code
 fn prompt(say: &str, def: &str) -> Option<String> {
     let out = if cfg!(target_os = "macos") {
         Command::new("osascript").args(["-e", "on run a", "-e", "activate", "-e",
@@ -133,7 +133,10 @@ fn prompt(say: &str, def: &str) -> Option<String> {
 
 fn browser(url: &Url) {
     if matches!(url.scheme(), "http" | "https" | "mailto") {
-        let _ = Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(url.as_str()).spawn();
+        let (open, first): (_, &[&str]) = if cfg!(target_os = "macos") { ("open", &[]) }
+            else if cfg!(windows) { ("rundll32", &["url.dll,FileProtocolHandler"]) }
+            else { ("xdg-open", &[]) };
+        let _ = Command::new(open).args(first).arg(url.as_str()).spawn();
     }
 }
 
@@ -174,6 +177,13 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> 
     Ok(menu)
 }
 
+/// Asked to end while the FM-1 is being written: the page says why not.
+fn wait(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.eval("window.tugWait && tugWait()");
+    }
+}
+
 fn main() {
     // the flasher's administrator helper: it starts this program again as that
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -183,7 +193,8 @@ fn main() {
     let app = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let app = app.menu(menu).on_menu_event(|app, e| match e.id().as_ref() {
-        "quit" if !flash::writing() => app.exit(0),
+        "quit" if flash::writing() => wait(app),
+        "quit" => app.exit(0),
         k @ ("undo" | "redo") => if let Some(w) = app.get_webview_window("main") {
             let _ = w.eval(format!("window.tugUndo && tugUndo({})", k == "redo"));
         },
@@ -195,9 +206,9 @@ fn main() {
         app.plugin(tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED).build())
     };
     app
-        .on_window_event(|_, e| if let tauri::WindowEvent::CloseRequested { api, .. } = e && flash::writing() { api.prevent_close() })
+        .on_window_event(|w, e| if let tauri::WindowEvent::CloseRequested { api, .. } = e && flash::writing() { api.prevent_close(); wait(w.app_handle()) })
         .invoke_handler(tauri::generate_handler![midi_start, midi_ports, midi_open, midi_close, midi_send, drive_say,
-            flash::flash_watch, flash::flash_download_mode, flash::flash_connect, flash::flash_choose, flash::flash_file, flash::flash_bundled,
+            flash::flash_watch, flash::flash_page, flash::flash_download_mode, flash::flash_connect, flash::flash_choose, flash::flash_file, flash::flash_bundled,
             flash::flash_start, flash::flash_dismiss, flash::flash_restart, flash::flash_folder])
         .register_asynchronous_uri_scheme_protocol("tugask", |ctx, req, back| {
             let app = ctx.app_handle().clone();
@@ -230,7 +241,8 @@ fn main() {
                 .disable_drag_drop_handler()                       // the page takes dropped files itself
                 .initialization_script(include_str!("web.js"))
                 .on_navigation(|u| {
-                    let own = matches!(u.scheme(), "tauri" | "about" | "blob" | "data");
+                    // (the editor only: what else the website has opens in the browser)
+                    let own = matches!(u.scheme(), "about" | "blob" | "data") || (u.scheme() == "tauri" || u.host_str() == Some("tauri.localhost")) && u.path().starts_with("/webapp/editor/");   // (Windows: http)
                     if !own {
                         browser(u);
                     }

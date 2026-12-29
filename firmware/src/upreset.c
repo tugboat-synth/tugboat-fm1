@@ -152,7 +152,7 @@ typedef struct {
 } up_tail_t;
 #define UP_TAIL_V1 ((uint32_t)__builtin_offsetof(up_tail_t, x))   /* 1.0's */
 _Static_assert(UP_NT == 27u && sizeof(up_tail_t) + sizeof(up_bank_t) <= 3840u, "the user presets' tail fits the sector");
-static up_tail_t up_tail[UP_SLOTS / UP_PER_BANK] __attribute__((section(".pool")));
+static up_tail_t up_tail[UP_SLOTS / UP_PER_BANK] __attribute__((section(".lowram")));
 static uint8_t up_xt[UP_NT + 2u];                /* the tail bytes of the record up_rec_set made last */
 static uint8_t up_xn[MX_NEW + 1u];               /* .. and its 26.1 bytes */
 UI_SMALL static const uint8_t *up_new_of(const up_rec_t *r)   /* a record's 26.1 bytes, 0 = none */
@@ -222,6 +222,7 @@ UI_SMALL static int up_valid(const up_rec_t *r)
 }
 
 UI_SMALL static int up_used(uint32_t k) { return k < UP_SLOTS && up_valid(up_rec(k)); }
+UI_SMALL static uint32_t up_engine(uint32_t k) { return up_rec(k)->engine % NENGINES; }
 
 /* 26.1: a sound keeps its effects (FXS_N bytes, params.c fxs_take). No room was left in the
  * bank, its side or its tail; but the 53 common parameters each fit a byte (-64 .. 127), and each has two: with UP_VERFX
@@ -472,7 +473,8 @@ UI_SMALL static void up_values(const up_rec_t *r, int16_t *v)   /* mapped and cl
         def[i] = up_desc(r->engine, i)->def;
     up_params(r, v, def);
     for (i = 0; i < P_COUNT; i++)
-        v[i] = (int16_t)desc_clamp(up_desc(r->engine, i), v[i]);
+        if (i < P_E0 || !mod_missing(r->engine))   /* (its synth is not in: as they are, until it is back) */
+            v[i] = (int16_t)desc_clamp(up_desc(r->engine, i), v[i]);
 }
 
 UI_SMALL static void up_boot(void)                      /* persist_boot: the banks from flash */
@@ -606,7 +608,16 @@ UI_SMALL static int up_store(uint32_t k, const char *name)
         for (i = 0; i < 12u && b[i]; i++)
             r.name[i] = b[i];
     }
+#if TUGBOAT_SYNTH
+    {
+        int16_t v[P_COUNT];
+        memcpy(v, TSEL->p, sizeof v);
+        ctl_rest(v, TSEL->p, P_COUNT);                  /* (not what a stick bends just now) */
+        up_rec_set(&r, v);
+    }
+#else
     up_rec_set(&r, TSEL->p);
+#endif
 #if TUGBOAT_SYNTH
     {
         uint8_t fx[FXS_N];
@@ -614,6 +625,8 @@ UI_SMALL static int up_store(uint32_t k, const char *name)
         fxs_take(fx);
         up_fx_put(&r, fx);
     }
+    mac_names_store(TSEL, k, 1);
+    settings_later = 1;
     up_ms_put(&r, TSEL->ms);                            /* (0.8) the MOD SEQ's steps where the pattern was */
 #else
     up_pat_from(&r, TSEL->step);

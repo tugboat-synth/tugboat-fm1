@@ -14,15 +14,16 @@
 #define HNOOSC {HO_OFF, 0, 0, 0, 0, 0}
 
 static const hy_patch_t HY_FACTORY[] = {
-    /* 0 the signature: two supersaws an octave apart and a sine sub, a 24 dB sweep; M1 opens, M2 spreads */
-    {.osc = {HOSC(SUPER, 0, 0, 110, 70, 0), HOSC(SUPER, 12, 4, 70, 60, 0), HOSC(SINE, -12, 0, 80, 0, HOF_RESET)},
-     .drift = 30, .route = HR_SER,
-     .flt = {HFLT(LP24, 58, 40, 40, 32, 30), HFLT(OFF, 0, 0, 0, 0, 0)},
-     .env2 = {2, 90, 50, 80}, .env3 = {0, 70, 0, 60},
+    /* 0 the sound it starts with: an analog poly for anything: two saws a few cents apart, a square an octave down, a 24 dB filter
+     * that opens with the touch; M1 opens it, M2 brings the sub */
+    {.osc = {HOSC(SAW, 0, -5, 110, 0, 0), HOSC(SAW, 0, 6, 104, 0, 0), HOSC(PULSE, -12, 0, 44, 0, 0)},
+     .drift = 44, .route = HR_SER,
+     .flt = {HFLT(LP24, 62, 16, 30, 40, 30), HFLT(OFF, 0, 0, 0, 0, 0)},
+     .env2 = {14, 96, 64, 80}, .env3 = {0, 70, 0, 60},
      .lfo = {HLFO(TRI, 30, 0, 0), HLFO(SINE, 87, HL_KEY, 70)},
-     .mod = {HMOD(M1, NONE, CUT, 50), HMOD(M2, NONE, SH1, 50), HMOD(M2, NONE, SH2, 50), HMOD(LFO2, MW, PITCH, 7),
-             HMOD(LFO2, NONE, CUT, 4), HMOD(VEL, NONE, CUT, 12), HMOD(AT, NONE, CUT, 20)},
-     .bend = 2, .level = 96, .name = "TUGBOAT"},
+     .mod = {HMOD(M1, NONE, CUT, 50), HMOD(M2, NONE, LV3, 50), HMOD(LFO2, MW, PITCH, 7), HMOD(LFO1, NONE, CUT, 4),
+             HMOD(VEL, NONE, CUT, 14), HMOD(AT, NONE, CUT, 20)},
+     .bend = 2, .level = 100, .name = "VINTAGE"},
     /* 1 a warm 80s poly pad: two saws a few cents apart, slow filter, LFO 2 on the width of a pulse */
     {.osc = {HOSC(SAW, 0, -6, 100, 0, 0), HOSC(PULSE, 0, 6, 90, 30, 0), HOSC(SAW, -12, 0, 50, 0, 0)},
      .drift = 50, .route = HR_SER,
@@ -240,7 +241,7 @@ static const hy_patch_t HY_FACTORY[] = {
 };
 #define HY_INIT 23u              /* the INIT patch (a start for your own) */
 #define HY_NFACTORY ((uint32_t)NELEM(HY_FACTORY))
-static const char *const N_HY_PATCH[] = {"TUGBOAT", "POLY PAD", "STRINGS", "ACID", "SYNC LEAD", "FM BELL", "FM KEYS",
+static const char *const N_HY_PATCH[] = {"VINTAGE", "POLY PAD", "STRINGS", "ACID", "SYNC LEAD", "FM BELL", "FM KEYS",
                                          "WOBBLE", "REESE", "HOOVER", "BRASS", "VOX", "PLUCK", "RISER", "METAL",
                                          "FOLD BASS", "CHIP LEAD", "GLASS PAD", "DRONE", "808 SUB", "TRANCE",
                                          "SAW PLUCK", "SPACE BEL", "INIT", "MOOG BASS", "MOOG LEAD", "LADDER PAD"};
@@ -250,40 +251,14 @@ _Static_assert(NELEM(N_HY_PATCH) == NELEM(HY_FACTORY), "a name per factory patch
 #define HYP(name, i, m1, m2, a, d, s, r, mono, ...) \
     {name, {0, 0, 0, i, m1, m2, 0, 0}, {a, d, s, r}, 0, mono, __VA_ARGS__}
 static const preset_t HY_PRESETS[] = {
-    HYP("TUGBOAT", 0, 70, 50, 2, 90, 110, 70, 0, FX(0, 20, 18, 30)),
+    HYP("VINTAGE POLY", 0, 70, 50, 2, 90, 110, 70, 0, FX(0, 20, 18, 30)),
     HYP("POLY PAD", 1, 64, 0, 70, 100, 110, 92, 0, FX(0, 40, 10, 50)),
-    HYP("STRINGS", 2, 64, 0, 80, 100, 120, 90, 0, FX(0, 60, 0, 55)),
-    HYP("ACID", 3, 60, 30, 0, 70, 90, 30, 1, FX(10, 0, 24, 8), XP(P_GLIDE + 1, 30, P_GLMODE + 1, 1, P_TRANS + 1, -12)),
-    HYP("SYNC LEAD", 4, 30, 0, 2, 80, 110, 50, 1, FX(0, 0, 26, 20), XP(P_GLIDE + 1, 34)),
-    HYP("FM BELL", 5, 50, 0, 0, 104, 0, 100, 0, FX(0, 10, 20, 50)),
-    HYP("FM KEYS", 6, 50, 0, 0, 100, 60, 70, 0, FX(0, 30, 0, 26)),
     HYP("WOBBLE", 7, 90, 40, 0, 60, 127, 30, 1, FX(20, 0, 0, 4), XP(P_TRANS + 1, -12, P_GLIDE + 1, 30)),
     HYP("REESE", 8, 40, 50, 0, 60, 127, 40, 1, FX(0, 20, 0, 6), XP(P_TRANS + 1, -24)),
-    HYP("HOOVER", 9, 40, 0, 2, 80, 110, 60, 1, FX(10, 30, 0, 26), XP(P_GLIDE + 1, 50, P_GLMODE + 1, 1)),
     HYP("BRASS", 10, 60, 0, 30, 80, 110, 50, 0, FX(0, 20, 0, 30)),
-    HYP("VOX", 11, 64, 0, 60, 90, 120, 80, 0, FX(0, 40, 10, 50)),
     HYP("PLUCK", 12, 50, 0, 0, 82, 30, 64, 0, FX(0, 10, 30, 30)),
-    HYP("RISER", 13, 64, 0, 40, 100, 127, 90, 0, FX(0, 20, 30, 60)),
-    HYP("METAL", 14, 40, 0, 0, 86, 20, 70, 0, FX(0, 0, 20, 30)),
-    HYP("FOLD BASS", 15, 30, 64, 0, 70, 90, 40, 1, FX(10, 0, 0, 6), XP(P_TRANS + 1, -12)),
-    HYP("CHIP LEAD", 16, 0, 0, 0, 70, 110, 30, 1, FX(0, 0, 30, 14), XP(P_GLIDE + 1, 20)),
-    HYP("GLASS PAD", 17, 50, 0, 90, 110, 110, 100, 0, FX(0, 40, 20, 70)),
-    HYP("DRONE", 18, 64, 0, 100, 100, 127, 104, 0, FX(0, 40, 20, 80)),
-    HYP("808 SUB", 19, 30, 0, 0, 104, 0, 60, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 56, P_GLMODE + 1, 1, P_TRANS + 1, -12)),
-    HYP("TRANCE", 20, 60, 30, 4, 80, 115, 50, 0, FX(0, 30, 30, 50)),
-    HYP("SAW PLUCK", 21, 50, 50, 0, 82, 30, 60, 0, FX(0, 20, 40, 30)),
-    HYP("SPACE BEL", 22, 40, 0, 0, 110, 0, 104, 0, FX(0, 30, 30, 70)),
     HYP("INIT", 23, 0, 0, 0, 64, 110, 40, 0, FX(0, 0, 0, 0)),
-    HYP("MOOG BASS", 24, 40, 30, 0, 72, 90, 34, 1, FX(0, 0, 0, 6), XP(P_GLIDE + 1, 24, P_GLMODE + 1, 1, P_TRANS + 1, -12)),
     HYP("MOOG LEAD", 25, 50, 40, 2, 80, 110, 50, 1, FX(0, 10, 28, 26), XP(P_GLIDE + 1, 36)),
     HYP("LADDER PAD", 26, 50, 30, 80, 100, 115, 95, 0, FX(0, 40, 10, 60)),
-#if TUGBOAT_SYNTH
-    /* Tugboat 0.3: the factory patches played another way (their macros, the filter, the voice) */
-    HYP("CLIP WIDE", 0, 80, 127, 4, 90, 115, 80, 0, FX(0, 30, 20, 40), XP(P_VOICE + 1, V_PUNI2, P_DETUNE + 1, 40)),
-    HYP("DARK PAD", 1, 20, 0, 90, 100, 115, 100, 0, FX(0, 40, 10, 60)),
-    HYP("ACID HARD", 3, 100, 90, 0, 70, 90, 30, 1, FX(20, 0, 24, 8), XP(P_GLIDE + 1, 30, P_GLMODE + 1, 1, P_TRANS + 1, -12)),
-    HYP("BRIGHT BEL", 22, 80, 0, 0, 110, 0, 104, 0, FX(0, 30, 30, 70)),
-    HYP("SOFT SYNC", 4, 70, 0, 10, 80, 110, 60, 1, FX(0, 20, 26, 30), XP(P_GLIDE + 1, 40)),
-#endif
 };
-_Static_assert(NELEM(HY_PRESETS) >= NELEM(HY_FACTORY), "a preset per factory patch (Tugboat: and more)");
+/* (a patch without a preset of its own is still on the PATCH knob and in the editor) */

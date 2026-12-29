@@ -9,6 +9,7 @@
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
 #define FELUCCA_OTA 1
 #define FELUCCA_CDC 0
+static volatile uint16_t ext_kb;                         /* (core.h) */
 static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #pragma GCC diagnostic ignored "-Wint-to-pointer-cast"   /* SIE register macros (never touched here) */
 #include "../firmware/src/usb.c"
@@ -233,7 +234,7 @@ static int test_uart_stress(void)
                 bytes[nb++] = m[k];
             }
             if (n == 6u)
-                want[nw++] = 0xFA1Fu;                      /* (MMC play: START) */
+                want[nw++] = 0xFA3Fu;                      /* (MMC play: START, as a button: cable + 2) */
             run = 0;
             continue;
         }
@@ -363,8 +364,8 @@ int main(void)
         feed((const uint8_t *)"\xF0\x7F\x7F\x06\x05\xF7", 6);
         feed((const uint8_t *)"\xF0\x7F\x7F\x06\x02\x00\xF7", 7);
         bad += (uint32_t)check("usb: MMC stop / play / deferred play -> STOP / START",
-                               mi_w == w0 + 3u && midi_in_q[w0 % MQ] == 0xFC0Fu &&
-                               midi_in_q[(w0 + 1u) % MQ] == 0xFA0Fu && midi_in_q[(w0 + 2u) % MQ] == 0xFA0Fu);
+                               mi_w == w0 + 3u && midi_in_q[w0 % MQ] == 0xFC2Fu &&
+                               midi_in_q[(w0 + 1u) % MQ] == 0xFA2Fu && midi_in_q[(w0 + 2u) % MQ] == 0xFA2Fu);
         ota_frame_done();
         mi_r = mi_w;
     }

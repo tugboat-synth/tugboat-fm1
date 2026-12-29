@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 static void lcd_sync(void) {}
-static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p) { (void)x; (void)y; (void)w; (void)h; (void)p; }
+static int lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p) { (void)x; (void)y; (void)w; (void)h; (void)p; return 1; }
 #define __attribute__(x)           /* (as hostsim.c: the firmware's link sections mean nothing on the host; Mach-O refuses them) */
 #include "../firmware/src/gfx.c"
 #undef __attribute__

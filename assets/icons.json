@@ -95,6 +95,7 @@
   "macro",
   "terrain",
   "vector",
-  "physical", "bell", "keys", "fm_free", "fm_four", "console", "dial"
+  "physical", "bell", "keys", "fm_free", "fm_four", "console", "dial",
+  "k_bass", "k_organ", "k_pad", "k_lead", "k_pluck", "k_stab", "k_fx", "k_user", "k_fav", "phat", "grand", "tine", "clavi", "five", "obie", "blade", "linear", "super", "mono", "pipes", "mallet", "dest", "layer", "pads", "dice", "undo", "touch", "list", "screen", "light"
  ]
 }

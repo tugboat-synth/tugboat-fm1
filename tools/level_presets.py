@@ -19,6 +19,7 @@ TARGET = -18.0                                 # LUFS (integrated), at the defau
 MAX_OVER = 6.0                                 # dB: the most a phrase's highest peak may pass the limiter's threshold
 ROLE = {0: 0.0, 1: -1.0, 2: 0.0, 3: 0.0, 4: 0.0}   # bass, chords held (pads, organs), comping, melody, one-key chords
 SKIP = {"GM KIT", "USER WT", "USER SMP", "USER GRAIN"}   # (the drum map on a synth track; the user's own: as they are)
+DRUMS = 23                                     # (its phrase is a beat, not a melody: set by hand)
 LOW, HIGH, PMAX = -60, 23, 32                  # (LEVEL 104 + 23 = 127: the top of the table)
 SRC = Path(__file__).resolve().parent.parent / "firmware/src"
 
@@ -35,7 +36,7 @@ def main(rep, tugboat, check):
         e, p, role, loud, over, name = line.split(None, 5)
         e, p, loud, over = int(e), int(p), float(loud), float(over)
         t0 = t = old.get((e, name), 0)
-        if name not in SKIP and loud > -90:
+        if name not in SKIP and e != DRUMS and loud > -90:
             want = TARGET + ROLE[int(role)] - loud
             t = max(LOW, min(HIGH, t + round(2 * min(want, MAX_OVER - over))))
             off.append(abs(want))

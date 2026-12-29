@@ -18,6 +18,14 @@ static int eng_sampled(const engine_t *e) { return e == &ENG_SAMPLE || e == &ENG
 #else
 static int eng_sampled(const engine_t *e) { return e == &ENG_SAMPLE; }
 #endif
+/* .. and those whose note starts a body of its own (strings, bars, tapes, pipes set moving anew): on a voice still
+ * sounding the one before is faded out first too, else it stops within a sample: a click (26.1) */
+#define ENG_ANEW (1ull << ENGI_GRAND | 1ull << ENGI_TINES | 1ull << ENGI_CLAVI | 1ull << ENGI_TAPES | 1ull << ENGI_PIPES | 1ull << ENGI_MALLET)
+#if TUGBOAT_SYNTH
+static int eng_anew(uint32_t e) { return e < 64u && ((ENG_ANEW >> e) & 1u); }
+#else
+static int eng_anew(uint32_t e) { (void)e; return 0; }
+#endif
 /* an LFO's wave (N_LWAVE) at phase ph; rnd: its S&H value, Q15 */
 static int32_t lfo_wave_n(int32_t wave, uint32_t ph, int32_t rnd)
 {
@@ -161,7 +169,7 @@ static void voice_kill(voice_t *v)                      /* fade out over the nex
     voice_kills++;
 }
 
-/* overload (after Felucca 1.0; audio.c asks for it when two halves in a row took > 85 % of their time):
+/* overload (after Felucca 1.0; audio.c asks for it when the halves take nearly all of their time):
  * fade one voice out over the next blocks (voice_kill: no click), one more each half while it lasts. A
  * single late half (a USB burst, a flash write) sheds nothing. First the quietest releasing voice; else
  * the oldest held one that is not a part's lowest POLY note nor its MONO / LEGATO / UNISON lead, as the
@@ -325,7 +333,7 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];
     uint32_t keep = eng_more(t->engine)->keep, k;
     int32_t s[8];
-    if (sounding && eng_sampled(e)) {                   /* (SLOOP 2.8.3) fade it out first, then this note from silence */
+    if (sounding && (eng_sampled(e) || eng_anew(t->engine))) {               /* (SLOOP 2.8.3) fade it out first, then this note from silence */
         v->note = (uint8_t)note;                        /* (the same note again finds it: voice_alloc) */
         v->pend_note = (uint8_t)note;
         v->pend_vel = (uint8_t)vel;
@@ -582,7 +590,7 @@ static void trk_note_on1(track_t *t, uint32_t note, uint32_t vel)
         return;
     }
     {
-        uint32_t sounding = t->mono_note && t->v[0].active && t->v[0].gate, want;
+        uint32_t sounding = t->mono_note && t->v[0].active && t->v[0].gate && !t->v[0].sus, want;
         mono_remove(t, note);
         if (t->nmono >= 8u)
             mono_remove(t, t->mono_stack[0]);
@@ -601,7 +609,8 @@ static void trk_note_on1(track_t *t, uint32_t note, uint32_t vel)
  * a guitar's down stroke; < 0 from the highest down). The later ones wait here, in samples; a note-off before its
  * start cancels it, a track's all-off (STOP) clears them */
 #define STQ 16u
-static struct { uint8_t on, trk, note, vel; uint32_t left; } stq[STQ];
+static uint8_t own_key;                     /* the note starting now is from the FM-1's own keys, not a controller (SPLIT) */
+static struct { uint8_t on, trk, note, vel, own; uint32_t left; } stq[STQ];
 static void strum_cancel(const track_t *t, uint32_t note, int all)
 {
     uint32_t i;
@@ -629,6 +638,10 @@ static void trk_note_off1(track_t *t, uint32_t note)
             uint32_t next = mono_pick(t);
             if (next) {                                 /* fall back to a held note, legato */
                 mono_play(t, next, t->v[0].vel, 0, t->p[P_GLIDE] != 0);
+            } else if (!arp_nosus && part_ctl[TUGBOAT_SYNTH ? ctl_part(t) : (uint32_t)(t - trk) % NPART].sus) {
+                for (i = 0; i < nv; i++)                /* (the pedal holds it, as the POLY ones below) */
+                    t->v[i].sus = t->v[i].gate;
+                return;
             } else {
                 for (i = 0; i < nv; i++)
                     if (t->v[i].gate) {
@@ -685,7 +698,7 @@ static void trk_all_off1(track_t *t)
 }
 
 /* Tugboat 0.3: the layer. Track 2's sound with track 1's (LAYER: every note on both; SPLIT: below SPLIT on track
- * 2, from it up on track 1), its octave OCT; what a note-on did is kept per note, so its note-off goes where it
+ * 2, from it up on track 1; the FM-1's own 27 keys are too few to split, they play track 1), its octave OCT; what a note-on did is kept per note, so its note-off goes where it
  * went whatever changed meanwhile (the mode, the split, the octave). Track 2 has no other way in: its sequencer and
  * arpeggiator never run, the keys, MIDI and track 1's sequencer and arpeggiator all come through here */
 #if TUGBOAT_SYNTH
@@ -696,6 +709,7 @@ static uint32_t layer_mode(void)
     int32_t m = trk[1].p[P_LYMODE];
     return m == LY_LAYER || m == LY_SPLIT || m == LY_MULTI ? (uint32_t)m : LY_OFF;
 }
+static int pads_on(void) { return PADS->p[P_PDMODE] == PD_ON && !mpe_mode && !mod_missing(PADS->eng_req); }
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t m, r = 1;
@@ -706,10 +720,12 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
     m = layer_mode();                                   /* (MULTI: the layer comes by its own channel only) */
     if (m == LY_LAYER)
         r = 3;
-    else if (m == LY_SPLIT)
+    else if (m == LY_SPLIT && !own_key)
         r = (int32_t)note >= trk[1].p[P_LYSPLIT] - 4 ? 1u : 2u;
     if (ly_route[note] & 2u)                            /* (the same note again: its layer note first let go) */
         trk_note_off1(&trk[1], ly_note[note]);
+    if ((ly_route[note] & 1u) && !(r & 1u))             /* (it was on the main sound: from the FM-1's own key) */
+        trk_note_off1(t, note);
     ly_route[note] = (uint8_t)r;
     if (r & 2u) {
         ly_note[note] = (uint8_t)clamp((int32_t)note + (trk[1].p[P_LYOCT] - 2) * 12, 0, 127);
@@ -780,6 +796,7 @@ static void trk_note_chord(track_t *t, const uint8_t *notes, uint32_t n, uint32_
     stq[q].trk = (uint8_t)(t - trk);
     stq[q].note = (uint8_t)notes[i];
     stq[q].vel = (uint8_t)vel;
+    stq[q].own = own_key;
     stq[q].left = rank * (uint32_t)(s < 0 ? -s : s) * (uint32_t)FS / 1000u;
     stq[q].on = 1;
 }
@@ -791,7 +808,9 @@ static void strum_block(uint32_t n)
         if (stq[i].on) {
             if (stq[i].left <= n) {
                 stq[i].on = 0;
+                own_key = stq[i].own;
                 trk_note_on(&trk[stq[i].trk % NTRK], stq[i].note, stq[i].vel);
+                own_key = 0;
             } else {
                 stq[i].left -= n;
             }
@@ -1001,6 +1020,25 @@ static void mx_load(const int16_t *p, mx_t *x)
     }
 }
 _Static_assert(MT_FX <= 32 && MT_NFX <= 32, "a bit per destination");
+/* the slots of track t as last read, and its macros that have routes (core.h mac_routed): read again when one of the 36
+ * values is another (a sound faded out plays with its own, fx.c mix_part) */
+static struct { int16_t a[18], b[18]; mx_t mx; uint32_t mac; uint8_t ok; } mx_had[NTRK];
+static uint32_t mx_get(const track_t *t, mx_t *x)
+{
+    const int16_t *a = &t->p[P_M1SRC], *b = &t->p[P_M7SRC];
+    uint32_t k, d = 0, i = (uint32_t)(t - trk) % NTRK;
+    int16_t *ha = mx_had[i].a, *hb = mx_had[i].b;
+    EACH4(k, 18u, { d |= (uint32_t)((a[k] ^ ha[k]) | (b[k] ^ hb[k])); })
+    if (d || !mx_had[i].ok) {
+        memcpy(ha, a, sizeof mx_had[i].a), memcpy(hb, b, sizeof mx_had[i].b);
+        mx_load(t->p, &mx_had[i].mx);
+        mx_had[i].mac = mac_routed(t->p);
+        mx_had[i].ok = 1;
+    }
+    memcpy(x, &mx_had[i].mx, sizeof *x);
+    return mx_had[i].mac;
+}
+_Static_assert(MX_SLOTS6 == 6u && MX_SLOTS == 12u, "mx_get: 6 slots of 3 values at P_M1SRC, 6 at P_M7SRC");
 /* what slot k gives, Q15: its source x AMT / 64; (26.1) after a NEXT also x that slot's source: AMT 63 from nothing (the
  * source at 0) to all of it, -64 the other way round, between them a part of it stays */
 static inline int32_t mx_val(const mx_t *x, const int32_t *sv, uint32_t k)
@@ -1218,7 +1256,38 @@ static void vrender(track_t *t, const engine_t *e, voice_t *v, int32_t *out, uin
         side[i] += ((x >> 4) * g) >> 11;               /* (>> 4 first: 32 bits) */
     })
 }
-static struct { track_t *t; const engine_t *e; uint32_t n, a, b; } vsj;
+/* the voices both cores render, from one list: whoever is free takes the next one (cpu1_next). The dearest of the last block
+ * first, so that the last ones are short and both cores end together: a note just struck takes up to four times one that
+ * rings, and with a fixed half each a chord made one core late while the other waited. One that cost next to nothing is a note
+ * still waiting for its hammer (eng_modal.c md_queue): its strike may come in this block, and be the dearest of all, so these go
+ * before the others (when it does not, they are out of the way at once). The sum is the same whoever does it */
+static uint16_t vs_cost[NVOICE];                    /* ticks, by voice */
+static uint8_t vs_ord[NVOICE];                      /* the list: places in vs_v */
+static uint8_t vs_did[NVOICE];                      /* what core 1 took (core 0 renders it again when core 1 is lost) */
+static volatile uint32_t vs_dn;
+static void vs_order(const track_t *t)
+{
+    uint32_t c[NVOICE], i, j, top = 0;
+    for (i = 0; i < vs_n; i++) {
+        c[i] = vs_cost[(uint32_t)(vs_v[i] - t->v) % NVOICE];
+        top = c[i] > top ? c[i] : top;
+    }
+    for (i = 0; i < vs_n; i++) {
+        uint32_t x = c[i];
+        x += x * 4u < top ? 65536u : 0u;
+        for (j = i; j && c[j - 1u] < x; j--)
+            c[j] = c[j - 1u], vs_ord[j] = vs_ord[j - 1u];
+        c[j] = x, vs_ord[j] = (uint8_t)i;
+    }
+}
+static void vs_one(uint32_t k, uint32_t core, track_t *t, const engine_t *e, int32_t *out, uint32_t n, int32_t *side)
+{
+    uint32_t t0 = cpu1_ticks(), d;
+    vrender(t, e, vs_v[k], out, n, &vs_m[k], vs_g0[k], vs_g1[k], side, vs_tmp[core]);
+    d = cpu1_ticks() - t0;
+    vs_cost[(uint32_t)(vs_v[k] - t->v) % NVOICE] = (uint16_t)(d > 65535u ? 65535u : d);
+}
+static struct { track_t *t; const engine_t *e; uint32_t n, count; } vsj;
 static uint32_t vs_jobs, vs_split;                  /* (console, tests: blocks handed over, voices rendered there) */
 static volatile uint8_t vs_rej;                     /* core 1 found its job wrong and rendered nothing */
 static int vs_ok(const track_t *t);
@@ -1228,10 +1297,10 @@ static int vs_ok(const track_t *t);
 static int vs_job_sane(void)
 {
     uint32_t i;
-    if ((uint32_t)(vsj.t - trk) >= NTRK || vsj.e != ENGINES[vsj.t->engine % NENGINES] || !vs_ok(vsj.t) || vsj.n > CTL || vsj.a > vsj.b || vsj.b > NVOICE)
+    if ((uint32_t)(vsj.t - trk) >= NTRK || vsj.e != ENGINES[vsj.t->engine % NENGINES] || !vs_ok(vsj.t) || vsj.n > CTL || vsj.count > NVOICE)
         return 0;
-    for (i = vsj.a; i < vsj.b; i++)
-        if ((uint32_t)(vs_v[i] - vsj.t->v) >= NVOICE)
+    for (i = 0; i < vsj.count; i++)
+        if (vs_ord[i] >= NVOICE || (uint32_t)(vs_v[vs_ord[i]] - vsj.t->v) >= NVOICE)
             return 0;
     return 1;
 }
@@ -1246,13 +1315,22 @@ static void vs_job(uint32_t arg)                    /* on core 1 */
         vs_rej = 1;
         return;
     }
+#if FELUCCA_BENCH
+    prof_c1 = fm1_ticks();
+#endif
     for (i = 0; i < vsj.n; i++)
         vs_buf[i] = vs_side1[i] = 0;
     vs_side1_on = 0;
-    for (i = vsj.a; i < vsj.b; i++) {
-        vs_side1_on |= vs_g0[i] || vs_g1[i];
-        vrender(vsj.t, vsj.e, vs_v[i], vs_buf, vsj.n, &vs_m[i], vs_g0[i], vs_g1[i], vs_side1, vs_tmp[1]);
+    while ((i = cpu1_next(1u)) < vsj.count) {
+        uint32_t k = vs_ord[i];
+        vs_did[vs_dn] = (uint8_t)k;
+        vs_dn = vs_dn + 1u;
+        vs_side1_on |= vs_g0[k] || vs_g1[k];
+        vs_one(k, 1u, vsj.t, vsj.e, vs_buf, vsj.n, vs_side1);
     }
+#if FELUCCA_BENCH
+    prof_c1 = fm1_ticks() - prof_c1;
+#endif
 }
 static int vs_ok(const track_t *t)                  /* its render may run on two cores at once, for two voices */
 {
@@ -1260,25 +1338,36 @@ static int vs_ok(const track_t *t)                  /* its render may run on two
 }
 static void vs_finish(track_t *t, const engine_t *e, int32_t *out, uint32_t n)
 {
-    uint32_t k, i, h = vs_n, handed = 0;
+    uint32_t k, i, handed = 0;
     if (vs_n >= 2u && n <= CTL && cpu1_units != 0) {
-        h = vs_n / 2u;                              /* core 1 the second half (the bigger one when odd: this core
-                                                     * also works out the modulation, the mix and the effects) */
-        vsj.t = t, vsj.e = e, vsj.n = n, vsj.a = h, vsj.b = vs_n;
+        vs_order(t);
+        vs_dn = 0;
+        cpu1_deal();
+        vsj.t = t, vsj.e = e, vsj.n = n, vsj.count = vs_n;
         handed = (uint32_t)cpu1_run(vs_job, 0);
-        if (!handed)
-            h = vs_n;
     }
-    for (k = 0; k < h; k++)
-        vrender(t, e, vs_v[k], out, n, &vs_m[k], vs_g0[k], vs_g1[k], part_side, vs_tmp[0]);
+    PROF(2);
+    if (handed)
+        while ((k = cpu1_next(0)) < vs_n)
+            vs_one(vs_ord[k], 0, t, e, out, n, part_side);
+    else
+        for (k = 0; k < vs_n; k++)
+            vrender(t, e, vs_v[k], out, n, &vs_m[k], vs_g0[k], vs_g1[k], part_side, vs_tmp[0]);
+    PROF(3);
     if (handed) {
         int late = cpu1_wait() < 0;
+        PROF(4);
+#if FELUCCA_BENCH
+        prof_r[prof_h & 63u][13] += (uint16_t)(prof_c1 / FM1_TICKS_PER_US);
+#endif
         if (!late && vs_rej)                        /* (#46) a job core 1 read wrong: held from now on */
             cpu1_drop();
         if (late || vs_rej) {                       /* late (held: cpu1.c) or handed back: its voices here */
             vs_rej = 0;
-            for (k = h; k < vs_n; k++)
-                vrender(t, e, vs_v[k], out, n, &vs_m[k], vs_g0[k], vs_g1[k], part_side, vs_tmp[0]);
+            for (k = 0; k < vs_dn && k < NVOICE; k++)
+                vs_one(vs_did[k], 0, t, e, out, n, part_side);
+            while ((k = cpu1_next(1u)) < vs_n)      /* (what nobody took: the host tests' fixed share) */
+                vs_one(vs_ord[k], 0, t, e, out, n, part_side);
         } else {
             for (i = 0; i < n; i++)
                 out[i] += vs_buf[i];
@@ -1286,7 +1375,7 @@ static void vs_finish(track_t *t, const engine_t *e, int32_t *out, uint32_t n)
                 for (i = 0; i < n; i++)
                     part_side[i] += vs_side1[i];
             vs_jobs++;
-            vs_split += vs_n - h;
+            vs_split += vs_dn;
         }
     }
     for (k = 0; k < vsl_n; k++) {                    /* the matrix's EDIT values: this voice's own, for its call */
@@ -1324,7 +1413,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     uint32_t pc = TUGBOAT_SYNTH ? ctl_part(t) : (uint32_t)(t - trk) % NPART;   /* (Tugboat: the layer plays part 1's
                                                          * controls; in MULTI its own) */
     int32_t bend = (uint32_t)(t - trk) < NPART ?
-                   (part_ctl[pc].bend * (midi_bend ? (int32_t)midi_bend :
+                   (part_ctl[pc].bend * (midi_bend == 25u ? 0 : midi_bend ? (int32_t)midi_bend :
                                          e == &ENG_HYBRID ? (int32_t)hy_cur[t - trk].bend : 2)) >> 3 : 0;
 #if TUGBOAT_SYNTH
     /* Tugboat 0.3: the mod wheel's and the aftertouch's destinations (P_MWDST, P_ATDST), velocity to the cutoff
@@ -1343,7 +1432,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
      * SPACE (fx.c: the reverb and delay sends, and SPREAD); SPREAD: the voices' gains from the last block's to this
      * one's */
     int32_t mac1 = clamp(t->p[P_MAC1], -64, 63), mac2 = clamp(t->p[P_MAC2], -64, 63), mac3 = clamp(t->p[P_MAC3], 0, 127);
-    int32_t spr = clamp(t->p[P_SPREAD] + clamp(t->p[P_MAC4], 0, 127) / 2, 0, 127), spr0 = t->spr;
+    uint32_t macr = mx_get(t, &mx);                     /* the matrix, and the macros with routes (26.1: they do only
+                                                         * those) */
+    int32_t spr = clamp(t->p[P_SPREAD] + (macr & 8u ? 0 : clamp(t->p[P_MAC4], 0, 127) / 2), 0, 127), spr0 = t->spr;
     int sided = (uint32_t)(t - trk) < NPART && (spr || spr0);
 #endif
     /* TUNE in cents: whole 1/16 semitones in the pitch, the rest as a fine factor (no dead zone) */
@@ -1360,8 +1451,29 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             part_side[i] = 0;
     t->spr = (int16_t)spr;
 #endif
-    for (i = 0; i < n; i++)
-        out[i] = 0;
+    memset(out, 0, n * sizeof *out);
+#if TUGBOAT_SYNTH
+    if (!mx.n && !fade) {                               /* (26.1) a silent part with no routes (usually two of the three): */
+        for (i = 0; i < NVOICE && !t->v[i].active && !(t->v[i].pend & VP_ON); i++)
+            ;                                           /* its LFOs run on, as below, and nothing else */
+        if (i == NVOICE) {
+            uint32_t old;
+            track_lfo_tick(t, (uint32_t)clamp(p[P_LRATE], 0, 127));
+            old = t->l2ph, t->l2ph += LFO_INC[clamp(p[P_L2RATE], 0, 127)];
+            if (t->l2ph < old)
+                t->l2rnd = (int16_t)(rng() >> 16);
+            old = t->l3ph, t->l3ph += LFO_INC[clamp(p[P_L3RATE], 0, 127)];
+            if (t->l3ph < old)
+                t->l3rnd = (int16_t)(rng() >> 16);
+            if (e->block)
+                e->block(t);
+            t->panmod = (int16_t)(t->panmod + clamp(-t->panmod, -4, 4));
+            if (t->mm_on)                               /* (a route just taken out: back to 0) */
+                memset(sv, 0, sizeof sv), mx_fx(t, &mx, sv);
+            return 0;
+        }
+    }
+#endif
     if (fade)                                           /* engine switch: the old engine, its own values */
         for (i = 0; i < 8u; i++) {
             pe_new[i] = t->p[P_E0 + i];
@@ -1370,16 +1482,16 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #if !TUGBOAT_SYNTH
     track_lfo_tick(t, (uint32_t)t->p[P_LRATE]);
 #else
-    mx_load(p, &mx);
-    for (i = 0; i < MS_NSRC; i++)
-        sv[i] = 0;
+    memset(sv, 0, sizeof sv);
     sv[MS_LFO1] = lfo;                                  /* (the part's sources; with FADE, as the LFO's routes) */
     sv[MS_MW] = part_ctl[pc].mw * 258;                  /* (on HYBRID too: its own matrix has them as well) */
     sv[MS_AT] = (int32_t)catr * 258;
+    sv[MS_BEND] = clamp(part_ctl[pc].bend, -32767, 32767);   /* (26.1: the wheel, whatever its range does) */
     for (i = 0; i < MSEQ_LANES; i++)                    /* (0.8) the MOD SEQ's lanes: the part's */
         sv[MS_SEQ1 + i] = t->ms_cur[i];
     sv[MS_MAC1] = mac1 * 512, sv[MS_MAC2] = mac2 * 512;
     sv[MS_MAC3] = mac3 * 258, sv[MS_MAC4] = clamp(p[P_MAC4], 0, 127) * 258;
+    mac1 = macr & 1u ? 0 : mac1, mac2 = macr & 2u ? 0 : mac2, mac3 = macr & 4u ? 0 : mac3;
     {   /* (26.1) LFO 1's rate moved by the part's sources (LFO 2 and 3 where they were) */
         int32_t r = 0;
         if (mx.dsts & (1u << MT_L1RATE)) {
@@ -1406,8 +1518,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         sv[MS_LFO3] = l3free;
     }
 #endif
+    PROF(12);
     if (e->block)                                       /* the engine's per-part work (DRAWBAR: bars, rotor) */
         e->block(t);
+    PROF(13);
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &t->v[i];
         vmod_t m;

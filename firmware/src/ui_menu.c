@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* SLOOP menu (HOME held), in sections as the pages are (2.4): SCREEN (COLOR, ZOOM), LIGHTS (LIGHTS, KEYS, NOTES),
- * AUDIO (LOWCUT, USB AUDIO, USB SERIAL), SYSTEM (HARDWARE CALIBRATION, ABOUT, FACTORY RESET). SELECT goes to the section
+ * AUDIO (SPEAKER EQ, USB AUDIO, USB SERIAL), SYSTEM (HARDWARE CALIBRATION, ABOUT, FACTORY RESET). SELECT goes to the section
  * before / after (stopping at the ends), KNOB 1..3 set the section's settings in order (the knob's colour marks
  * its row), PRESETS moves the cursor; OCT+ steps the cursor's setting round or opens it (CALIBRATION, ABOUT),
  * OCT- closes (from ABOUT: back to the section). */
@@ -14,14 +14,14 @@
 #if TUGBOAT_SYNTH                                  /* Tugboat 0.4: MPE (MIDI: OFF or the member channels' bend range) */
 enum { MI_COLOR, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_CLKOUT,
        MI_MPE, MI_BT, MI_FORGET, MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
-static const char *const MI_NAME[MI_COUNT] = {"COLOR", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
+static const char *const MI_NAME[MI_COUNT] = {"COLOR", "FAST KNOBS", "BUTTONS", "KEYS", "SHOW NOTES", "SPEAKER EQ",
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "CLOCK OUT",
-                                              "MPE (CH 2-16)", "BLUETOOTH", "BT DEVICES", "2ND CORE", "HARDWARE CALIBRATION",
+                                              "MPE", "BLUETOOTH", "BT DEVICES", "2ND CORE", "CALIBRATION",
                                               "ABOUT", "FACTORY RESET"};
 #else
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
        MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
-static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
+static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER EQ",
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT",
                                               "2ND CORE", "HARDWARE CALIBRATION", "ABOUT", "FACTORY RESET"};
 #endif
@@ -69,8 +69,13 @@ UI_SMALL static int mi_cpu1_have(void)                      /* the second core i
 static const char *const USB_RATE_NAME[3] = {"AUTO", "44.1 KHZ", "48 KHZ"};
 static const char *const LIGHTS_NAME[LIGHTS_N] = {"OFF", "LOW", "MID", "HIGH"};   /* every button lit, the labels readable */
 static const char *const KEYS_NAME[KEYS_N] = {"OFF", "C KEYS", "WHITE KEYS", "ALL KEYS"};      /* keys lit too, at the LIGHTS level */
+#if TUGBOAT_SYNTH                                  /* (26.1) as every page: the marks say which section, the foot what OCT does */
+#define MI_Y0 20
+#define MI_DY 23
+#else
 #define MI_Y0 26                                   /* the first row, under the section tabs */
 #define MI_DY 50                                   /* a row: the label, the value in large type */
+#endif
 
 UI_SMALL static uint32_t mi_sec(uint32_t i)                 /* the section of item i */
 {
@@ -80,6 +85,8 @@ UI_SMALL static uint32_t mi_sec(uint32_t i)                 /* the section of it
     return k;
 }
 UI_SMALL static uint32_t mi_row(uint32_t i) { return i - MS_FIRST[mi_sec(i)]; }   /* its row: KNOB 1 + row sets it */
+
+UI_SMALL static uint32_t mi_rows(void) { uint32_t k = mi_sec(ui.menu_sel % MI_COUNT); return MS_FIRST[k + 1u] - MS_FIRST[k]; }
 
 /* item i's value as shown, and its colour */
 UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
@@ -130,6 +137,101 @@ UI_SMALL static void update_screen(uint32_t step)
         lcd_fill(41 + i * 32u, 138, 30, 6, i < step ? RGB(255, 198, 24) : C_LINE);
 }
 
+#if TUGBOAT_SYNTH
+UI_SMALL static void km_num(int32_t x, int32_t y, uint32_t n, uint16_t c);           /* ui_keys.c */
+UI_SMALL static void km_keybed(int32_t y, uint32_t lit, uint32_t on, uint32_t layer);
+UI_SMALL static void mi_set(uint32_t i, int32_t s);
+/* (26.1) a section as a list: a line a setting, its value at the right, the one under the cursor lit; what it does, in words; the
+ * keybed: key 1.. is line 1.. */
+UI_SMALL static void mi_list(uint32_t sec)
+{
+    static const char *const HELP[MI_COUNT][2] = {
+        {"THE COLOURS OF THE SCREEN", ""}, {"TURN FASTER, GO FURTHER", ""},
+        {"LIGHT UNDER THE BUTTONS", ""}, {"WHICH KEYS ARE LIT TOO", "NEEDS BUTTONS ON"}, {"THE KEYS YOU PLAY LIGHT UP", ""},
+        {"BASS FOR THE SMALL SPEAKER", "OFF WITH A PLUG IN"}, {"MASTER: AS LOUD AS THE KNOB", "FULL: ALWAYS FULL LEVEL"},
+        {"FOR DEVELOPERS", ""}, {"AUTO SUITS NEARLY EVERY", "COMPUTER"},
+        {"SENDS THE TEMPO OVER USB", ""}, {"FOR MPE KEYBOARDS: HOW FAR", "A NOTE CAN BEND"},
+        {"MIDI WITHOUT A CABLE", ""}, {"FORGETS EVERY PAIRED DEVICE", ""},
+        {"SHARES THE SOUND'S WORK", "LEAVE IT ON"}, {"KNOBS AND KEYS, STEP BY STEP", ""}, {"VERSION AND LICENCE", ""},
+        {"ERASES SETTINGS AND SOUNDS", "ASKS FIRST"}};
+    uint32_t i, q, n = MS_FIRST[sec + 1u] - MS_FIRST[sec];
+    const char *h0 = HELP[ui.menu_sel % MI_COUNT][0], *h1 = HELP[ui.menu_sel % MI_COUNT][1];
+    char nm[16], cnt[20];
+    for (i = 0; i < n; i++) {
+        uint32_t it = MS_FIRST[sec] + i;
+        int32_t y = MI_Y0 + (int32_t)i * MI_DY, xr = 232, cur = it == ui.menu_sel, act = it >= MI_PANEL || it == MI_FORGET;
+        uint16_t vc, fg = cur ? C_BLACK : C_HI;
+        const char *v = mi_value(it, &vc), *note = 0;
+        if (cur)
+            cv_rr(0, y, 240, MI_DY - 2, C_HI);
+        km_num(i ? 6 : 8, y + 5, i + 1u, cur ? C_BLACK : C_DIM);
+        cv_text(20, y + 2, &FONT_S, MI_NAME[it], cur ? C_BLACK : C_GRAY);
+        if (act) {                                      /* opens something */
+            if (it == MI_FORGET && !bt_known())
+                v = "NONE";
+            else
+                for (q = 0; q < 5u; q++)
+                    cv_rect(xr - 5 + (int32_t)q, y + 6 + (int32_t)q, 1, 9 - 2 * (int32_t)q, fg);
+        }
+        if (v[0]) {
+            if (cur && !act)                            /* the knob goes both ways */
+                for (q = 0; q < 4u; q++)
+                    cv_rect(xr - 4 + (int32_t)q, y + 7 + (int32_t)q, 1, 7 - 2 * (int32_t)q, fg);
+            xr -= 8 + text_w(&FONT_S, v);
+            cv_text(xr, y + 2, &FONT_S, v, cur ? C_BLACK : vc);
+            if (cur && !act)
+                for (q = 0; q < 4u; q++)
+                    cv_rect(xr - 5 - (int32_t)q, y + 7 + (int32_t)q, 1, 7 - 2 * (int32_t)q, fg);
+        }
+        if (it == MI_COLOR)                             /* the palette's colours */
+            for (q = 0; q < 4u; q++)
+                cv_rr(xr - 66 + (int32_t)q * 13, y + 5, 11, 11, cur ? C_BLACK : pal[q]), cv_rect(xr - 65 + (int32_t)q * 13, y + 6, 9, 9, pal[q]);
+        if ((it == MI_SERIAL && usb_serial != usb_cdc_now()) || (it == MI_RATE && usb_rate != usb_rate_now()))
+            note = "WORKS AFTER A RESTART";
+        if (it == MI_CPU1 && !cpu1_off && !mi_cpu1_have())
+            note = "NOT RUNNING";
+        if (it == MI_BT && bt_cfg.on) {                 /* connected, the name to look for, or not started yet */
+            uint32_t st = bt_state();
+            bt_name(nm);
+            if (cur) {
+                h0 = st == BT_READY ? "CONNECTED" : st == BT_PAIR ? "NOW CONNECT TO" : st == BT_VISIBLE ? "TURN RIGHT TO PAIR" : st == BT_START ? "STARTING" : "NOT RUNNING";
+                h1 = st == BT_VISIBLE || st == BT_PAIR ? nm : st == BT_WAIT ? "TURN RIGHT: TRY AGAIN" : st == BT_START ? (song.playing ? "WHEN YOU STOP" : "RESTARTS THE FM-1") : "";
+                if (st == BT_PAIR) {                    /* .. and for how long */
+                    str_cpy(cnt, h0, sizeof cnt);
+                    str_cpy(cnt + str_len(cnt), " ", 2);
+                    fmt_int(cnt + str_len(cnt), (int32_t)bt_pair_s());
+                    h0 = cnt;
+                }
+            }
+        }
+        if (note && cur)
+            h1 = note;
+    }
+    cv_text(8, 118, &FONT_S, h0, C_WHITE);
+    cv_text(8, 134, &FONT_S, h1, C_GRAY);
+    km_keybed(156, (1u << n) - 1u, ui.menu_sel >= MS_FIRST[sec] ? 1u << (ui.menu_sel - MS_FIRST[sec]) : 0u, LY_COUNT);
+    for (i = 0; i < n; i++)
+        km_num((int32_t)i * 15 + (i ? 4 : 7), 184, i + 1u, C_BLACK);
+    cv_text(4, 203, &FONT_S, ui.menu_sel >= MI_PANEL || ui.menu_sel == MI_FORGET ? "OCT- BACK   OCT+ OPEN" : "OCT- BACK   OCT+ CHANGE", C_DIM);
+}
+/* one of the keys that are its lines: as the knob of that line, or OCT+ on it */
+UI_SMALL static void mi_keys(uint32_t sec, uint32_t n)
+{
+    while (lk_r != lk_w) {
+        uint32_t e = lk_q[lk_r % LKQ], i;
+        lk_r++;
+        if ((e >> 8) != KB_GRID || !((e >> 7) & 1u))
+            continue;
+        for (i = 0; i < n; i++)
+            if ((e & 31u) == key_of_white(i) && ui.menu == 1) {
+                uint32_t was = ui.menu_sel, it = MS_FIRST[sec] + i;
+                ui.menu_sel = (uint8_t)it;
+                if (was == it || !(it >= MI_PANEL || it == MI_FORGET))    /* (one that opens something: the first press only goes there) */
+                    mi_set(it, 0);
+            }
+    }
+}
+#endif
 UI_SMALL static void draw_menu(void)
 {
 #if TUGBOAT_SYNTH
@@ -145,14 +247,22 @@ UI_SMALL static void draw_menu(void)
                    knob_accel_off * 179424673u + usb_rate * 373587883u + cpu1_off * 674506111u + clk_out * 982451653u +
                    step_adv_off * 236887691u
 #if TUGBOAT_SYNTH
-                   + mpe_mode * 2654435761u + (bt_state() + bt_pair_s() * 8u + (song.playing != 0) * 1024u + (uint32_t)bt_known() * 2048u) * 15487469u
+                   + fm1_in.notes * 40503u + mpe_mode * 2654435761u + (bt_state() + bt_pair_s() * 8u + (song.playing != 0) * 1024u + (uint32_t)bt_known() * 2048u) * 15487469u
 #endif
         ;
-    if (!ui.force && sig == ui.menu_sig)
+    if (!ui.force && sig == ui.menu_sig) {
+#if TUGBOAT_SYNTH
+        gauge_tick();
+        frame_gauge();
+#endif
         return;
+    }
     ui.menu_sig = sig;
     if (ui.force)                                   /* head + rule + two bands cover rows 0..229 */
-        lcd_fill(0, H_HEAD + 1 + 124 + 95, 240, 240 - (H_HEAD + 1 + 124 + 95), C_BLACK);
+        scr_clear(0, H_HEAD, 240, 1), scr_clear(0, H_HEAD + 1 + 124 + 95, 240, 240 - (H_HEAD + 1 + 124 + 95));
+#if TUGBOAT_SYNTH
+    frame_head(ui.menu == 1 ? "" : "GLO", ui.menu == 2 ? "ABOUT" : ui.menu == 3 ? "RESET" : "GLO");
+#else
     cv_begin(240, H_HEAD, C_BLACK);
     cv_text(4, 1, &FONT_S, ui.menu == 2 ? "ABOUT" : ui.menu == 3 ? "FACTORY RESET" : "MENU", C_HI);
     if (ui.menu == 1) {                             /* the section and its number, as a page's "ENV DEST 2/2" */
@@ -165,7 +275,8 @@ UI_SMALL static void draw_menu(void)
         cv_text(236 - text_w(&FONT_S, t), 1, &FONT_S, t, C_GRAY);
     }
     cv_blit(0, Y_HEAD);
-    lcd_fill(0, H_HEAD, 240, 1, C_LINE);
+    scr_fill(0, H_HEAD, 240, 1, C_LINE);
+#endif
     for (pass = 0; pass < 2u; pass++) {             /* the canvas holds 124 rows: draw in two bands */
         cv_begin(240, pass ? 95u : 124u, C_BLACK);
         cv_oy = pass ? -124 : 0;
@@ -185,6 +296,7 @@ UI_SMALL static void draw_menu(void)
             for (i = 0; i < 4u; i++)
                 cv_text(120 - text_w(&FONT_S, T[i]) / 2, TY[i], &FONT_S, T[i], i ? C_GRAY : C_WHITE);
         } else {
+#if !TUGBOAT_SYNTH
             int32_t x = 2;
             for (i = 0; i < MS_COUNT; i++) {        /* the sections as tabs: this one lit (1.0: six, 4 apart: the
                                                      * last ends at 240) */
@@ -194,6 +306,10 @@ UI_SMALL static void draw_menu(void)
                 cv_text(x, 4, &FONT_S, MS_NAME[i], i == sec ? C_WHITE : C_DIM);
                 x += w + 4;
             }
+#endif
+#if TUGBOAT_SYNTH
+            mi_list(sec);
+#else
             for (i = MS_FIRST[sec]; i < MS_FIRST[sec + 1u]; i++) {
                 uint32_t r = i - MS_FIRST[sec];
                 int32_t y = MI_Y0 + (int32_t)r * MI_DY, xv;
@@ -210,10 +326,6 @@ UI_SMALL static void draw_menu(void)
                     xv = cv_text(14, y + 24, &FONT_S, v, cur && vc == C_HI ? C_WHITE : vc);
                 } else {
                     const char *t = "OCT+ OPENS";
-#if TUGBOAT_SYNTH
-                    if (i == MI_FORGET)
-                        t = bt_known() ? "OCT+ FORGETS ALL" : "NONE KNOWN";
-#endif
                     xv = cv_text(14, y + 24, &FONT_S, t, cur ? C_WHITE : C_DIM);
                 }
                 if (i == MI_COLOR) {                    /* the palette's colours */
@@ -225,24 +337,6 @@ UI_SMALL static void draw_menu(void)
                     cv_text(xv + 8, y + 30, &FONT_S, "RESTART", C_AMB);   /* (usb.c: at the next start) */
                 if (i == MI_RATE && usb_rate != usb_rate_now())
                     cv_text(xv + 8, y + 30, &FONT_S, "RESTART", C_AMB);
-#if TUGBOAT_SYNTH
-                if (i == MI_BT && bt_cfg.on) {          /* CONNECTED, the name to look for, or not started yet */
-                    char nm[16];
-                    uint32_t st = bt_state();
-                    bt_name(nm);
-                    cv_text(xv + 8, y + 30, &FONT_S, st == BT_READY ? "CONNECTED" : st == BT_VISIBLE || st == BT_PAIR ? nm : st == BT_START ? "STARTING" : "NOT RUNNING",
-                            st == BT_WAIT ? C_AMB : C_GRAY);
-                    if (st == BT_PAIR) {                /* what to do next, at the right of the label */
-                        str_cpy(nm, "CONNECT: ", sizeof nm);
-                        fmt_int(nm + str_len(nm), (int32_t)bt_pair_s());
-                        str_cpy(nm + str_len(nm), " S", 3);
-                    } else {
-                        str_cpy(nm, st == BT_VISIBLE ? "RIGHT: PAIR" : st == BT_WAIT ? "RIGHT: AGAIN" :
-                                    st != BT_START ? "" : song.playing ? "WHEN YOU STOP" : "RESTARTS", sizeof nm);
-                    }
-                    cv_text(236 - text_w(&FONT_S, nm), y, &FONT_S, nm, st == BT_VISIBLE ? C_GRAY : C_WHITE);
-                }
-#endif
                 if (i == MI_CPU1 && !cpu1_off && !mi_cpu1_have())
                     cv_text(xv + 8, y + 30, &FONT_S, "NOT RUNNING", C_AMB);   /* (cpu1.c) */
             }
@@ -250,10 +344,22 @@ UI_SMALL static void draw_menu(void)
                 cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, "SELECT SECTION  KNOB SETS", C_DIM);
                 cv_text(4, MI_Y0 + 3 * MI_DY + 22, &FONT_S, "OCT+ OK   OCT- CLOSE", C_DIM);   /* (rows .. 218) */
             }
+#endif
         }
         cv_oy = 0;
-        cv_blit(0, H_HEAD + 1 + pass * 124u);
+        if (!pass && ui.menu == 1 && TUGBOAT_SYNTH)
+            cv_blit_from(0, H_HEAD + 1, 16);         /* (the tabs' rows: below) */
+        else
+            cv_blit(0, H_HEAD + 1 + pass * 124u);
     }
+#if TUGBOAT_SYNTH
+    if (ui.menu == 1) {                             /* where SELECT is, as on every page (ui_frame.c) */
+        uint16_t ic[MS_COUNT];
+        for (i = 0; i < MS_COUNT; i++)
+            ic[i] = (uint16_t)tab_icon(MS_NAME[i]);
+        frame_tabs(MS_COUNT, sec, ic, sec == MS_MIDI ? "BT+MPE" : sec == MS_SYSTEM ? "SYSTEM" : MS_NAME[sec]);
+    }
+#endif
 }
 
 UI_SMALL static void enc_drop(void)                             /* knob turns nobody takes */
@@ -284,6 +390,7 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
     case MI_COLOR:                                     /* both ways round; OCT+ the next */
         settings.palette = (settings.palette + (s < 0 ? PAL_N - 1u : 1u)) % PAL_N;
         palette_set(settings.palette);
+        ui.force = 1;
         break;
 #if !TUGBOAT_SYNTH
     case MI_ZOOM:
@@ -333,6 +440,7 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
             mpe_mode--;
         else if (!s)
             mpe_mode = (uint8_t)((mpe_mode + 1u) % MPE_MODES);
+        part_let_go(1), part_let_go(2);
         mpe_reset();
         break;
     case MI_BT: {                                      /* OFF, ON, PAIR (a minute for a new device; the radio must run:
@@ -442,5 +550,9 @@ UI_SMALL static void menu_input(uint32_t pressed)
         }
     if (ok)
         mi_set(ui.menu_sel % MI_COUNT, 0);
+#if TUGBOAT_SYNTH
+    if (ui.menu == 1)
+        mi_keys(sec, n);
+#endif
     enc_drop();                                        /* swallow the rest while the menu is up */
 }

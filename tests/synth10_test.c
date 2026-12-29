@@ -216,7 +216,7 @@ static void t_matrix(void)
     *t = save, rng_state = rs;
     ok(zero, "MATRIX: slots 7..12 at AMT 0: bit for bit as no slot");
     ok(moved, "MATRIX: slots 7..12 move the sound (LFO 1 > PITCH)");
-    ok(MX_SLOTS == 12u && MS_NSRC == 20u && !strcmp(N_MSRC[MS_LFO3], "LFO3") && !strcmp(N_MSRC[MS_MAC4], "MAC4"),
+    ok(MX_SLOTS == 12u && MS_NSRC == 21u && !strcmp(N_MSRC[MS_BEND], "BEND") && !strcmp(N_MSRC[MS_LFO3], "LFO3") && !strcmp(N_MSRC[MS_MAC4], "MAC4"),
        "MATRIX: 12 slots; LFO 3 and MAC1..4 among the sources");
     {   /* a macro as a source: MAC3 > AMP, its level follows the knob */
         double lo, hi;
@@ -622,6 +622,7 @@ static void t_store(void)
             v[i] = (int16_t)(i >= P_E0 ? 40 + i : i < UP_E0V ? i * 3 : TP[i].min + (int32_t)(i * 7u) % (TP[i].max - TP[i].min + 1));
         for (k = 0; k < MX_SLOTS; k++)                  /* (the new sources, in slots 1..6 and 7..12) */
             v[mx_pid(k)] = (int16_t)(k % 2u ? MS_LFO3 + k % 5u : k % 3u);
+        v[P_ITYPE] = 13;                                /* (the one insert of before the slots: four bits; never a later effect) */
         memset(&r, 0, sizeof r);
         r.used = UP_USED, r.ver = UP_VER, r.name[0] = 'T';
         up_rec_set(&r, v);
@@ -681,9 +682,9 @@ static int has_page(const char *t, uint32_t id)
 static void t_pages(void)
 {
     ok(has_page("VOICE 2", P_SPREAD) && has_page("LFO 3", P_L3RATE) && has_page("LFO 3", P_L3MODE) &&
-       has_page("ENV 2", P_E2LOOP) && has_page("MACROS", P_MAC1) && has_page("MACROS", P_MAC4) &&
+       has_page("ENV DEST", P_E2LOOP) && has_page("MACROS", P_MAC1) && has_page("MACROS", P_MAC4) &&
        has_page("FX 1", G_FX1T),
-       "PAGES: VOICE 2 (SPREAD), LFO 3, MACROS; ALGORITHM: ENV 2 LOOP, FX 1's effect");
+       "PAGES: VOICE 2 (SPREAD), LFO 3, MACROS, ENV 2's LOOP; ALGORITHM: FX 1's effect");
     ok(!strcmp(TP[P_MAC1].label, "BRITE") && !strcmp(TP[P_MAC4].label, "SPACE") && !strcmp(GP[G_DMODE].label, "MODE") &&
        !strcmp(TP[P_SPREAD].label, "WIDTH"), "PAGES: the names (BRITE .. SPACE, SPRED, MODE)");
 }

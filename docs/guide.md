@@ -7,21 +7,23 @@ original firmware. The [website](https://tugboat-synth.github.io/tugboat-fm1/#co
 
 | To… | Do this |
 | --- | --- |
-| Pick a sound | Turn **PRESETS** |
-| Jump to pads, basses, leads… | On **HOME**, turn **ALGORITHM** |
-| Change the type of what you see (filter model, delay mode, arp mode…) | On its page, turn **ALGORITHM** |
-| Change the sound quickly | On the main screen (**HOME**), the four knobs play its key controls. **SELECT** puts the next four on them: the engine's others (the organ: its drawbars, a knob each), the envelope, the effects |
+| Pick a synth | Turn **ALGORITHM** |
+| Pick one of its sounds | Turn **PRESETS** |
+| Find a bass, a pad, a favourite | Turn **PRESETS** to open the list, then **SELECT** to choose how it is grouped: SYNTH, KIND or MINE. **ALGORITHM** goes to the next group, **PRESETS** to the next sound in it. The sound only changes when you turn **ALGORITHM** or **PRESETS** |
+| Pick the effect in a slot | On **FX** 1 to 4, turn **ALGORITHM** |
+| Change the sound quickly | On **HOME**, the four knobs change the most useful settings. Turn **SELECT** for the next four |
 | Change the tempo | Hold any button (**GLO**, say) and turn **SELECT** |
-| Put any value on a HOME knob | Turn the value on its page. Then hold **HOME** and turn the knob it should be on to the right. To the left: the engine's own again |
+| Put any value on a HOME knob | Turn the setting on its page, then hold **HOME** and turn the knob you want it on to the right. Turn it left to reset the knob |
 | Open a menu | Tap its button (FX, EDIT, ENV, LFO, SEL, ARP, SEQ, GLO, SAVE) |
 | Next page of a menu | Tap the same button again, or turn **SELECT** |
-| Go straight to a page | Hold the button and press a white key: the screen shows them |
-| Undo | Hold a button and press **OCT−**; **OCT+** is redo |
+| Go straight to a page | Hold the button and press a white key. The screen shows which is which |
+| Undo | Hold a button and press **OCT−**. Press **OCT+** to redo |
 | Change a value | The four knobs change the four values on the screen |
-| Keep a sound | **SAVE** → USER. A favourite: hold **SAVE**, press an empty white key |
-| Change octave | **OCT−** / **OCT+** (both together: back to the middle). Under a TUNING of 2..26 notes a period (SLENDRO, PELOG, 19 and 24-EDO, a USER scale) they move that many notes. |
+| Keep a sound | **SAVE**, then USER. To make it a favourite, hold **SAVE** and press an empty white key |
+| See the volume and the output | Look at the top right: output level left and right, volume, notes playing and processor load |
+| Change octave | **OCT−** and **OCT+**. Press both to reset. With a tuning of 2 to 26 notes per period, they move by that many notes |
 | See what every button does | Hold **HOME** for the map |
-| System settings | Hold **GLO** and press white key 7 to 11, or the last line of the map |
+| System settings | Hold **GLO** and press white key 7 to 11. **KNOB 1-4** change the lines, **SELECT** goes to the next section |
 
 What you play is saved automatically and comes back after a power cycle.
 
@@ -29,11 +31,11 @@ What you play is saved automatically and comes back after a power cycle.
 
 | Control | Tap / turn | Hold |
 | --- | --- | --- |
-| **SELECT** | Next / previous page; on HOME: the next four values | With any button held: the tempo |
-| **ALGORITHM** | The type of what the page shows; on HOME: another kind of sound | |
-| **PRESETS** | The next sound, from any page | |
-| **KNOB 1–4** | The four values on the screen | |
-| **HOME** | The main screen; again: the big scope | The map of every button |
+| **SELECT** | Next or previous page. On HOME, the next four settings. In the sound list, how sounds are grouped | With any button held, sets the tempo |
+| **ALGORITHM** | Next synth or group of sounds. On FX, it chooses the effect, layout or filter |  |
+| **PRESETS** | Next sound |  |
+| **KNOB 1–4** | The four settings on the screen |  |
+| **HOME** | Main screen | Shows what every button does |
 | **FX** **EDIT** **ENV** **LFO** | Its pages | Its pages on the keys |
 | **GLO** | Tempo, master, tuning, MIDI, system | Its pages, the settings, tap tempo (key 12) |
 | **SEL** | Scale and chord pages | The root on the keys |
@@ -52,20 +54,22 @@ Every button works the same way:
   else you are back where you were. Tap **HOME** too and the keys stay a menu until you press another button.
 - With any of them held, **OCT−** is undo and **OCT+** redo.
 
+Under the four values is one picture of all of them: the synth's own, or the effect as a machine and what it does to the sound. What you turn is white.
+
 Hold **HOME** for the map: all of this on the FM-1's own screen. Press a button there to see what it does.
 
 <!--MENU MAP-->
 | Button | Tap: its pages, in order | Held + a white key |
 | --- | --- | --- |
 | **FX** | FX › FX 1 › FX 2 › FX 3 › FX 4 › FX MODE › FX MORE › FILTER | 1 FX, 2 FX 1, 3 FX 2, 4 FX 3, 5 FX 4, 6 FX MODE, 7 FX MORE, 8 FILTER |
-| **SEL** | SEL › SEL 2 | Any key is the root. |
+| **SEL** | SCALE › CHORD | Press a key to choose the root note. |
 | **ENV** | ENV › ENV DEST › ENV 2 | 1 ENV, 2 ENV DEST, 3 ENV 2 |
-| **LFO** | LFO › LFO DEST › MOD › LFO 2 › LFO 3 › MATRIX › MOD SEQ › MOD SEQ 2 | 1 LFO, 2 LFO DEST, 3 MOD, 4 LFO 2, 5 LFO 3, 6 MATRIX, 7 MOD SEQ, 8 MOD SEQ 2 |
-| **EDIT** | EDIT 1 › EDIT 2 › ENGINE › VOICE › VOICE 2 › MIX › MACROS › LAYER › LAYER 2 › MORPH › RANDOM › UNDO. FMX sounds: OP, OP 2, OP ENV, ROUTE, FMX, STORE | 1 EDIT 1, 2 EDIT 2, 3 ENGINE, 4 VOICE, 5 VOICE 2, 6 MIX, 7 MACROS, 8 LAYER, 9 LAYER 2, 10 MORPH, 11 RANDOM, 12 UNDO. The black keys do what is printed on them: OP1 to OP6 an FMX sound's operators, PIT its pitch, GLO its level and pan, MONO and POLY the voices. |
-| **GLO** | GLOBAL › EQ+COMP › MASTER › TUNING › SYSTEM › MIDI › MIDI 2 | 1 GLOBAL, 2 EQ+COMP, 3 MASTER, 4 TUNING, 5 SYSTEM, 6 MIDI, 7 MIDI 2, 8 LIGHTS, 9 AUDIO, 10 BT+MPE, 11 ABOUT, 12 TAP |
-| **SAVE** | PRESETS › USER › TOOLS | The 16 white keys are 16 favourites. An empty one keeps the sound you have now. |
+| **LFO** | LFO › LFO DEST › LFO 2 › LFO 3 › TOUCH › MATRIX › MOD SEQ › MOD SEQ 2 | 1 LFO, 2 LFO DEST, 3 LFO 2, 4 LFO 3, 5 TOUCH, 6 MATRIX, 7 MOD SEQ, 8 MOD SEQ 2 |
+| **EDIT** | EDIT 1 › EDIT 2 › SYNTH › VOICE › VOICE 2 › MACROS › LAYER › LAYER 2 › PADS › MORPH › RANDOM › UNDO. FMX sounds: OP, OP 2, OP ENV, ROUTE, FMX, STORE | 1 EDIT 1, 2 EDIT 2, 3 SYNTH, 4 VOICE, 5 VOICE 2, 6 MACROS, 7 LAYER, 8 LAYER 2, 9 PADS, 10 MORPH, 11 RANDOM, 12 UNDO. The black keys are shortcuts for what is printed on them. OP1 to OP6 are the operators of FMX sounds, PIT is pitch, GLO is synth, level and pan, MONO and POLY are the voices. |
+| **GLO** | TEMPO › EQ+COMP › MASTER › TUNING › MIDI › MIDI 2 | 1 TEMPO, 2 EQ+COMP, 3 MASTER, 4 TUNING, 5 MIDI, 6 MIDI 2, 7 SCREEN, 8 LIGHTS, 9 AUDIO, 10 BT+MPE, 11 SYSTEM, 12 TAP |
+| **SAVE** | PRESETS › USER › CLEAR | The 16 white keys are your favourites. Press an empty one to save the current sound there. |
 | **ARP** | ARP › ARP 2 › SPICE | 1 OFF, 2 UP, 3 DN, 4 UPDN, 5 RND, 6 ORD, 7 REPEAT, 8 DNUP, 9 UP+8, 10 CONV, 11 DIVG, 12 PINKY, 13 THUMB, 14 WALK, 15 CHORD, 16 TURNG |
-| **SEQ** | LOOP | OCT− takes the last layer off, OCT+ brings it back. |
+| **SEQ** | LOOP | OCT− removes the last layer, OCT+ brings it back. |
 <!--MENU MAP END-->
 
 ## The looper
@@ -87,12 +91,12 @@ It works like a loop pedal. It keeps the notes, not the sound: change the sound 
 
 ## Chords
 
-**SEL**, KNOB 4 **CHORD**:
+**SEL**, page **CHORD**, KNOB 1:
 
 - **TRIAD** to **POWER**: the white keys play the chords of the key you chose. Black keys change them while held.
 - **BUILD**: the seven lowest keys pick the kind, every other key is a root. White: MAJ, MIN, SUS, DIM. Black: 7, M7, 9 (7 and M7
   together: the 6th). With none held, a key plays its plain note. The roots can come from a MIDI keyboard too.
-- **SEL 2**: STRUM spreads the notes, VLEAD keeps each chord near the last one.
+- **STRUM** and **VLEAD**: STRUM spreads the notes, VLEAD keeps each chord near the last one.
 
 ## HYBRID, the flagship engine
 
@@ -122,10 +126,10 @@ there, then use PAIR again. One device at a time. FACTORY RESET makes the FM-1 f
 
 [Open it](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/) in Chrome or Edge, press **Connect**. Tabs:
 Synth, Envelopes, Modulation, Scale and chords, Arpeggiator, Effects, Settings (also the screen's colours: the five themes, and CUSTOM,
-your own), Backup, Modules. The small label on a tab is the FM-1's button for the same thing.
+your own, and the backup), Controllers, Install, Modules. The small label on a tab is the FM-1's button for the same thing.
 
-**The sound** is in the title bar, on every page. A click on its name opens all sounds of all synths, yours too: by kind (bass, keys, pads...),
-synth or name, or type to search. ‹ and › step through that list as you left it. Next to it: undo, redo, compare with the sound as it was loaded, and under
+**The sound** is in the title bar, on every page. A click on its name opens all sounds of all synths, yours too: by kind (keys, pads, bass...),
+synth or name, or type to search. **Live set** is 16 classics to start from; they are also the FM-1's favourites (hold **SAVE**) until you put your own there. ‹ and › step through that list as you left it. Next to it: undo, redo, compare with the sound as it was loaded, and under
 **…** randomize, two versions to morph between, and what changed. **My sounds** are
 your own: kept on this computer, or in the FM-1's user slots.
 
@@ -133,9 +137,16 @@ your own: kept on this computer, or in the FM-1's user slots.
 its joystick, Juno with sliders). Hybrid analog, Free-routed FM and Six-operator FM have their whole patch below: every change plays at once.
 Store it or export it to keep it. The Wavetable synth has your own wavetables at the bottom.
 
-**Add or remove** (at the top of the Synth and Effects pages) chooses which synths and effects are on the FM-1. Nothing changes until **Apply**.
-Eight synths and most effects are part of the firmware: they go and come back at once, but free no memory. The others are modules: they take
-memory, and the FM-1 restarts. One synth always stays. After a firmware update the editor puts your modules back, made for the new version,
+**Sets** (its own page in the editor) swap what is on the FM-1 for an occasion: Live band, Church, Synth live, House and techno, Dubstep,
+Hip-hop and lo-fi, Ambient and film, Rock and funk, Acoustic. A set brings its synths, its effects and 16 sounds for SAVE + key. Live band is the
+most versatile one: a new FM-1 comes with it, and it leaves room to add more. **Switch** first shows what comes and
+goes, then saves a backup of your sounds and settings and changes the FM-1; it restarts by itself. Under **Backups**, **Go back** undoes a switch.
+**Save what is on it now** makes a set of your own, with its sounds and settings inside; **File** saves it to the computer. Sets and backups are
+kept in this browser or app only.
+
+**Add or remove** (under the synths and the effects) chooses which synths and effects are on the FM-1. Nothing changes until **Apply**.
+Eight synths and 21 effects are part of the firmware: they go and come back at once, but free no memory. The others are modules: they take
+memory, and the FM-1 restarts. A new FM-1 comes with all of them. One synth always stays. After a firmware update the editor puts your modules back, made for the new version,
 when you connect.
 
 **Effects**: a sound has four effects. This page says what goes where:
@@ -156,8 +167,9 @@ picks the layout on the first page, and the effect on FX 1 to FX 4. An empty slo
 Turn a knob by dragging it up or down, with Shift for small steps; a double click puts it back.
 
 **HOME**: the bar at the top has the four knobs of the FM-1's main screen. Drag the name of any value onto one, or press
-**Map** and click the value. Every engine has its own four; ↺ brings back the ones it came with. A **macro** works the same way
-and can move several values: each becomes a route in the matrix.
+**Map** and click the value. Every engine has its own four; ↺ brings back the ones it came with. **+** puts more values
+on the same knob: it moves them all, each as far as you say (the number beside Map opens the list). On the FM-1: turn a value, then hold HOME
+and turn the knob, or move a controller's wheel, to put it there.
 
 **Settings** has the master (equalizer, DJ filter, compressor, lo-fi: each drawn as it works), the tempo, MIDI, Bluetooth (**Pair a new device**, over the cable), the tuning and the colours of the screen.
 
@@ -171,7 +183,7 @@ the arrows choose and turn a knob. **Keys** shows them on the FM-1. What you cha
 
 ## More voices
 
-8 voices by default. A 12 or 16 voice build uses both processor cores: `NVOICE=12 ./build.sh`. GLO → SYSTEM shows the
+8 voices by default. A 12 or 16 voice build uses both processor cores: `NVOICE=12 ./build.sh`. GLO → MASTER shows the
 CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold GLO, press white key 11 (ABOUT) → 2ND CORE OFF.
 
 ## Troubleshooting
@@ -182,14 +194,14 @@ CPU load (CPU, LATE, PEAK). If a unit misbehaves on two cores: hold GLO, press w
 - **The FM-1 won't start**: hold OCT− while switching on for USB rescue. If that fails too, recovery needs
   [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter).
 - **No sound**: turn up the volume knob, then pick another sound: a sound load (and every power-on) undoes a level
-  turned to 0 (EDIT → MIX → LEVEL, or CC 7 from a controller). GLO → MIDI → LOCAL must be ON. Still nothing: a factory
+  turned to 0 (EDIT → SYNTH → LEVEL, or CC 7 from a controller). GLO → MIDI → LOCAL must be ON. Still nothing: a factory
   reset.
 - **Factory reset**: hold GLO, press white key 11 (ABOUT) → FACTORY RESET, OCT+, then OCT+ again to confirm (OCT− cancels). It erases your
   settings, loop, user presets and FM6 patch bank, then restarts. Your samples, wavetables and the hardware
-  calibration stay. Back up first in the editor's Backup tab.
+  calibration stay. Back up first in the editor: Settings, Backup.
 - **A crash screen (FELUCCA CRASH)**: it stays 10 seconds. Take a photo and
   [report it](https://github.com/tugboat-synth/tugboat-fm1/issues).
-- **Crackle or noise**: tell us the sound, whether it stops with the effects off (FX → FX MODE: all four BYPASS), and what GLO → SYSTEM
+- **Crackle or noise**: tell us the sound, whether it stops with the effects off (FX → FX MODE: all four BYPASS), and what GLO → MASTER
   shows (LATE climbing means the CPU is overloaded).
 
 ## Going back

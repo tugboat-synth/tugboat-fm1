@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 30" width="1500" height="90" role="img" aria-label="The FM-1's pages">
+  <!-- The small pictures at the top left of the FM-1's screen, one a button's pages, in the mark's colours. Each is 48 x 30, every 50, and is
+       drawn at half that: bold shapes only. Filled shapes as in mark.svg. tools/gen_logo.py: VG_PAGE, in the order of PAGES there. -->
+  <g id="ENV">
+    <rect x="21" y="1" width="3" height="22" fill="#F4F4F6"/>
+    <path d="M19 3 V21 H4 Q15 14 19 3 Z" fill="#FFC618"/>
+    <path d="M26 3 Q30 11 36 12 Q41 14 44 21 H26 Z" fill="#FF621A"/>
+    <path d="M3 24 H45 Q42 30 36 30 H12 Q6 30 3 24 Z" fill="#F4F4F6"/>
+  </g>
+  <g id="LFO">
+    <path d="M51 17 Q57 2 65 6 Q72 9 74 17 Q76 23 81 23 Q87 23 90 13 L97 15 Q92 30 81 30 Q71 30 67 19 Q65 13 62 13 Q59 13 56 20 Z" fill="#287CFF"/>
+    <path d="M51 17 Q57 2 65 6 Q72 9 74 17 L70 18 Q67 9 63 9 Q58 9 56 20 Z" fill="#F4F4F6"/>
+  </g>
+  <g id="FX">
+    <rect x="109" y="1" width="30" height="28" rx="4" fill="#FFC618"/>
+    <rect x="109" y="17" width="30" height="12" rx="4" fill="#DB9200"/>
+    <circle cx="117" cy="9" r="4.6" fill="#000"/>
+    <circle cx="131" cy="9" r="4.6" fill="#000"/>
+    <circle cx="124" cy="22" r="4.8" fill="#F4F4F6"/>
+  </g>
+  <g id="SEL">
+    <rect x="152" y="3" width="13" height="25" rx="2" fill="#F4F4F6"/>
+    <rect x="167" y="3" width="13" height="25" rx="2" fill="#FFC618"/>
+    <rect x="182" y="3" width="13" height="25" rx="2" fill="#F4F4F6"/>
+    <rect x="161" y="1" width="10" height="17" rx="1" fill="#000"/>
+    <rect x="176" y="1" width="10" height="17" rx="1" fill="#000"/>
+    <rect x="163" y="3" width="6" height="13" fill="#FF621A"/>
+    <rect x="178" y="3" width="6" height="13" fill="#FF621A"/>
+  </g>
+  <g id="EDIT">
+    <rect x="203" y="3" width="42" height="24" rx="3" fill="#FFC618"/>
+    <path d="M203 21 H245 V24 Q245 27 242 27 H206 Q203 27 203 24 Z" fill="#DB9200"/>
+    <circle cx="211" cy="12" r="5.2" fill="#000"/>
+    <circle cx="224" cy="12" r="5.2" fill="#000"/>
+    <circle cx="237" cy="12" r="5.2" fill="#000"/>
+    <rect x="209.8" y="7" width="2.6" height="6" fill="#F4F4F6"/>
+    <rect x="222.8" y="7" width="2.6" height="6" fill="#F4F4F6"/>
+    <rect x="235.8" y="7" width="2.6" height="6" fill="#F4F4F6"/>
+  </g>
+  <g id="GLO">
+    <path d="M272.4 0 H275.6 V30 H272.4 Z M259 13.4 H289 V16.6 H259 Z" fill="#F4F4F6"/>
+    <path d="M262.3 5.6 L264.6 3.3 L285.7 24.4 L283.4 26.7 Z M283.4 3.3 L285.7 5.6 L264.6 26.7 L262.3 24.4 Z" fill="#F4F4F6"/>
+    <circle cx="274" cy="15" r="11" fill="#FFC618"/>
+    <circle cx="274" cy="15" r="7" fill="#000"/>
+    <path d="M272.6 7 H275.4 V23 H272.6 Z M266 13.6 H282 V16.4 H266 Z" fill="#FFC618"/>
+    <circle cx="274" cy="15" r="3.4" fill="#FF621A"/>
+  </g>
+  <g id="SAVE">
+    <rect x="308" y="2" width="32" height="27" rx="2" fill="#DB9200"/>
+    <path d="M312 6 H336 V12 H312 Z M312 14 H336 V19 H312 Z M312 21 H336 V25 H312 Z" fill="#FFC618"/>
+    <path d="M311 6 L316 5 L337 25 L332 26 Z" fill="#F4F4F6"/>
+  </g>
+  <g id="ARP">
+    <rect x="354" y="21" width="9" height="8" rx="1" fill="#287CFF"/>
+    <rect x="365" y="15" width="9" height="14" rx="1" fill="#F4F4F6"/>
+    <rect x="376" y="8" width="9" height="21" rx="1" fill="#FFC618"/>
+    <rect x="387" y="1" width="9" height="28" rx="1" fill="#FF621A"/>
+  </g>
+  <g id="LOOP">
+    <circle cx="424" cy="15" r="15" fill="#FF621A"/>
+    <path d="M420 0 H428 V30 H420 Z M409 11 H439 V19 H409 Z" fill="#F4F4F6"/>
+    <circle cx="424" cy="15" r="7" fill="#000"/>
+  </g>
+</svg>

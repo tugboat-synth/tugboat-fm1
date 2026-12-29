@@ -11,7 +11,10 @@
 #define CV_MAX (240u * 124u)
 static uint16_t cv_px[CV_MAX];
 static uint32_t cv_w, cv_h;
-static int32_t cv_oy;
+static int32_t cv_by, cv_oy, cv_ox, cv_x0, cv_x1 = 240;
+#define VG_HOST
+#define FT0
+#define FT1(i)
 static inline uint16_t swap16(uint32_t c) { return (uint16_t)(((c >> 8) & 0xFFu) | ((c & 0xFFu) << 8)); }
 #include "../firmware/src/vg.c"
 

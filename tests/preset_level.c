@@ -14,6 +14,24 @@ enum { R_BASS, R_HELD, R_COMP, R_MELODY, R_ONE };
 static int has(const char *n, const char *w) { return strstr(n, w) != 0; }
 static int role_of(const char *n)
 {
+    static const struct { const char *n; uint8_t r; } BY[] = {        /* (26.1: names that say something else) */
+        {"MINI FAT", R_BASS}, {"GROWL", R_BASS}, {"WORSHIP BASS", R_BASS}, {"FM SOLID", R_BASS}, {"DX SOLID", R_BASS},
+        {"FM GROWL", R_BASS}, {"DEEP GROWL", R_BASS}, {"SQUELCH", R_BASS}, {"DEEP 303", R_BASS}, {"RUBBER BASS", R_BASS}, {"NIGHT DRIVE", R_BASS}, {"MOOG FUNK", R_BASS}, {"SLOW GROWL", R_BASS}, {"DEEP GROWL", R_BASS}, {"DX SOLID", R_BASS}, {"NEW WAVE", R_BASS}, {"DEEP HOUSE", R_BASS}, {"FANFARE", R_COMP}, {"ROCK GUITAR", R_COMP}, {"FILM BRAAM", R_ONE}, {"CHURCH PIANO", R_COMP}, {"SPACE SOLINA", R_HELD}, {"CRYSTAL PAD", R_HELD},
+        {"GRAND PIANO", R_COMP}, {"UPRIGHT", R_COMP}, {"HONKY TONK", R_COMP}, {"STAGE 80", R_COMP}, {"BRIGHT GRAND", R_COMP},
+        {"SUITCASE", R_COMP}, {"DX E.PIANO", R_COMP}, {"DX E.PIANO 2", R_COMP}, {"DX REED EP", R_COMP}, {"SOFT EP", R_COMP},
+        {"WORSHIP EP", R_COMP}, {"FUNKY WAH", R_COMP}, {"HARPSICHORD", R_COMP}, {"HARPSI 8+4", R_COMP}, {"LUTE", R_COMP},
+        {"SOLINA", R_HELD}, {"VIOLINS", R_HELD}, {"CELLOS", R_HELD}, {"DARK ENS", R_HELD}, {"SOFT FLUTES", R_HELD}, {"CELESTE", R_HELD},
+        {"TRUMPET STOP", R_HELD}, {"PEDAL 16", R_BASS}, {"TREMULANT", R_HELD}, {"HARMONIUM", R_HELD}, {"CHAPEL", R_HELD}, {"DX ORGAN 2", R_HELD},
+        {"TAPE CELLO", R_HELD}, {"WORN TAPE", R_HELD}, {"FANTASY", R_HELD}, {"SOUNDTRACK", R_HELD}, {"NOTCH SWEEP", R_HELD}, {"CHARIOTS", R_HELD},
+        {"VECTOR SWEEP", R_HELD}, {"WT SWEEP", R_HELD}, {"HARMONICS", R_HELD}, {"SAW ENSEMBLE", R_HELD}, {"SAMPLE CHOIR", R_HELD},
+        {"FAT STAB", R_COMP}, {"STR STAB", R_COMP}, {"BIG DROP", R_COMP}, {"80S HITS", R_COMP},
+        {"NOISE RISER", R_HELD}, {"VOX HUMANA", R_HELD}, {"PIZZ CHOIR", R_MELODY}, {"SPACE SOLINA", R_HELD}, {"GLASS VOICES", R_HELD}, {"UNIVERSE", R_HELD}, {"TUTTI ORGAN", R_HELD},
+        {"PALE ORGAN", R_HELD}, {"COMBO ORGAN", R_COMP}, {"PHASE RHODES", R_COMP}, {"FANFARE", R_COMP}, {"ORCH HIT", R_COMP}, {"TEAROUT", R_BASS}, {"MOOG FUNK", R_BASS},
+        {"DISCO MOTOR", R_BASS}, {"GROWL SWEEP", R_BASS}, {"WIDE REESE", R_BASS}, {"WHOOSH", R_HELD}, {"HARP", R_MELODY}, {"STRUM", R_MELODY}, {"STR PLUCK", R_MELODY}};
+    uint32_t i;
+    for (i = 0; i < NELEM(BY); i++)
+        if (!strcmp(n, BY[i].n))
+            return BY[i].r;
     if (has(n, "BASS") || has(n, "808") || has(n, "TAURUS") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM"))
         return R_BASS;
     if (has(n, "PAD") || has(n, "STR") || has(n, "CHOIR") || has(n, "OOH") || has(n, "ORGAN") || has(n, "ORGN") || has(n, "GOSPEL") ||

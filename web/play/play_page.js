@@ -15,7 +15,7 @@ async function makePlay(cv, say, keysAt) {
   const access = { inputs: new Map([[input.id, input]]), outputs: new Map([[output.id, output]]), onstatechange: null };
 
   /* ---- the sound: from the first press on (browsers allow none before) ---- */
-  let ctx = null, gain = null, volume = .7;
+  let ctx = null, gain = null, tap = null, volume = .7;
   async function sound() {
     if (ctx) { if (ctx.state !== "running") ctx.resume(); return; }
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* as it is */ }   /* (iPhone: not muted by the ring switch) */
@@ -35,6 +35,7 @@ async function makePlay(cv, say, keysAt) {
     await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
     const node = new AudioWorkletNode(ctx, "fm1", { numberOfInputs: 0, outputChannelCount: [2] }), ch = new MessageChannel();
     gain = ctx.createGain(); gain.gain.value = volume * volume; node.connect(gain).connect(ctx.destination);
+    tap = ctx.createAnalyser(); tap.fftSize = 4096; tap.smoothingTimeConstant = .6; node.connect(tap);   /* (the editor's scope) */
     node.port.postMessage(ch.port1, [ch.port1]); w.postMessage({ audio: ch.port2 }, [ch.port2]);
   }
 
@@ -202,7 +203,7 @@ async function makePlay(cv, say, keysAt) {
   addEventListener("pointerdown", () => { if (ctx && live) sound(); });
   addEventListener("pointerup", () => { if (ctx && live) sound(); });      /* (Safari on a touch screen: a finger going down is no leave to play, going up is) */
   new ResizeObserver(() => requestAnimationFrame(() => { if (cv.parentElement.clientWidth !== W) size(); })).observe(cv.parentElement); addEventListener("resize", size);
-  return { access, power, press(n) { st.demo = n ? bit(n) : 0; if (n) fm1.touch(n); kick(); }, flash: () => w.postMessage({ flash: true }), onBoot(f) { bootSays = f; }, over, labels,
+  return { access, power, tap: () => (live && ctx && ctx.state === "running" ? tap : null), press(n) { st.demo = n ? bit(n) : 0; if (n) fm1.touch(n); kick(); }, flash: () => w.postMessage({ flash: true }), onBoot(f) { bootSays = f; }, over, labels,
     size(b) { big = b; size(); },
     run(on) {                                          /* off: it stands still, silent, and goes on from there */
       live = on; if (!on) letGo(); w.postMessage({ pause: !on });

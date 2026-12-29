@@ -536,7 +536,7 @@ static void t_patches(void)
         setup(0);
         trk[0].p[P_E3] = 0;
         run_blocks(1);
-        check("PTCH 0 loads TUGBOAT", !memcmp(&hy_cur[0], &HY_FACTORY[0], sizeof(hy_patch_t)));
+        check("PTCH 0 loads VINTAGE", !memcmp(&hy_cur[0], &HY_FACTORY[0], sizeof(hy_patch_t)));
         hy_set_patch(0, &p);
         run_blocks(1);
         check("the editor's patch is played from the next block", hy_cur[0].level == 77 && hy_cur[0].osc[0].type == HO_SINE);
@@ -581,14 +581,14 @@ static void t_patches(void)
                  HY_VOICE_MAX * 2);
         check(what, !fails);
     }
-    {   /* UNISON on TUGBOAT */
+    {   /* UNISON on VINTAGE */
         setup(0);
         trk[0].p[P_E3] = 0;
         trk[0].p[P_VOICE] = V_UNISON;
         trk[0].p[P_DETUNE] = 40;
         run_blocks(1);
         render(48, 127, Y, N1 / 2, N1 / 4);
-        snprintf(what, sizeof what, "UNISON on TUGBOAT (8 voices on a note): no wrap-around (peak %.0f)", peak(Y, 0, N1 / 2));
+        snprintf(what, sizeof what, "UNISON on VINTAGE (8 voices on a note): no wrap-around (peak %.0f)", peak(Y, 0, N1 / 2));
         check(what, peak(Y, 0, N1 / 2) < 2 * HY_VOICE_MAX && finite_all(Y, N1 / 2));
     }
 }

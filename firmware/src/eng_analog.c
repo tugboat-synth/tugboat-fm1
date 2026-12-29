@@ -99,36 +99,20 @@ static const preset_t ANALOG_PRESETS[] = {
     /* SLOOP hip-hop / drum & bass bank. {WAVE, DTN, MIX, NOIS, CUT, RES, DRV, KTR}, {A D S R}, fenv, mono */
     /* 808s: a sine that decays (SUS 0) with a little pitch drop (ENV -> PITCH) and slides (GLIDE, legato) */
     {"808 BOOM", {3, 0, 0, 0, 127, 0, 48, 0}, {0, 112, 0, 52}, 0, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 59, P_GLMODE + 1, 1, P_ED_PIT + 1, 18, P_TRANS + 1, -24)},
-    {"808 DIRTY", {3, 0, 0, 0, 96, 12, 118, 30}, {0, 108, 0, 46}, 0, 1, FX(24, 0, 0, 0), XP(P_GLIDE + 1, 56, P_GLMODE + 1, 1, P_ED_PIT + 1, 24, P_TRANS + 1, -24)},
     {"SUB BASS", {3, 0, 0, 0, 127, 0, 10, 0}, {0, 60, 118, 24}, 0, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 40, P_TRANS + 1, -24)},
-    {"808 SLIDE", {3, 0, 0, 0, 127, 0, 72, 0}, {0, 118, 0, 60}, 0, 1, FX(30, 0, 0, 0), XP(P_GLIDE + 1, 82, P_GLMODE + 1, 1, P_ED_PIT + 1, 12, P_TRANS + 1, -24)},
     /* acid: one saw, high resonance, the envelope on the filter, slides where notes overlap */
-    {"ACID 303", {0, 0, 0, 0, 36, 112, 44, 64}, {0, 56, 24, 20}, 52, 1, FX(28, 0, 22, 10), XP(P_GLIDE + 1, 34, P_GLMODE + 1, 1, P_TRANS + 1, -12)},
     /* plugg / soft trap: a round triangle bass */
-    {"PLUGG BASS", {2, 0, 0, 0, 92, 0, 30, 0}, {0, 96, 92, 34}, 0, 1, FX(0, 0, 0, 6), XP(P_GLIDE + 1, 52, P_GLMODE + 1, 1, P_TRANS + 1, -24)},
     /* drum & bass: two detuned saws, slowly moving filter */
-    {"REESE", {0, 22, 64, 0, 56, 22, 36, 40}, {0, 70, 118, 28}, 0, 1, FX(0, 22, 0, 6), XP(P_LRATE + 1, 22, P_LD_FLT + 1, 10, P_TRANS + 1, -24)},
-    {"WOBBLE", {0, 9, 64, 0, 38, 72, 62, 30}, {0, 64, 127, 22}, 0, 1, FX(10, 0, 0, 4), XP(P_LRATE + 1, 74, P_LD_FLT + 1, 40, P_TRANS + 1, -24)},
     /* west coast: a square bass that slides, the high sine-ish lead with a delayed vibrato */
-    {"FUNK BASS", {1, 6, 50, 0, 50, 30, 22, 64}, {0, 55, 62, 20}, 30, 1, FX(0, 0, 0, 4), XP(P_GLIDE + 1, 50, P_GLMODE + 1, 1, P_TRANS + 1, -24)},
-    {"G-FUNK LD", {2, 0, 0, 0, 92, 0, 10, 64}, {6, 70, 112, 46}, 0, 1, FX(0, 0, 28, 30),
+    {"G-FUNK BASS", {1, 6, 50, 0, 50, 30, 22, 64}, {0, 55, 62, 20}, 30, 1, FX(0, 0, 0, 4), XP(P_GLIDE + 1, 50, P_GLMODE + 1, 1, P_TRANS + 1, -24)},
+    {"G-FUNK LEAD", {2, 0, 0, 0, 92, 0, 10, 64}, {6, 70, 112, 46}, 0, 1, FX(0, 0, 28, 30),
      XP(P_GLIDE + 1, 74, P_LD_PIT + 1, 2, P_LRATE + 1, 89, P_LFADE + 1, 50)},
     {"TRAP PLUCK", {0, 8, 64, 0, 52, 35, 20, 64}, {0, 80, 24, 45}, 48, 0, FX(0, 15, 34, 26)},
-    {"SYN BRASS", {0, 10, 64, 0, 45, 20, 16, 64}, {12, 70, 96, 35}, 34, 0, FX(0, 15, 12, 24)},
     /* trance / EDM: eight detuned saw voices on one note */
-    {"SUPERSAW", {0, 14, 64, 0, 96, 12, 10, 64}, {4, 70, 112, 46}, 10, 1, FX(0, 20, 30, 36), XP(P_VOICE + 1, 3, P_DETUNE + 1, 64, P_GLIDE + 1, 30)},
     {"WARM PAD", {4, 12, 64, 6, 52, 8, 0, 32}, {75, 90, 115, 90}, 0, 0, FX(0, 55, 20, 55), XP(P_LRATE + 1, 30, P_LD_SHP + 1, 20)},
-    {"DARK STR", {0, 18, 64, 0, 48, 6, 0, 32}, {60, 90, 118, 85}, 0, 0, FX(0, 50, 18, 60)},
-    {"ATMOS PAD", {4, 25, 64, 20, 60, 15, 0, 32}, {90, 100, 120, 100}, 0, 0, FX(0, 60, 30, 75), XP(P_LRATE + 1, 18, P_LD_PIT + 1, 1)},
     /* SLOOP 2.5: a breathy pan flute, a fat mono lead, a classic mono bass */
-    {"PAN FLUTE", {2, 0, 0, 30, 70, 10, 0, 64}, {14, 70, 110, 40}, 0, 1, FX(0, 10, 24, 45),
-     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 80, P_LFADE + 1, 70)},
-    {"FAT LEAD", {0, 8, 64, 0, 70, 30, 30, 64}, {2, 70, 110, 30}, 30, 1, FX(0, 0, 26, 20), XP(P_GLIDE + 1, 40)},
-    {"MONO BASS", {0, 4, 64, 0, 48, 36, 30, 64}, {0, 60, 70, 20}, 44, 1, FX(10, 0, 0, 4), XP(P_TRANS + 1, -24)},
     {"PWM LEAD", {4, 0, 0, 0, 80, 20, 10, 64}, {2, 70, 110, 30}, 0, 1, FX(0, 10, 26, 22),
      XP(P_LD_PIT + 1, 1, P_LRATE + 1, 80, P_LFADE + 1, 60, P_GLIDE + 1, 30)},
-    {"SAW BASS", {0, 6, 64, 0, 52, 30, 40, 64}, {0, 60, 60, 20}, 30, 1, FX(8, 0, 0, 4), XP(P_TRANS + 1, -24)},
-    {"SINE PAD", {3, 10, 64, 4, 90, 0, 0, 32}, {80, 90, 118, 90}, 0, 0, FX(0, 60, 20, 65)},
     /* Tugboat 0.2: the 24 dB ladder (FX > FILTER > MODL = MOOG; in the groovebox that slot is the slicer's pattern,
      * its slicer off): a fat mono bass and a 70s lead */
     {"MINI BASS", {0, 6, 64, 0, 42, 60, 40, 64}, {0, 64, 70, 24}, 46, 1, FX(0, 0, 0, 4),
@@ -137,17 +121,13 @@ static const preset_t ANALOG_PRESETS[] = {
      XP(P_FMODEL + 1, FM_MOOG, P_GLIDE + 1, 36, P_LD_PIT + 1, 1, P_LRATE + 1, 82)},
 #if TUGBOAT_SYNTH
     /* Tugboat 0.3 */
-    {"JUNO PAD", {4, 14, 64, 4, 62, 10, 0, 40}, {60, 100, 118, 88}, 8, 0, FX(0, 60, 20, 60), XP(P_LRATE + 1, 30, P_LD_SHP + 1, 30)},
-    {"OBX BRASS", {0, 16, 64, 0, 50, 20, 10, 64}, {14, 74, 100, 40}, 34, 0, FX(0, 20, 10, 30), XP(P_VOICE + 1, V_PUNI2, P_DETUNE + 1, 50)},
-    {"TAURUS", {0, 6, 64, 0, 40, 40, 50, 64}, {0, 80, 100, 30}, 30, 1, FX(0, 0, 0, 4),
-     XP(P_FMODEL + 1, FM_MOOG, P_TRANS + 1, -24, P_GLIDE + 1, 20)},
-    {"PROPH LEAD", {1, 10, 64, 0, 74, 40, 20, 64}, {2, 70, 110, 40}, 20, 1, FX(0, 10, 26, 24), XP(P_GLIDE + 1, 30, P_FMODEL + 1, FM_MOOG)},
-    {"UNI STAB", {0, 20, 64, 0, 70, 30, 10, 64}, {0, 62, 20, 30}, 40, 0, FX(0, 10, 30, 30), XP(P_VOICE + 1, V_PUNI4, P_DETUNE + 1, 60)},
-    {"SQR PLUCK", {1, 4, 64, 0, 48, 40, 0, 80}, {0, 70, 0, 50}, 50, 0, FX(0, 10, 30, 30)},
-    {"DYN BASS", {0, 6, 64, 0, 40, 50, 30, 64}, {0, 64, 80, 24}, 30, 1, FX(0, 0, 0, 5),
-     XP(P_VELF + 1, 40, P_TRANS + 1, -12, P_FMODEL + 1, FM_MOOG)},
-    {"WAH LEAD", {0, 8, 64, 0, 60, 70, 20, 64}, {2, 70, 110, 40}, 0, 1, FX(0, 10, 26, 24),
-     XP(P_MWDST + 1, MD_WAH, P_LRATE + 1, 70, P_LD_FLT + 1, 20, P_GLIDE + 1, 30)},
+#endif
+#if TUGBOAT_SYNTH
+    /* 26.1: the long gliding square of 1970, a filter-house riff */
+    {"GLIDE LEAD", {1, 6, 64, 0, 90, 36, 16, 0}, {2, 80, 118, 50}, 8, 1, FX(0, 0, 30, 34), XP(P_GLIDE + 1, 74)},
+    /* a round house bass */
+    {"DEEP HOUSE", {2, 0, 0, 0, 74, 10, 44, 40}, {0, 72, 50, 16}, 24, 1, FX(0, 0, 0, 4), XP(P_TRANS + 1, -12)},
+    {"FILTER FUNK", {0, 8, 50, 0, 58, 84, 100, 30}, {0, 74, 70, 20}, 28, 1, FX(20, 0, 10, 8), XP(P_GLIDE + 1, 18)},
 #endif
 };
 

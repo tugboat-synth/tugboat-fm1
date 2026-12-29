@@ -6,20 +6,24 @@
 # over several releases and were not traced one by one.
 # 26.1-beta11: most synths are modules now, measured in their own files: drawbar_block (once a block, its source as before)
 # compiles to more there (102 -> 177); the mix in fm1_alnk0_irq got smaller (12564 -> 10176).
+# 26.1-beta14: LOFI is gone; drawbar_render 267 -> 448: the key contact's own sample loop, which runs in the one block a contact
+# closes in, in place of the usual one (all loops are counted here); the mix 10176 -> 10746.
+# 26.1-beta14, later: the mix 10746 -> 23642 is not more work a block (on the FM-1 the load fell by a quarter): loops now stand twice, a
+# fast one for when nothing moves and the general one, and four turns are written out; all of them are counted here, one of each runs.
+# drawbar_render 448 -> 932 for the same reason: measured on the processor simulator it takes 16-20 % fewer cycles, with the same output.
 analog_render 754
 digital_render 384
 phase_render 79
-lofi_render 128
 sample_render 593
-formant_render 314
-trio_render 341
+formant_render 326
+trio_render 347
 trio_pass 175
-drawbar_render 267
-drawbar_block 177
-grain_render 2388
+drawbar_render 932
+drawbar_block 179
+grain_render 2385
 grain_block 144
-slicer_track 305
+slicer_track 306
 fm6_op_run 72
 fm6_op_fb 26
 fm6_render 387
-fm1_alnk0_irq 10176
+fm1_alnk0_irq 23642

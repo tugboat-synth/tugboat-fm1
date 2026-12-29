@@ -63,6 +63,14 @@ static int32_t panel_enc(uint32_t role)
     if ((enc_hold >> role) & 1u)
         return 0;
     s = fm1_enc_take(panel.enc[role]) * panel.dir[role];
+#if TUGBOAT_SYNTH
+    if (role < EXT_ENC && ext_enc[role]) {             /* 26.1: and a MIDI controller's (seq.c ext_enc) */
+        fm1_irq_off();
+        s += ext_enc[role];
+        ext_enc[role] = 0;
+        fm1_irq_on();
+    }
+#endif
     if (s)
         ui_input_ms = fm1_ms;                      /* a knob turning is not idle either: autosave waits */
     return s;
@@ -79,15 +87,15 @@ enum { LIGHTS_OFF, LIGHTS_LOW, LIGHTS_MID, LIGHTS_HIGH, LIGHTS_N };
 enum { KEYS_OFF, KEYS_C, KEYS_WHITE, KEYS_ALL, KEYS_N };   /* (ALL: SLOOP 2.4; an older SLOOP reads it as OFF) */
 static uint8_t lights_lvl, lights_keys;
 static uint8_t lights_notes;                   /* 1: on a synth track the sounding notes light their keys */
-static uint8_t lights_sync;                    /* GLO > SYSTEM > SYNC (G_SYNC), kept here: 0 INT, 1 USB, 2 TRS */
-static uint8_t lights_mout;                    /* GLO > SYSTEM > MIDI (G_MIDI): 1 = the sequencer goes to MIDI OUT too */
-static uint8_t lights_min;                     /* GLO > SYSTEM > IN (G_ROUTE): 1 = MIDI in takes the clock only, no notes */
+static uint8_t lights_sync;                    /* GLO > TEMPO > SYNC (G_SYNC), kept here: 0 INT, 1 USB, 2 TRS */
+static uint8_t lights_mout;                    /* GLO > MIDI 2 > NOTES (G_MIDI): 1 = the sequencer goes to MIDI OUT too */
+static uint8_t lights_min;                     /* GLO > TEMPO > MIDI (G_ROUTE): 1 = MIDI in takes the clock only, no notes */
 static const uint16_t LIGHTS_NS[LIGHTS_N] = {0u, 500u, 1000u, 2000u};   /* the backlight pulse a frame (ns): a lit
                                                 * LED ~95 us, the glow (landmarks) 4 us (fm1_input.h) */
 static uint8_t usb_serial;                      /* menu USB SERIAL: 1 = the serial console presented (usb.c) */
 static uint8_t vis_style;                       /* the visualiser's style, 0..11 (ui_vis.c) */
 /* the bits of the settings word another firmware on this FM-1 keeps there and this one does not know (SLOOP 2.6: GLO >
- * SYSTEM > IN = CH n in bits 21..25): kept as they were, so going back there finds its settings */
+ * TEMPO > MIDI = CH n in bits 21..25): kept as they were, so going back there finds its settings */
 #define LIGHTS_FOREIGN 0x03E00000u                   /* bits 21..25 (Tugboat's MPE: 28..30; 26, 27, 31 as SLOOP 2.7) */
 static uint32_t lights_keep;
 /* 0.7, the bits SLOOP 2.7 gave the same meaning (going back and forth keeps them): 26 2ND CORE OFF (cpu1.c: ON by
@@ -121,8 +129,8 @@ static void lights_from_word(uint32_t w)
     rec_count = TUGBOAT_SYNTH ? 0u : (uint8_t)((w >> 10) & 1u);  /* neither: one saved before 26.1 would stay for good */
     usb_full = (uint8_t)((w >> 11) & 1u);       /* menu USB AUDIO (fx.c) */
     lights_sync = (uint8_t)(((w >> 12) & 3u) % 3u);
-    lights_mout = (uint8_t)((w >> 14) & 1u);    /* GLO > SYSTEM > MIDI (seq.c) */
-    lights_min = (uint8_t)((w >> 15) & 1u);     /* GLO > SYSTEM > IN (seq.c) */
+    lights_mout = (uint8_t)((w >> 14) & 1u);    /* GLO > MIDI 2 > NOTES (seq.c) */
+    lights_min = (uint8_t)((w >> 15) & 1u);     /* GLO > TEMPO > MIDI (seq.c) */
     usb_serial = (uint8_t)((w >> 16) & 1u);
     vis_style = (uint8_t)(((w >> 17) & 15u) % 12u);
     lights_keep = w & LIGHTS_FOREIGN;

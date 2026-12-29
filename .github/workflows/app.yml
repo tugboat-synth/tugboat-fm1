@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The desktop app for macOS, Windows and Linux, into a (draft) release: built, started and asked a few things, then uploaded.
+#   gh workflow run app.yml -f version=26.1-beta14
+# The release holds the website it is made from as site.tar.gz (build/site; taken out again before publishing).
+name: app
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "the release, without its v", required: true, type: string }
+permissions:
+  contents: write
+env:
+  VER: ${{ inputs.version }}
+  GH_TOKEN: ${{ github.token }}
+  FLASHER: 185ec86                       # github.com/tugboat-synth/tugboat-flasher
+defaults:
+  run: { shell: bash, working-directory: tugboat-fm1 }
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: tugboat-fm1 }
+      - run: |
+          mkdir -p build/app
+          gh release download "v$VER" -p site.tar.gz -D build
+          sudo apt-get update -q && sudo apt-get install -qy librsvg2-bin
+          rsvg-convert -w 512 -h 512 assets/brand/icon.svg -o build/app/icon.png
+          python3 tools/app_ico.py assets/brand/icon.svg build/app/icon.ico
+      - uses: actions/upload-artifact@v7
+        with: { name: made, path: "tugboat-fm1/build", retention-days: 1 }
+  app:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: tugboat-fm1 }
+      - uses: actions/download-artifact@v7
+        with: { name: made, path: tugboat-fm1/build }
+      - run: |
+          mkdir -p build/site && tar -xzf build/site.tar.gz -C build/site
+          git clone -q https://github.com/tugboat-synth/tugboat-flasher.git ../tugboat-flasher
+          git -C ../tugboat-flasher checkout -q "$FLASHER"
+          rustup update stable --no-self-update
+      - if: runner.os == 'macOS'
+        run: brew install librsvg && rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-dev libasound2-dev xvfb zenity
+      - name: The test build starts and works
+        timeout-minutes: 30
+        run: |
+          tools/app.sh "$VER" --drive
+          APP=build/app/tugboat-editor
+          [ "$RUNNER_OS" != macOS ] || APP="build/app/Tugboat Editor.app/Contents/MacOS/tugboat-editor"
+          python3 app/test/run.py "$APP" "$VER"
+      - name: The app
+        run: |
+          mkdir -p build/out/tugboat-editor
+          case "$RUNNER_OS" in
+          macOS)
+              tools/app.sh "$VER" --both
+              ditto -c -k --keepParent "build/app/Tugboat Editor.app" build/out/tugboat-editor-macos.zip ;;
+          Windows)
+              tools/app.sh "$VER"
+              cp build/app/tugboat-editor.exe "build/out/tugboat-editor/Tugboat Editor.exe"
+              cp LICENSE build/out/tugboat-editor/LICENSE.txt
+              cd build/out && 7z a -bd tugboat-editor-windows.zip ./tugboat-editor/* ;;
+          Linux)
+              tools/app.sh "$VER"
+              cp build/app/tugboat-editor LICENSE ../tugboat-flasher/linux/70-tugboat-flasher.rules app/linux/README.txt build/out/tugboat-editor/
+              tar -czf build/out/tugboat-editor-linux.tar.gz -C build/out tugboat-editor ;;
+          esac
+      - run: gh release upload "v$VER" build/out/tugboat-editor-*.* --clobber

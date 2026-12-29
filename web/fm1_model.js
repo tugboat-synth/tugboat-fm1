@@ -3,30 +3,30 @@
  * at their FM1-MODEL marks. It needs the page's SEA (the logo's sea). */
 /* ---- what each control does (from the firmware: panel.c, ui_input.c, params.c) ---- */
 const CONTROLS = {
-  MASTER:    { turn: "The volume. It stops at both ends; the other knobs turn endlessly." },
-  SELECT:    { turn: "Next or previous page. On the main screen: the tempo." },
-  ALGORITHM: { turn: "The type of what the page shows: filter model, delay mode, arp mode. On the main screen: another kind of sound." },
-  PRESETS:   { turn: "Browse every sound, the factory ones and your own, from any page." },
-  "KNOB 1":  { turn: "The first value on the screen. On the main screen: the sound's key control." },
-  "KNOB 2":  { turn: "The second value on the screen." },
-  "KNOB 3":  { turn: "The third value on the screen." },
-  "KNOB 4":  { turn: "The fourth value on the screen." },
-  FX:   { tap: "Effects: sends, filter, insert, delay, reverb, chorus, EQ.", hold: "Its pages on the keys." },
-  SEL:  { tap: "Scale and chord pages.", hold: "Any key is the root." },
-  ENV:  { tap: "Envelope pages.", hold: "Its pages on the keys." },
-  LFO:  { tap: "LFOs, the modulation matrix and the MOD SEQ.", hold: "Its pages on the keys." },
-  EDIT: { tap: "The sound itself: engine, voice, macros, layer, morph, random, undo.",
-          hold: "Its pages on the keys. With OCT− / OCT+: undo / redo, as with any button." },
-  GLO:  { tap: "Tempo, master, tuning, MIDI and system.", hold: "Its pages and the settings on the keys, fill (key 13), tap tempo (key 12)." },
-  HOME: { tap: "The main screen: sound, engine and a live scope.", hold: "The map: what every button does." },
-  SAVE: { tap: "Presets, your own presets (USER), tools.", hold: "16 favourites on the keys." },
-  ARP:  { tap: "Arpeggiator: 15 modes, including a Turing machine.", hold: "Its 16 modes on the keys." },
-  SEQ:  { tap: "The loop and its layers.", hold: "With OCT− / OCT+: the last layer off / back on." },
-  "PLAY/STOP": { tap: "Start or stop the loop, from its top." },
-  REC:  { tap: "Play, then REC again: it loops, in your tempo. Once more: layer on top.", hold: "Clear the loop." },
-  "OCT−": { tap: "Keys down an octave. Both together: back to the middle." },
-  "OCT+": { tap: "Keys up an octave." },
-  KEYS: { tap: "Play notes, like a piano. Hold a button: the keys are its menu, named on the screen." },
+  MASTER:    { turn: "Volume." },
+  SELECT:    { turn: "Next or previous page. In the sound list, it changes how sounds are grouped. Hold a button and turn it to set the tempo." },
+  ALGORITHM: { turn: "Next synth or group of sounds. On an effect page, it chooses the effect." },
+  PRESETS:   { turn: "Next sound." },
+  "KNOB 1":  { turn: "Changes the first setting on the screen." },
+  "KNOB 2":  { turn: "Changes the second setting on the screen." },
+  "KNOB 3":  { turn: "Changes the third setting on the screen." },
+  "KNOB 4":  { turn: "Changes the fourth setting on the screen." },
+  FX:   { tap: "Effects.", hold: "Shows its pages on the keys." },
+  SEL:  { tap: "Scales and chords.", hold: "Press a key to choose the root note." },
+  ENV:  { tap: "Envelopes.", hold: "Shows its pages on the keys." },
+  LFO:  { tap: "LFOs and modulation.", hold: "Shows its pages on the keys." },
+  EDIT: { tap: "Synth settings, voices, macros and layer.",
+          hold: "Shows its pages on the keys. Press OCT− to undo or OCT+ to redo." },
+  GLO:  { tap: "Tempo, tuning, MIDI and other settings.", hold: "Shows its pages and settings on the keys. Tap key 12 to set the tempo." },
+  HOME: { tap: "Main screen.", hold: "Shows what every button does." },
+  SAVE: { tap: "Find and save sounds.", hold: "Shows your 16 favourites on the keys." },
+  ARP:  { tap: "Arpeggiator.", hold: "Choose a mode with the keys." },
+  SEQ:  { tap: "Looper.", hold: "Press OCT− to remove the last layer or OCT+ to bring it back." },
+  "PLAY/STOP": { tap: "Start or stop the loop." },
+  REC:  { tap: "Record a loop. Press again to start looping, and once more to add a layer.", hold: "Clears the loop." },
+  "OCT−": { tap: "Moves the keys down an octave. Press both OCT buttons to reset." },
+  "OCT+": { tap: "Moves the keys up an octave." },
+  KEYS: { tap: "Play notes. While you hold a button, the keys are shortcuts." },
 };
 /* M-VAVE's logo as printed on the FM-1's back (assets/brand/third-party/m-vave.svg, put here by tools/gen_brand.py) */
 const MVAVE = /*MVAVE*/{ box: "0 0 1051 221", d: "M1051.0 219.5 L1049.5 221.0 L944.5 221.0 L929.5 219.0 L911.5 212.0 L902.0 203.5 L895.0 190.5 L892.0 177.5 L892.0 42.5 L895.0 30.5 L903.0 16.5 L913.5 7.0 L930.5 1.0 L1039.5 1.0 L1051.0 1.5 L1050.5 33.0 L944.5 33.0 L935.5 36.0 L929.0 42.5 L928.0 45.5 L928.0 84.5 L953.5 85.0 L954.0 89.5 L946.0 117.5 L928.0 118.5 L928.0 176.5 L931.0 182.5 L939.5 188.0 L1049.5 188.0 L1051.0 189.5ZM728.0 219.5 L726.5 221.0 L692.0 220.5 L672.5 159.0 L603.5 159.0 L602.0 157.5 L610.0 130.5 L613.5 123.0 L662.0 122.5 L641.0 50.5 L636.0 41.5 L630.5 36.0 L625.5 34.0 L619.5 34.0 L610.0 39.5 L603.0 51.5 L553.0 218.5 L551.5 221.0 L544.5 221.0 L518.5 221.0 L517.0 219.5 L544.0 131.5 L567.0 50.5 L572.0 36.5 L584.0 16.5 L590.5 10.0 L599.5 4.0 L612.5 0.0 L631.5 0.0 L645.5 4.0 L652.5 8.0 L662.0 17.5 L668.0 26.5 L674.0 41.5 L687.0 87.5ZM213.0 220.5 L178.5 221.0 L177.0 219.5 L177.0 43.5 L174.5 42.0 L171.0 46.5 L144.0 173.5 L137.0 188.5 L125.5 200.0 L120.5 203.0 L110.5 206.0 L98.5 205.0 L85.5 199.0 L76.0 188.5 L72.0 180.5 L65.0 156.5 L44.0 52.5 L40.5 44.0 L37.5 44.0 L36.0 45.5 L36.0 219.5 L34.5 221.0 L0.0 220.5 L0.0 171.5 L0.0 33.5 L4.0 20.5 L14.5 8.0 L21.5 4.0 L28.5 2.0 L43.5 2.0 L56.5 7.0 L67.0 17.5 L70.0 23.5 L76.0 44.5 L100.0 165.5 L104.5 173.0 L108.5 173.0 L111.0 171.5 L113.0 166.5 L135.0 55.5 L142.0 27.5 L148.0 16.5 L159.5 6.0 L165.5 3.0 L174.5 1.0 L185.5 2.0 L198.5 8.0 L207.0 16.5 L210.0 21.5 L213.0 31.5ZM884.0 2.5 L832.0 187.5 L825.0 200.5 L814.5 211.0 L803.5 217.0 L790.5 220.0 L773.5 219.0 L762.5 215.0 L750.0 204.5 L742.0 192.5 L695.0 27.5 L688.5 2.0 L722.0 2.5 L767.0 163.5 L775.0 180.5 L782.5 187.0 L789.5 187.0 L798.0 180.5 L805.0 167.5 L851.0 2.5ZM560.0 4.5 L509.0 186.5 L500.0 202.5 L492.5 210.0 L482.5 216.0 L466.5 220.0 L450.5 219.0 L437.5 214.0 L424.0 201.5 L417.0 188.5 L371.0 25.5 L365.0 5.5 L365.5 2.0 L397.5 2.0 L399.0 3.5 L400.0 10.5 L445.0 167.5 L453.0 182.5 L459.5 188.0 L465.5 188.0 L474.0 181.5 L482.0 166.5 L527.0 3.5 L528.5 2.0 L559.5 2.0ZM363.0 97.5 L350.5 130.0 L244.5 130.0 L244.5 129.0 L256.5 96.0 L362.5 96.0ZM1051.0 116.5 L1049.5 118.0 L974.5 118.0 L974.0 113.5 L980.0 92.5 L980.0 89.5 L982.5 85.0 L1049.5 85.0 L1051.0 86.5Z" }/*MVAVE-END*/;
@@ -46,6 +46,7 @@ const LAYOUT = {
              [653, "MONO"], [704, "POLY"]].map(([x, l]) => [x, 354.5, 40, 79, 333, 25, l]),
          [806, 354.5, 40, 79, 333, 45, ""],
          ...Array.from({ length: 16 }, (_, i) => [69 + i * 50.87, 441, 40, 80, 418, 47, ""])],
+  keyn: [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25, 0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26],   /* which key of the FM-1 each is: 0 = F3 */
   pocket: 3,                                    /* the groove around each key and button */
   dots: [[247, 399.5], [400, 399.5], [603, 399.5], [660, 206]],
 };
@@ -61,6 +62,7 @@ const FONT = (() => {
     L: [5.5, [[[0, 0], [0, 8, 0], [5.5, 8]]]], M: [7, [[[0, 8], [0, 0, 0], [3.5, 5, 0], [7, 0, 0], [7, 8]]]], N: [6, [[[0, 8], [0, 0, 0], [6, 8, 0], [6, 0]]]],
     O: [6, [O]], P: [6, [P]], Q: [6, [O, [[3.8, 6], [6.4, 8.6]]]], R: [6, [P, [[3.2, 4], [6, 8]]]],
     S: [6, [[[6, 0], [0, 0], [0, 4], [6, 4], [6, 8], [0, 8]]]], T: [6, [[[0, 0], [6, 0]], [[3, 0], [3, 8]]]],
+    U: [6, [[[0, 0], [0, 8], [6, 8], [6, 0]]]], W: [8, [[[0, 0], [1.9, 8, 0], [4, 2, 0], [6.1, 8, 0], [8, 0]]]], Z: [6, [[[0, 0], [6, 0, 0], [0, 8, 0], [6, 8]]]],
     V: [6, [[[0, 0], [3, 8, 0], [6, 0]]]], X: [6, [[[0, 0], [6, 8]], [[6, 0], [0, 8]]]], Y: [6, [[[0, 0], [3, 4, 0], [6, 0]], [[3, 4], [3, 8]]]],
     5: [6, [[[6, 0], [0, 0, 0], [0, 4], [6, 4], [6, 8], [0, 8]]]], 6: [6, [[[6, 0], [0, 0], [0, 8], [6, 8], [6, 4], [0, 4]]]],
     1: [1.8, [[[0, 1.6], [1.8, 0, 0], [1.8, 8]]]], 2: [6, [[[0, 0], [6, 0], [6, 4], [0, 4], [0, 8, 0], [6, 8]]]],
@@ -98,11 +100,13 @@ function strokeText(c, s, cx, cy, cap, wt, rad, track) {
    domed top, with smooth normals; the knob skirts are knurled. The print, the legends, the rubber mats with the groove
    around each key, the back edge and the side are painted into one texture. z is up from the panel, the body 94 thick.
    makeFM1(canvas, the page's logo, how many places show it) -> what the pages use, or null without WebGL 2. ---- */
-function makeFM1(cv, logo, sets = 1) {
+/* dev: another device in the same light, instead of the FM-1 (web/kbd_model.js); paint: more print on the panel */
+function makeFM1(cv, logo, sets = 1, dev = null, paint = null) {
 const gl = cv.getContext("webgl2", { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false });
 if (!gl) return null;
 const fx = { fade: [0, 0], plug: 0, glow: true };   /* fade: canvas pixels over which it gives way to the text; plug: the USB plug, 0..1 in */
 const H = 94, S = 3, CS = 5, AW = 4096, AH = 4096;   /* S, CS: texture pixels per panel unit (panel and mats; legends) */
+const KEYDIR = dev && dev.sun || [-.12, .74, .66], KEYLIGHT = KEYDIR.map((v) => v.toFixed(3)).join(", ");   /* where the key light stands */
 const KH = 36, MAT = 1.2, KEY = 10, BTN = 9;     /* heights (photos): knob above the panel, the rubber mat, key and button above the mat */
 const BODY = "#18191c", PRINT = "#ececf0", RUB = "#ffc618", INK = "#3a3a3e", SLOT = "#55555c";   /* dark grey print on the rubber, grey light windows */
 const L = LAYOUT;
@@ -113,6 +117,8 @@ const A = AT.getContext("2d");
 const nr = (x, y, w, h) => [x / AW, y / AH, w / AW, h / AH];
 const surface = (x, y, w, h, col) => { A.fillStyle = col; A.fillRect(x, y, w, h); };
 const rrect = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); };
+let R_PANEL, R_BTNMAT, R_OCTMAT, R_BACK, matTex;
+if (!dev) {
 // the panel: print, the holes the knobs sit in, the gap around each rubber mat
 surface(0, 0, 900 * S, 530 * S, BODY);
 A.save(); A.scale(S, S);
@@ -123,10 +129,11 @@ for (const [x, y, w, h, r] of [L.octMat, L.btnMat, L.keyMat]) {
   rrect(A, x - 1.2, y - 1.2, w + 2.4, h + 2.4, r + 1.2); A.fillStyle = "#060607"; A.fill();
 }
 rrect(A, L.bezel[0] - .8, L.bezel[1] - .8, L.bezel[2] + 1.6, L.bezel[3] + 1.6, L.bezel[4] + .8); A.fillStyle = "#08080a"; A.fill();
+if (paint) { A.strokeStyle = PRINT; paint(A); }
 A.restore();
-const R_PANEL = nr(0, 0, 900 * S, 530 * S);
+R_PANEL = nr(0, 0, 900 * S, 530 * S);
 // the rubber mats: the pocket around each key and button, shadowed, and the small dots
-const matTex = (ox, oy, [mx, my, mw, mh]) => {
+matTex = (ox, oy, [mx, my, mw, mh]) => {
   surface(ox, oy, mw * S, mh * S, RUB);
   A.save(); A.beginPath(); A.rect(ox, oy, mw * S, mh * S); A.clip(); A.translate(ox, oy); A.scale(S, S); A.translate(-mx, -my);
   const pk = L.pocket;
@@ -141,9 +148,9 @@ const matTex = (ox, oy, [mx, my, mw, mh]) => {
   A.restore();
   return nr(ox, oy, mw * S, mh * S);
 };
-const R_BTNMAT = matTex(2720, 0, L.btnMat), R_OCTMAT = matTex(2720, 400, L.octMat);
+R_BTNMAT = matTex(2720, 0, L.btnMat); R_OCTMAT = matTex(2720, 400, L.octMat);
 // the back edge, as seen from behind (u from the viewer's left, 792 x 62): M-VAVE's logo, the recessed connector panel
-const R_BACK = nr(0, 1600, 792 * S, 80 * S);   /* as tall as the back face (z -4 to -84): not stretched */
+R_BACK = nr(0, 1600, 792 * S, 80 * S);   /* as tall as the back face (z -4 to -84): not stretched */
 {
   surface(0, 1600, 792 * S, 80 * S, BODY);
   A.save(); A.translate(0, 1600); A.scale(S, S); A.translate(-54, 0);
@@ -171,10 +178,11 @@ const R_BACK = nr(0, 1600, 792 * S, 80 * S);   /* as tall as the back face (z -4
   A.fillStyle = "#0a0a0b"; A.beginPath(); A.arc(728, v, 1.6, 0, 7); A.fill();
   A.restore();
 }
+}
 // the legends: per key or button two cells. The first: red the printed legend, green its core that lights up (a thin
 // rim of print stays around it, so a lit legend reads on the yellow), blue print that never lights. The second: the
 // core blurred, the light that bleeds into the silicone.
-let ax = 0, ay = 1860, rowH = 0;
+let ax = 0, ay = dev ? dev.cellY : 1860, rowH = 0;   /* another device says where its own begin: cellY() */
 function cell(w, h, paint) {
   const W = Math.ceil(w * CS), Hh = Math.ceil(h * CS), G = 1.5, W2 = Math.ceil(w * G), H2 = Math.ceil(h * G);
   if (ax + W + W2 + 24 > AW) { ax = 0; ay += rowH + 12; rowH = 0; }
@@ -262,11 +270,13 @@ bool gone(vec3 p) { if (uCuts == 0 || (uCuts > 0 && p.z < -1.6)) return false;
 /* ---- the shapes ---- */
 const vs = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aT;
-uniform mat4 uMV, uP, uSM; uniform mat3 uNM; uniform vec2 uOff, uPiv; uniform vec4 uMove;${DEFORM}
+uniform mat4 uMV, uP, uSM; uniform mat3 uNM; uniform vec2 uOff, uPiv; uniform vec4 uMove; uniform vec3 uRoll;${DEFORM}
 centroid out vec3 vN; out vec3 vV, vO, vS; centroid out vec2 vUV;
 void main() {
   float c = cos(uMove.w), s = sin(uMove.w); mat2 R = mat2(c, s, -s, c);      /* a knob turned, a key pressed, the plug pushed in */
-  vec3 P = aP, N = aN; bend(P, N); P = vec3(R * (P.xy - uPiv) + uPiv, P.z) + uMove.xyz; N = vec3(R * N.xy, N.z);
+  vec3 P = aP, N = aN; bend(P, N);
+  if (uRoll.z != 0.) { float a = cos(uRoll.z), b = sin(uRoll.z); mat2 W = mat2(a, b, -b, a); P.yz = W * (P.yz - uRoll.xy) + uRoll.xy; N.yz = W * N.yz; }   /* a wheel turned */
+  P = vec3(R * (P.xy - uPiv) + uPiv, P.z) + uMove.xyz; N = vec3(R * N.xy, N.z);
   vec4 p = uMV * vec4(P, 1.); vV = p.xyz; vO = P; vN = uNM * N; vUV = aT;
   vS = (uSM * vec4(P + N * .7, 1.)).xyz * .5 + .5;
   gl_Position = uP * p; gl_Position.xy += uOff * gl_Position.w; }`;
@@ -275,9 +285,9 @@ precision highp float; precision highp sampler2DShadow;
 centroid in vec3 vN; in vec3 vV, vO, vS; centroid in vec2 vUV; out vec4 o;
 uniform sampler2D uTex; uniform sampler2DShadow uSh; uniform int uMode;
 uniform vec3 uCol, uInk, uLab, uGlowCol, uEye, uHole; uniform vec4 uR, uR2;
-uniform vec2 uFade; uniform float uGlow, uSpec, uRough, uAlpha, uKnobR; uniform int uKind; uniform mat3 uNM; uniform highp sampler2D uDep;
+uniform vec2 uFade; uniform float uGlow, uSpec, uRough, uAlpha, uKnobR, uGain, uMilk, uEmit; uniform int uKind; uniform vec2 uSpan; uniform vec3 uReach, uSkin; uniform mat3 uNM; uniform highp sampler2D uDep;
 /* nearly from the middle: from the side, every key has one dark wall and seems to lean; its mirror image (LS) from the left, off the glass */
-const vec3 L1 = normalize(vec3(-.12, .74, .66)), LS = normalize(vec3(-.42, .72, .62)), L2 = normalize(vec3(.85, .1, .5));
+const vec3 L1 = normalize(vec3(${KEYLIGHT})), LS = normalize(vec3(-.42, .72, .62)), L2 = normalize(vec3(.85, .1, .5));
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 ${CUT}
 float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
@@ -287,8 +297,8 @@ vec3 show(vec3 c) {   /* a soft shoulder that keeps the hue, sRGB, a dither agai
 ${SHADE}
 float lit(vec3 q) {   /* the key light's soft shadow: 16 taps on a disc, turned per pixel */
   float a = hash(gl_FragCoord.xy) * 6.2832, sum = 0.;
-  for (int i = 0; i < 16; i++) { float r = sqrt((float(i) + .5) / 16.) * .0052, t = a + float(i) * 2.39996;
-    sum += shade(vec3(q.xy + r * vec2(cos(t), sin(t)), q.z - .0012)); }
+  for (int i = 0; i < 16; i++) { float r = sqrt((float(i) + .5) / 16.) * ${dev ? "13." : "5.67"} * uSpan.x, t = a + float(i) * 2.39996;
+    sum += shade(vec3(q.xy + r * vec2(cos(t), sin(t)), q.z - 1.31 * uSpan.x)); }
   return sum / 16.; }
 /* ---- what things are made of. uKind: 0 glass and the rest, 1 silicone, 2 metal, 3 moulded plastic ---- */
 float ggx(vec3 N, vec3 V, vec3 L, float a) {   /* the highlight of a surface with roughness a (GGX, height-correlated shadowing) */
@@ -297,15 +307,15 @@ float ggx(vec3 N, vec3 V, vec3 L, float a) {   /* the highlight of a surface wit
 vec3 studio(vec3 r, float a) {   /* what a surface mirrors, blurred by its roughness: a softbox above, a strip to the right, the table below */
   float w = .12 + a, box = smoothstep(.62 - w, .62 + w, r.y) * smoothstep(-.75 - w, .35 + w, r.z), side = smoothstep(.72 - w, .72 + w, r.x) * smoothstep(-.6 - w, .1 + w, r.z);
   return vec3(.035, .036, .04) + vec3(1., .98, .95) * box * .95 + vec3(.62, .74, 1.) * side * .4 + vec3(.05, .045, .04) * smoothstep(w, -w, r.y); }
-const vec3 REACH = vec3(11., 5.5, 1.5);   /* how far red, green and blue get in the yellow silicone, in panel units (~.25 mm) */
+/* uReach: how far red, green and blue get into it, in units (~.25 mm): the yellow silicone 11, 5.5, 1.5; uSpan: a unit in the shadow map */
 vec3 soft(vec3 q, float nl, out vec3 through) {   /* light in silicone: its shadow's edge as each colour sees it, and what comes through from behind */
   float a = hash(gl_FragCoord.xy) * 6.2832; vec3 sum = vec3(0.), all = vec3(0.); through = vec3(0.);
   if (nl > .25) { float clear = 0.;   /* nothing in the light's way all around: done */
-    for (int i = 0; i < 8; i++) { float t = a + float(i) * .7854; clear += shade(vec3(q.xy + (i % 2 == 0 ? 9.8 : 5.) / 1090. * vec2(cos(t), sin(t)), q.z - .0012)); }
+    for (int i = 0; i < 8; i++) { float t = a + float(i) * .7854; clear += shade(vec3(q.xy + (i % 2 == 0 ? 9.8 : 5.) * uSpan.x * vec2(cos(t), sin(t)), q.z - 1.31 * uSpan.x)); }
     if (clear > 7.99) return vec3(1.); }
   for (int i = 0; i < 24; i++) { float d = sqrt((float(i) + .5) / 24.) * 9.5, t = a + float(i) * 2.39996; vec2 o2 = d * vec2(cos(t), sin(t));
-    vec3 w = exp(-d * d / (REACH * REACH + 14.)); sum += w * shade(vec3(q.xy + o2 / 1090., q.z - .0012)); all += w;
-    if (i % 3 == 0) through += exp(-max((q.z - textureLod(uDep, q.xy + o2 * .45 / 1090., 0.).r) * 1120. - .6, 0.) / REACH) / 8.; }
+    vec3 w = exp(-d * d / (uReach * uReach + 14.)); sum += w * shade(vec3(q.xy + o2 * uSpan.x, q.z - 1.31 * uSpan.x)); all += w;
+    if (i % 3 == 0) through += exp(-max((q.z - textureLod(uDep, q.xy + o2 * .45 * uSpan.x, 0.).r) / uSpan.y - .6, 0.) / uReach) / 8.; }
   sum /= all; return max(sum, sum.bbb); }   /* (into the shade, not out of the light: the pad stays yellow) */
 vec3 room(vec3 r) {   /* what the surfaces mirror: a dark studio, a wide softbox above, a dim strip to the right */
   float up = smoothstep(.1, .95, r.y) * smoothstep(-.9, .5, r.z + .6), side = smoothstep(.55, .95, r.x) * .35;
@@ -343,10 +353,13 @@ void main() {
     base = mix(base, mix(lin(uInk), vec3(0.), uGlow), s.r);        /* lit, the print shows the light's colour */
     base = mix(base, mix(lin(uLab), vec3(0.), uGlow), s.b);        /* the light window: grey, translucent */
     emit = uGlow * gc * (max(s.g, s.b) * .95 + b * .14);
+    if (uMilk > 0.) {   /* frosted, lit from inside: its top the brightest and palest, its walls deeper in colour */
+      float up = max(dot(N, normalize(uNM * vec3(0., 0., 1.))), 0.), hot = s.g * s.g * up;
+      emit = emit * mix(.5, 1., up) + uGlow * uMilk * hot * max(gc.r, max(gc.g, gc.b)) * vec3(.34, .34, .3); }
   }
   /* highlights as wide as the pixel sees the surface curve: thin edges stay calm */
   vec3 nx = dFdx(N), ny = dFdy(N); float var = min(.5 * (dot(nx, nx) + dot(ny, ny)), .5), n = uRough / (1. + uRough * var);
-  float nv = max(dot(N, V), 0.), d1 = max(dot(N, L1), 0.), d2 = pow(max(dot(N, L2) * .7 + .3, 0.), 2.), sh = uKind == 1 ? shade(vec3(vS.xy, vS.z - .0012)) : lit(vS);
+  float nv = max(dot(N, V), 0.), d1 = max(dot(N, L1), 0.), d2 = pow(max(dot(N, L2) * .7 + .3, 0.), 2.), sh = uKind == 1 ? shade(vec3(vS.xy, vS.z - 1.31 * uSpan.x)) : lit(vS);
   float sink = mix(.62, 1., smoothstep(-94., -20., vO.z));                                    /* darker towards the table */
   vec3 amb = mix(vec3(.05, .05, .058), vec3(.24, .24, .26), .5 + .5 * N.y) * sink;
   vec3 c, warm = vec3(1., .975, .94) * 1.02, cold = vec3(.6, .66, .8) * .2 * sink;
@@ -362,19 +375,19 @@ void main() {
     else {
       vec3 light = d1 * sh * warm + d2 * cold;
       if (uKind == 1) {   /* silicone: light goes in, spreads and comes out nearby, red the furthest */
-        float nl = dot(N, L1); vec3 th, sf = soft(vS, nl, th), w = vec3(.34, .17, .03);
+        float nl = dot(N, L1); vec3 th, sf = soft(vS, nl, th), w = uReach * vec3(.0309, .0309, .02);
         vec3 wrap = pow(max((nl + w) / (1. + w), 0.), 1. + w);
         light = wrap * mix(sf, vec3(1.), smoothstep(.12, -.12, nl) * th) * warm + th * smoothstep(.25, -.6, nl) * .55 * warm + d2 * cold;
-        amb *= vec3(1.08, 1., .85); shine *= .55;
+        amb *= uSkin; shine *= .55;
       }
       c = base * (amb + light) * (1. - F) + shine * F;
     }
   }
-  c += emit;
+  c = c * uGain + emit + base * uEmit;
   o = vec4(show(c), 1.) * fade();
 }`;
 /* the shadow map: the FM-1 as the key light sees it */
-const SHN = 2048, svs = `#version 300 es
+const SHN = dev ? 4096 : 2048, svs = `#version 300 es
 layout(location=0) in vec3 aP; uniform mat4 uSM; uniform vec2 uPiv; uniform vec4 uMove; out vec3 vO;${DEFORM}
 void main() { float c = cos(uMove.w), s = sin(uMove.w); vec3 P = deform(aP); vO = P = vec3(mat2(c, s, -s, c) * (P.xy - uPiv) + uPiv, P.z) + uMove.xyz; gl_Position = uSM * vec4(P, 1.); }`, sfs = `#version 300 es
 precision highp float; in vec3 vO;${CUT}
@@ -391,7 +404,7 @@ function program(v, f, names) {
 }
 const BENDS = ["uPart", "uKey", "uNP", "uP0", "uP1", "uP2", "uPad", "uPadR", "uCut", "uCutR", "uCuts"];
 const [prog, U] = program(vs, fs, ["uMV", "uP", "uSM", "uNM", "uOff", "uTex", "uSh", "uMode", "uCol", "uInk", "uLab", "uGlowCol", "uEye", "uHole",
-  "uKnobR", "uMove", "uPiv", ...BENDS, "uFade", "uR", "uR2", "uGlow", "uSpec", "uRough", "uAlpha", "uKind", "uDep"]);
+  "uKnobR", "uMove", "uPiv", "uRoll", ...BENDS, "uFade", "uR", "uR2", "uGlow", "uSpec", "uRough", "uAlpha", "uKind", "uDep", "uGain", "uMilk", "uEmit", "uSpan", "uReach", "uSkin"]);
 const [sprog, SU] = program(svs, sfs, ["uSM", "uMove", "uPiv", ...BENDS]);
 const tShadow = gl.createTexture(), fbo = gl.createFramebuffer();
 gl.bindTexture(gl.TEXTURE_2D, tShadow); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHN, SHN);
@@ -413,7 +426,7 @@ function upload(P, N, T, I) {
 /* a rounded solid: outline w x h with corner radius r at (x, y); from z0 up by height; o.edge / o.bottom: the radius of
    the rounded top / bottom edge; o.dome: how far the top bulges; o.knurl: ridges around the side */
 function solid(x, y, w, h, z0, height, o = {}) {
-  const r = Math.min(o.r ?? 0, w / 2, h / 2), te = o.edge ?? 0, be = o.bottom ?? 0, seg = o.seg ?? 8, k = o.k ?? 6, dome = o.dome ?? 0;
+  const tp = o.taper ?? 0, r = Math.min(o.r ?? 0, w / 2, h / 2), te = o.edge ?? 0, be = o.bottom ?? 0, seg = o.seg ?? 8, k = o.k ?? 6, dome = o.dome ?? 0;
   const out = [];
   for (const [cx, cy, a0] of [[w - r, r, -90], [w - r, h - r, 0], [r, h - r, 90], [r, r, 180]])
     for (let i = 0; i <= seg; i++) {
@@ -430,9 +443,10 @@ function solid(x, y, w, h, z0, height, o = {}) {
   for (let i = 1; i < (o.sides ?? 1); i++) rings.push([0, be + (height - te - be) * i / o.sides, 1, 0]);   /* (rings for what bends) */
   if (te) for (let i = 0; i <= k; i++) { const f = (Math.PI / 2) * i / k; rings.push([te * (1 - Math.cos(f)), height - te + te * Math.sin(f), Math.cos(f), Math.sin(f)]); }
   else rings.push([0, height, 1, 0]);
+  if (tp) for (const g of rings) g[0] += tp * g[1] / height;   /* taper: narrower at the top */
   const P = [], N = [], T = [], I = [], m = out.length;
   let side = true;   /* the sides take the texture's corner (plain colour); the top takes the texture */
-  const vert = (px_, py_, z, nx, ny, nz) => { P.push(x + px_, y + py_, z0 + z); N.push(nx, ny, nz); T.push(side ? .004 : px_ / w, side ? .004 : py_ / h); return P.length / 3 - 1; };
+  const vert = (px_, py_, z, nx, ny, nz) => { if (o.slope && ny > .01) { const l = Math.hypot(1, o.slope / height * ny); nz = (nz + o.slope / height * ny) / l; nx /= l; ny /= l; } P.push(x + px_, y + py_ - (o.slope && py_ > h / 2 ? o.slope * z / height : 0), z0 + z); N.push(nx, ny, nz);   /* slope: the front leans back */ T.push(side ? .004 : px_ / w, side ? .004 : py_ / h); return P.length / 3 - 1; };
   const band = (a0, b0) => { for (let i = 0; i < m; i++) { const j = (i + 1) % m; I.push(a0 + i, a0 + j, b0 + j, a0 + i, b0 + j, b0 + i); } };
   rings.forEach(([d, z, nh, nz], ri) => {
     const s0 = P.length / 3;
@@ -461,6 +475,10 @@ function solid(x, y, w, h, z0, height, o = {}) {
   for (let i = 0; i < m; i++) I.push(prev + i, prev + (i + 1) % m, c0);
   return (put || upload)(P, N, T, I);
 }
+function rod(x, z, y0, len, w, h, o) {   /* a solid laid down: its height runs away from the back edge */
+  const keep = upload; let m; const lay = (P, N, T, I) => { for (const A of [P, N]) for (let i = 0; i < A.length; i += 3) { const a = A[i], b = A[i + 1], c = A[i + 2]; A[i] = a; A[i + 1] = -c; A[i + 2] = b; } return keep(P, N, T, I); };
+  put = lay; try { m = solid(x - w / 2, z - h / 2, w, h, y0, len, o); } finally { put = keep; } return m;
+}
 function quad(p0, p1, p3, n) {   /* corner p0 (uv 0,0), p1 (1,0), p3 (0,1) */
   const p2 = p0.map((v, i) => p1[i] + p3[i] - v);
   return upload([...p0, ...p1, ...p2, ...p3], [...n, ...n, ...n, ...n], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]);
@@ -485,8 +503,10 @@ const add = (mesh, m = {}) => { const it = { mesh, mode: 0, col: BODY, spec: .1,
 const SQUISH = { down: [34, .8], up: [24, .62], soft: 1, click: 0 }, CLICK = { down: [120, .7], up: [105, .65], soft: .2, click: .035 };
 /* spec: what it mirrors head on; rough: 0 a mirror, 1 chalk */
 const SILICONE = { col: RUB, kind: 1, spec: .025, rough: .6 }, PLASTIC = { kind: 3, spec: .04, rough: .4 }, STEEL = { kind: 2, col: "#c9cbd0", rough: .22 };
-const shadow = { mesh: quad([-50, -40, -H - 6.5], [950, -40, -H - 6.5], [-50, 570, -H - 6.5], [0, 0, 1]), mode: 4, alpha: .8 };
+const [BW, BD, BH] = dev ? dev.size : [900, 530, H];
+const shadow = { mesh: quad([-50, -40, -BH - 6.5], [BW + 50, -40, -BH - 6.5], [-50, BD + 40, -BH - 6.5], [0, 0, 1]), mode: 4, alpha: .8 };
 /* the case: the top shell and the bottom pan, flush, each edge slightly rounded where they meet: the seam */
+if (!dev) {
 add(solid(0, 0, 900, 530, -H + 10, H - 10, { r: 70, n: 2.6, edge: 4, bottom: .9, seg: 40, k: 8 }), { ...PLASTIC, mode: 1, r: R_PANEL, cut: 3 });
 add(solid(0, 0, 900, 530, -H, 10, { r: 70, n: 2.6, edge: .9, bottom: 4, seg: 40, k: 6 }), { ...PLASTIC });
 for (const [x, y] of [[62, 62], [838, 62], [62, 468], [838, 468]]) add(solid(x - 18, y - 18, 36, 36, -H - 8, 8, { r: 18, seg: 14, edge: 3, k: 3 }), { col: "#0e0e10", spec: .01 });
@@ -513,7 +533,6 @@ for (const [n, x, y, w, h, l] of L.buttons) {
   add(solid(x - w / 2, y - h / 2, w, h, MAT - 2, BTN + 2, { r: oct ? 6.5 : 8, n: 2.2, edge: 2.8, seg: 14, k: 8, dome: .4, sides: 3, rings: 9 }),
       { ...SILICONE, mode: 2, r: r1, r2, ink: INK, glowCol: led || "#6f7dff", name: n, press: 2.8, feel: CLICK, pad: oct ? 1 : 2, box: [x, y, w / 2, h / 2], br: oct ? 6.5 : 8 });
 }
-const KEYN = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25, 0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26];   /* the keys as drawn (black, white) -> the FM-1's key: 0 = F3 */
 L.keys.forEach(([x, y, w, h, bt, bl, l], ki) => {
   const top = y - h / 2;
   const [r1, r2] = cell(w, h, (blur, col) => {
@@ -521,7 +540,7 @@ L.keys.forEach(([x, y, w, h, bt, bl, l], ki) => {
     A.strokeStyle = col; if (l) strokeText(A, l, w / 2, 372 - top, 5.8, 1.05, 2, 2.9);
   });
   add(solid(x - w / 2, top, w, h, MAT - 2, KEY + 2, { r: w / 2, edge: 3.6, seg: 24, k: 9, dome: .5, sides: 7, rings: 14 }),
-      { ...SILICONE, mode: 2, r: r1, r2, ink: INK, glowCol: "#ffffff", name: "K" + KEYN[ki], press: 5.5, feel: SQUISH, pad: 0, box: [x, y, w / 2, h / 2], br: w / 2, rest: [0, h * .2] });
+      { ...SILICONE, mode: 2, r: r1, r2, ink: INK, glowCol: "#ffffff", name: "K" + L.keyn[ki], press: 5.5, feel: SQUISH, pad: 0, box: [x, y, w / 2, h / 2], br: w / 2, rest: [0, h * .2] });
 });
 
 for (const it of items) if (it.knob === "MASTER") for (const s of it.st) s.a = s.ta = potAngle(.7);
@@ -533,13 +552,10 @@ for (const it of items) if (it.knob === "MASTER") for (const s of it.st) s.a = s
     add(sheet(x, y, w, h, MAT, 1.7), { ...SILICONE, mode: 1, r: rect, cut: -1, sheet: [L.keyMat, L.octMat, L.btnMat].findIndex((m) => m[0] === x) }); }
 
 /* the USB-C cable: a plug, its grip and the cable, lying along -y behind the port (x 300, z -44) */
-function rod(x, z, y0, len, w, h, o) {   /* a solid laid down: its height runs away from the back edge */
-  const keep = upload; let m; const lay = (P, N, T, I) => { for (const A of [P, N]) for (let i = 0; i < A.length; i += 3) { const a = A[i], b = A[i + 1], c = A[i + 2]; A[i] = a; A[i + 1] = -c; A[i + 2] = b; } return keep(P, N, T, I); };
-  put = lay; try { m = solid(x - w / 2, z - h / 2, w, h, y0, len, o); } finally { put = keep; } return m;
-}
 for (const [y0, len, w, h, o, c] of [[-14, 18, 25, 8, { r: 4, seg: 10 }, STEEL],
   [4, 50, 36, 17, { r: 7, seg: 12, edge: 3, bottom: 2 }, SILICONE], [50, 1500, 10, 10, { r: 5, seg: 12 }, SILICONE]])
   add(rod(300, -44, y0, len, w, h, o), { ...c, plug: 1, cast: false });
+}
 
 /* ---- textures ---- */
 const tex = (src, mip) => {
@@ -553,7 +569,10 @@ const tex = (src, mip) => {
   if (mip) gl.generateMipmap(gl.TEXTURE_2D);
   return t;
 };
+let tMore = null;                                    /* a texture of the other device's own, painted again when it changes */
+if (dev) dev.build({ A, AW, AH, nr, surface, rrect, cell, solid, quad, rod, upload, add, SQUISH, CLICK, SILICONE, PLASTIC, STEEL, BODY, PRINT, strokeText, LOGO, cellY: (y) => { ay = y; } });
 const tAtlas = tex(AT, true);
+const more = (c) => { if (tMore) gl.deleteTexture(tMore); tMore = tex(c, true); };
 SX.fillStyle = "#000"; SX.fillRect(0, 0, 480, 480);
 const tScreens = Array.from({ length: sets }, () => tex(SC, true));
 const glowQ = quad([-1, -1, 0], [1, -1, 0], [-1, 1, 0], [0, 0, 1]);
@@ -600,12 +619,13 @@ const M = {
 };
 /* draw a view into the canvas, w x h CSS pixels; k: CSS pixels per panel unit; off: where the panel's point lands (0..1);
    D: the camera's distance in CSS pixels (far: little perspective, as the eye sees a small object) */
-const LD = (() => { const l = Math.hypot(-.12, .74, .66); return [-.12 / l, .74 / l, .66 / l]; })();   /* the key light (L1 in the shader) */
+const LD = (() => { const l = Math.hypot(...KEYDIR); return KEYDIR.map((v) => v / l); })();   /* the key light (L1 in the shader) */
+const LR = Math.hypot(BW, BD) / 2 + 23;   /* the light's reach: the whole device */
 const LV = (() => {   /* view directions to the light's: z towards it */
   const z = LD, xl = Math.hypot(z[2], z[0]), x = [z[2] / xl, 0, -z[0] / xl], y = [z[1] * x[2], z[2] * x[0] - z[0] * x[2], -z[1] * x[0]];
   return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, 0, 0, 0, 1]);
 })();
-const moveOf = (it, set) => { const s = it.st[set]; return it.plug ? [0, -(1 - fx.plug) * 420, 0, 0] : [0, 0, it.slot >= 0 ? 0 : -(it.press || 0) * s.d, s.a]; };
+const moveOf = (it, set) => { const s = it.st[set]; return it.lean ? [it.lean[0], it.lean[1], 0, 0] : it.plug ? [0, -(1 - fx.plug) * 420, 0, 0] : [0, 0, it.slot >= 0 ? 0 : -(it.press || 0) * s.d, s.a]; };
 /* where a finger is on a key or button, from its centre (none: where one usually is) */
 function touch(name, x, y, set = 0) {
   const it = items.find((i) => i.name === name); if (!it || !it.box) return;
@@ -631,7 +651,7 @@ function bendOf(u, it) {
 function draw(v, w, h, k, off, D, px, set) {
   const rad = RAD, rx = v.rx, rz = v.rz;
   const mv = [M.tr(0, 0, -D), M.rx(-rx * rad), M.rz(-rz * rad), M.sc(k, -k, k), M.tr(-v.x, -v.y, 0)].reduce(M.mul);
-  const turn = M.mul(M.rx(-rx * rad), M.rz(-rz * rad)), sm = [M.sc(1 / 545, 1 / 545, -1 / 560), LV, turn, M.sc(1, -1, 1), M.tr(-450, -265, 40)].reduce(M.mul);
+  const turn = M.mul(M.rx(-rx * rad), M.rz(-rz * rad)), sm = [M.sc(1 / LR, 1 / LR, -1 / (LR + 15)), LV, turn, M.sc(1, -1, 1), M.tr(-BW / 2, -BD / 2, 40)].reduce(M.mul);
   gather(set);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, SHN, SHN); gl.useProgram(sprog); gl.uniformMatrix4fv(SU.uSM, false, sm);
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
@@ -645,14 +665,14 @@ function draw(v, w, h, k, off, D, px, set) {
   P[0] = f / (w / h); P[5] = f; P[10] = (fa + n) / (n - fa); P[11] = -1; P[14] = (2 * fa * n) / (n - fa);
   gl.uniformMatrix4fv(U.uMV, false, mv); gl.uniformMatrix4fv(U.uP, false, P);
   gl.uniformMatrix3fv(U.uNM, false, [mv[0], mv[1], mv[2], mv[4], mv[5], mv[6], mv[8], mv[9], mv[10]]);
-  gl.uniform2f(U.uOff, off[0] * 2 - 1, 1 - off[1] * 2);
+  gl.uniform1f(U.uGain, dev ? dev.gain || 1 : 1); gl.uniform2f(U.uSpan, .5 / LR, .5 / (LR + 15)); gl.uniform2f(U.uOff, off[0] * 2 - 1, 1 - off[1] * 2);
   gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0);
   const one = (it) => {
-    gl.bindTexture(gl.TEXTURE_2D, it.mode === 3 ? tScreens[set] : tAtlas);
-    gl.uniform1i(U.uMode, it.mode); gl.uniform3fv(U.uCol, rgb(it.col || BODY)); gl.uniform3fv(U.uInk, rgb(it.ink || INK)); gl.uniform3fv(U.uLab, rgb(SLOT));
+    gl.bindTexture(gl.TEXTURE_2D, it.mode === 3 ? tScreens[set] : it.own ? tMore : tAtlas);
+    gl.uniform1i(U.uMode, it.mode); { const c = rgb(it.z && it.z[set] || it.col || BODY), d = it.tint ? Math.min(1, Math.max(0, it.st[set].d)) * .85 : 0; if (d) rgb(it.tint).forEach((v, i) => { c[i] += (v - c[i]) * d; }); gl.uniform3fv(U.uCol, c); } gl.uniform3fv(U.uInk, rgb(it.ink || INK)); gl.uniform3fv(U.uLab, rgb(SLOT));
     gl.uniform3fv(U.uGlowCol, rgb(it.glowCol || "#ffffff")); gl.uniform4fv(U.uR, it.r || [0, 0, 1, 1]); gl.uniform4fv(U.uR2, it.r2 || [0, 0, 1, 1]);
-    gl.uniform1f(U.uGlow, it.st ? it.st[set].g : 0); gl.uniform4fv(U.uMove, it.st ? moveOf(it, set) : [0, 0, 0, 0]); gl.uniform2fv(U.uPiv, it.piv || [0, 0]); bendOf(U, it); gl.uniform3fv(U.uHole, it.hole || [0, 0, 1]); gl.uniform1f(U.uSpec, it.spec || 0);
-    gl.uniform1f(U.uRough, it.rough || 8); gl.uniform1f(U.uAlpha, it.alpha ?? 1); gl.uniform1i(U.uKind, it.kind || 0);
+    gl.uniform1f(U.uGlow, it.st ? it.st[set].g : 0); gl.uniform4fv(U.uMove, it.st ? moveOf(it, set) : [0, 0, 0, 0]); gl.uniform2fv(U.uPiv, it.piv || [0, 0]); gl.uniform3fv(U.uRoll, it.roll || [0, 0, 0]); bendOf(U, it); gl.uniform3fv(U.uHole, it.hole || [0, 0, 1]); gl.uniform1f(U.uSpec, it.spec || 0);
+    gl.uniform1f(U.uRough, it.rough || 8); gl.uniform1f(U.uMilk, it.milk || 0); gl.uniform1f(U.uEmit, it.emit || 0); if (it.kind === 1) { gl.uniform3fv(U.uReach, it.reach || [11, 5.5, 1.5]); gl.uniform3fv(U.uSkin, it.reach ? [1, 1, 1] : [1.08, 1, .85]); } gl.uniform1f(U.uAlpha, it.alpha ?? 1); gl.uniform1i(U.uKind, it.kind || 0);
     gl.bindVertexArray(it.mesh.vao); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0);
   };
   gl.uniform2fv(U.uFade, set ? [0, 0] : fx.fade);
@@ -660,9 +680,28 @@ function draw(v, w, h, k, off, D, px, set) {
     const g = 700 * k; gl.uniformMatrix4fv(U.uMV, false, [M.tr(0, 0, -D), M.sc(g, g * .8, 1)].reduce(M.mul)); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.BLEND);
     one({ mesh: glowQ, mode: 7 }); gl.uniformMatrix4fv(U.uMV, false, mv); }
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
-  items.forEach((it) => { if (it.mode !== 6 && !(it.plug && (set || fx.plug <= 0))) one(it); });
+  items.forEach((it) => { if (it.mode !== 6 && it.mode !== 5 && !(it.plug && (set || fx.plug <= 0))) one(it); });
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-  one(shadow); items.forEach((it) => { if (it.mode === 6) one(it); });
+  one(shadow); items.forEach((it) => { if (it.mode === 6 || it.mode === 5) one(it); });
 }
-return { gl, items, L, KH, H, MAT, KEY, RAD, SC, SX, tScreens, upScreen, shown, apply, boot, settle, draw, fx, BTN_N, KNOB_N, potAngle, touch };
+return { more, gl, items, L, KH, H, MAT, KEY, RAD, SC, SX, tScreens, upScreen, shown, apply, boot, settle, draw, fx, BTN_N, KNOB_N, potAngle, touch };
+}
+/* only its keybed, close up. names[k]: what key k (0 = F3) does, printed above the black keys and below the white ones ("|": two lines).
+   size() fits its parent, press(k, on), squeeze(k, 0..1), at(x, y): the key there or -1 */
+function makeFM1Keys(cv, logo, names) {
+  const m = makeFM1(cv, logo, 1, null, (A) => {
+    LAYOUT.keys.forEach(([x], i) => { const up = i < 11, l = names[LAYOUT.keyn[i]].split("|"), y = up ? 291 - (l.length - 1) * 8.6 : 504.5; l.forEach((s, n) => strokeText(A, s, x, y + n * 8.6, 5.2, .85, 1.6, 2.5)); });
+  });
+  if (!m) return null;
+  m.fx.glow = false;
+  const X0 = 24, X1 = 876, Y0 = 276, Y1 = 524, keys = m.items.filter((it) => it.box && it.name[0] === "K"), key = (n) => keys.find((it) => it.name === "K" + n), view = { rx: 20, rz: 0, x: 450, y: (Y0 + Y1) / 2 };
+  let W = 0, H = 0, k = 1, D = 1, raf = 0;
+  const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  function tick() { raf = 0; if (!cv.isConnected || !W) return; const go = m.settle(0, false); m.draw(view, W, H, k, [.5, .5], D, [cv.width, cv.height], 0); if (go) kick(); }
+  return {
+    size() { const p = cv.parentElement.clientWidth, dpr = Math.min(devicePixelRatio || 1, 2); if (!p) return; W = Math.max(p, 760); k = W / (X1 - X0); H = Math.round((Y1 - Y0) * k * Math.cos(view.rx * m.RAD)); cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); D = W * 6; kick(); },
+    press(n, on) { const it = key(n); if (it) { it.st[0].td = it.st[0].tg = on ? 1 : 0; kick(); } },
+    squeeze(n, v) { const it = key(n); if (it && it.st[0].td) { it.st[0].td = 1 + v * .35; kick(); } },
+    at(px, py) { const a = view.rx * m.RAD, x = view.x + (px - W / 2) / k, y = view.y + ((py - H / 2) / k + m.KEY * Math.sin(a)) / Math.cos(a), it = keys.find(({ box: [cx, cy, w, h] }) => Math.abs(x - cx) < w + 3 && Math.abs(y - cy) < h + 3); return it ? +it.name.slice(1) : -1; },
+  };
 }

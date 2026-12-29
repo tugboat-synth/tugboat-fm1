@@ -5,6 +5,7 @@
 //! Nothing is connected before the page asks for it, and nothing is written before it starts the plan it showed.
 
 use serde_json::{Map, Value, json};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -48,9 +49,17 @@ fn state(s: &Shared) -> Value {
     })
 }
 
+static BY_PAGE: AtomicBool = AtomicBool::new(false);
+
+/// The page's own install, over MIDI, begins or ends.
+#[tauri::command]
+pub fn flash_page(on: bool) {
+    BY_PAGE.store(on, Ordering::Relaxed);
+}
+
 /// Is the flash being written? Then the program must not end.
 pub fn writing() -> bool {
-    FLASH.get().is_some_and(|(c, _)| c.snapshot().phase == Phase::Working)
+    BY_PAGE.load(Ordering::Relaxed) || FLASH.get().is_some_and(|(c, _)| c.snapshot().phase == Phase::Working)
 }
 
 fn controller() -> Result<&'static Controller, String> {

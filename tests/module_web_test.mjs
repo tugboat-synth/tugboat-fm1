@@ -40,31 +40,32 @@ const i0 = await info();
 ok((i0.caps & 5) === 5 && i0.engines[5] === "MISSING" && i0.engines[7] === "MISSING", "web: INFO says that modules can be installed; VOICE and WHEEL are not built in");
 const l0 = await list();
 ok(l0.items.length === 0 && l0.free === 496 && l0.run === 496 && l0.first === 16 && l0.pages === 512, "web: an empty area, 124 KB free");
+const rack = names.filter((n) => !["phase", "drums", "juno", "phys"].includes(n));   /* (what fits, with room left to replace a few) */
 ok(names.every((n) => MOD.check(file[n]) && MOD.unfit(MOD.head(file[n]), l0) === null), `web: ${names.length} module files belong to this firmware (the struct hash of the FM-1's compiler is the same)`);
 ok(names.every((n) => eq(MOD.place(file[n], 0x02090000 + 0x4300), placed[n])), "web: relocated by the page as by tools/build_module.py");
 {
   let miss = 0;
-  for (let i = 0; i < file.ring.length * 8; i++) { const b = file.ring.slice(); b[i >> 3] ^= 1 << (i & 7); if (i >> 3 < 60 && MOD.check(b)) miss++; else if (i >> 3 >= 64 && MOD.check(b)) miss++; }
-  for (let n = 0; n < file.ring.length; n++) if (MOD.check(file.ring.slice(0, n))) miss++;
+  for (let i = 0; i < file.fx_ring.length * 8; i++) { const b = file.fx_ring.slice(); b[i >> 3] ^= 1 << (i & 7); if (i >> 3 < 60 && MOD.check(b)) miss++; else if (i >> 3 >= 64 && MOD.check(b)) miss++; }
+  for (let n = 0; n < file.fx_ring.length; n++) if (MOD.check(file.fx_ring.slice(0, n))) miss++;
   ok(miss === 0, "web: a damaged or shortened file is refused before anything is sent");
 }
-for (const n of names) await MOD.install(rq, file[n]);
+for (const n of rack) await MOD.install(rq, file[n]);
 let l = await list();
-ok(l.items.length === names.length && l.items.every((i) => i.state === 1 && !i.rc && !i.runs), `web: installed: ${live(l)}`);
+ok(l.items.length === rack.length && l.items.every((i) => i.state === 1 && !i.rc && !i.runs), `web: installed: ${live(l)}`);
 ok(l.items.every((i, k) => i.page === (k ? l.items[k - 1].page + MOD.pages(l.items[k - 1].size) : 16)), "web: one behind the other");
-ok(l.items.every((i, k) => eq(nor(AREA + i.page * 256, AREA + i.page * 256 + i.size), MOD.place(file[names[k]], MOD.AREA + i.page * 256, MOD.ON))), "web: in the flash: the file, relocated, on");
+ok(l.items.every((i, k) => eq(nor(AREA + i.page * 256, AREA + i.page * 256 + i.size), MOD.place(file[rack[k]], MOD.AREA + i.page * 256, MOD.ON))), "web: in the flash: the file, relocated, on");
 ok(outside(), "web: nothing else in the flash changed");
 w.play_restart();
 l = await list();
 const i1 = await info();
 ok(l.items.every((i) => i.runs) && i1.engines[5] === "VOICE" && i1.engines[7] === "WHEEL", "web: after a restart all run: VOICE and WHEEL are back under their numbers");
-ok(await fails(MOD.install(rq, file.ring)) === MOD.RC.USED, "web: the same again is refused without 'replace'");
-await MOD.install(rq, file.ring, { replace: true });
+ok(await fails(MOD.install(rq, file.fx_ring)) === MOD.RC.USED, "web: the same again is refused without 'replace'");
+await MOD.install(rq, file.fx_ring, { replace: true });
 l = await list();
 ok(l.items.filter((i) => i.name === "RING" && i.state === 1).length === 1, "web: replaced: one RING is on");
 ok(eq(await MOD.read(rq, l.items.find((i) => i.name === "WHEEL")), nor(...(() => { const i = l.items.find((x) => x.name === "WHEEL"), a = AREA + i.page * 256; return [a, a + i.size]; })())), "web: read back");
 w.play_song(1);
-ok(await fails(MOD.install(rq, file.vps, { replace: true })) === MOD.RC.BUSY && await fails(MOD.remove(rq, 16)) === MOD.RC.BUSY, "web: refused while the song plays");
+ok(await fails(MOD.install(rq, file.phase, { replace: true })) === MOD.RC.BUSY && await fails(MOD.remove(rq, 16)) === MOD.RC.BUSY, "web: refused while the song plays");
 w.play_song(0);
 {                                                     /* replies that get lost: the page asks again, the FM-1 takes it as done */
   let k = 0;
@@ -75,19 +76,19 @@ w.play_song(0);
   ok(l.items.filter((i) => i.name === "VOICE" && i.state === 1 && !i.rc).length === 1, "web: every fifth reply lost: installed once");
 }
 /* TIDY, with a few of them (a cut at each write) */
-const few = ["drawbar", "formant", "ring", "vowel", "vps"];
+const few = ["drawbar", "formant", "fx_ring", "fx_vowel", "phase"];
 const text = (x) => x.items.map((i) => i.name).sort().join();
 const order = (x) => x.items.reduce((at, i) => (i.page === at ? at + MOD.pages(i.size) : -1), 16) > 0;
 async function mess() {                               /* gaps in front, in the middle and at the end */
   w.play_start();
   for (const n of few) await MOD.install(rq, file[n]);
   await MOD.install(rq, file.drawbar, { replace: true });
-  await MOD.install(rq, file.vps, { replace: true });
-  await MOD.install(rq, file.ring, { replace: true });
+  await MOD.install(rq, file.phase, { replace: true });
+  await MOD.install(rq, file.fx_ring, { replace: true });
   w.play_restart();
   return list();
 }
-const want = "RING,VOICE,VOWEL,VPS,WHEEL";
+const want = "PHASE,RING,VOICE,VOWEL,WHEEL";
 l = await mess();
 const p = MOD.plan(l);
 let kept = null, sawKept = 0;

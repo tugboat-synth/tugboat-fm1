@@ -140,7 +140,8 @@ UI_SMALL static uint32_t ed_r14(const uint8_t *a) { return (uint32_t)a[0] | (uin
 /* start -> start, ABI, layout, need, first page, pages, free, longest free run, state limits, next, count, modules */
 UI_SMALL static void mod_list_reply(uint32_t start)
 {
-    uint32_t off = MOD_FIRST, at, i, k, longest, first, nfree = mod_free(0, &longest, &first), eng = 0, fx = 0, cnt, next;
+    uint32_t off = MOD_FIRST, at, i, k, longest, first, nfree = mod_free(0, &longest, &first), cnt, next;
+    uint64_t eng = 0, fx = 0;                               /* (the numbers seen: effects go past 31) */
     mod_hdr_t h;
     ed_14(start);
     ed_14(MOD_ABI);
@@ -157,13 +158,14 @@ UI_SMALL static void mod_list_reply(uint32_t start)
     cnt = ed_n;
     ed_b(0);
     for (i = 0; mod_walk(&off, &at, &h); i++) {
-        uint32_t rc = MOD_ESTATE, *seen = h.kind == MODK_ENGINE ? &eng : &fx;
+        uint32_t rc = MOD_ESTATE;
+        uint64_t *seen = h.kind == MODK_ENGINE ? &eng : &fx;
         if (h.state == MOD_ST_ON) {
             rc = mod_test(at, &h);
             if (rc == MOD_OK && (*seen >> h.id & 1u))
                 rc = MOD_EID;                           /* (two with one number: the first starts) */
             if (rc == MOD_OK)
-                *seen |= 1u << h.id;
+                *seen |= 1ull << h.id;
             for (k = 0; k < mod_n; k++)                 /* what only the start-up knows: a crash in it; one in RAM */
                 if (mod_list[k].off == at && (mod_list[k].rc == MOD_ECRASH || rc == MOD_ELINK))
                     rc = mod_list[k].rc;
@@ -196,7 +198,7 @@ UI_SMALL static uint32_t mod_begin(const uint8_t *a, uint32_t na, uint32_t *page
     if (na != 13u)
         return MOD_EARGS;
     size = ed_bk_r32(a + 2), ram = ed_bk_r32(a + 7);
-    if (a[0] != MODK_ENGINE && a[0] != MODK_INSERT)
+    if (a[0] < MODK_ENGINE || a[0] > MODK_STEREO)
         return MOD_EKIND;
     if (!mod_id_ok(a[0], a[1]))
         return MOD_EID;

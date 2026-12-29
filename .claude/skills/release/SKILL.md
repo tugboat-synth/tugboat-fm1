@@ -36,8 +36,11 @@ Betas go out until the firmware is stable, then the full release. M goes up by o
 ```sh
 ./build.sh --release 26.1-beta1           # -> build/tugboat-26.1-beta1.fwsc
 git tag v26.1-beta1 && git push origin main v26.1-beta1
-gh release create v26.1-beta1 build/tugboat-26.1-beta1.fwsc --prerelease --title "Tugboat 26.1 beta 1" --notes-file NOTES
-tools/site.sh 26.1-beta1 && tools/publish_pages.sh   # the Install tab warns: alpha, own risk (web/beta_banner.html)
+tools/site.sh 26.1-beta1 && tar -czf build/site.tar.gz -C build/site .
+gh release create v26.1-beta1 build/tugboat-26.1-beta1.fwsc build/site.tar.gz --draft --prerelease --title "Tugboat 26.1 beta 1" --notes-file NOTES
+gh workflow run app.yml -f version=26.1-beta1        # the desktop app for macOS, Windows, Linux into the draft (gh run watch)
+gh release delete-asset v26.1-beta1 site.tar.gz -y && gh release edit v26.1-beta1 --draft=false
+tools/publish_pages.sh                               # last: the site links to the release's files. The Install tab warns: alpha, own risk
 ```
 
 ## A release vYY.N

@@ -69,6 +69,7 @@ static void step_in_push(uint32_t ev)
     step_in_w++;
 }
 static volatile uint8_t transport_req;   /* 1 start, 2 stop (from the UI); 3 start from a MIDI START */
+static volatile uint8_t cut_req;         /* bit per track: and end them at once (CC 120, all sound off) */
 static volatile uint8_t panic_req;       /* bit per track: release every sounding note (preset / engine change) */
 static volatile uint8_t arp_keep_req;    /* (2.7) bit per track: a sound loaded under its running arp: the arp's notes stay */
 
@@ -174,6 +175,7 @@ static uint32_t layer_now(void)
  * events of lk_q, ui_studio.c grid_key) and play nothing */
 #define KB_GRID LY_COUNT
 static volatile uint8_t kb_grid;
+static volatile uint8_t kb_menu;                     /* (26.1) the settings: so many white keys are its rows, and play nothing */
 /* the keys of the layers the UI handles (steps, key, mix): key k down / up, in order */
 #define LKQ 16u
 static volatile uint16_t lk_q[LKQ];
@@ -192,13 +194,22 @@ static void lk_push(uint32_t layer, uint32_t k, uint32_t down)
  * scale from C4 = the root, the black keys are silent; SNAP: every key, rounded down into the scale */
 #define CHORD_BUILD 6                        /* 26.1, P_CHORD: one hand picks the kind (the 7 lowest keys), the other the root */
 static int chord_build(const track_t *t) { return TUGBOAT_SYNTH && t->p[P_CHORD] == CHORD_BUILD; }
+/* its notes are drums of the General MIDI map: the GM KIT set, the DRUMS synth (the engine it switches to) */
+static int gm_kit(const track_t *t)
+{
+#if TUGBOAT_SYNTH
+    if (t->eng_req % NENGINES == ENGI_DRUMS)
+        return 1;
+#endif
+    return ENGINES[t->eng_req % NENGINES] == &ENG_SAMPLE && drum_set() >= 0 &&
+           (uint32_t)t->p[P_E0] % (SMP_NSETS ? SMP_NSETS : 1u) == (uint32_t)drum_set();
+}
 /* a key of the track's scale (not the drum track, the GM kit or SLICE): kb_pitch maps it (SLOOP 2.6, #191) */
 static int kb_scaled(const track_t *t)
 {
     if (is_drum(t))
         return 0;
-    if (ENGINES[t->eng_req % NENGINES] == &ENG_SAMPLE && drum_set() >= 0 &&   /* (the engine it switches to) */
-        (uint32_t)t->p[P_E0] % (SMP_NSETS ? SMP_NSETS : 1u) == (uint32_t)drum_set())
+    if (gm_kit(t))
         return 0;
 #if FELUCCA_SLICE
     if (ENGINES[t->eng_req % NENGINES] == &ENG_SLICE)
@@ -262,13 +273,22 @@ static uint32_t kb_pitch(const track_t *t, uint32_t k, int32_t oct)
     }
     return (uint32_t)clamp(n + oct + t->p[P_TRANS], 0, 127);
 }
+#if TUGBOAT_SYNTH
+/* the DRUMS synth on the FM-1's keys (F3 up): the white ones the kit, the black ones the effects, then tambourine, claves
+ * and the muted conga (web/editor.html DRM_KEY) */
+static const uint8_t DR_KEY[27] = {36, 27, 35, 32, 38, 29, 39,   42, 28, 46, 30, 37,
+                                   40, 31, 45, 33, 47, 34, 50,   49, 54, 51, 75, 70,   63, 62, 56};
+#endif
 /* key k -> note on track t (KB_SILENT: none) */
 static uint32_t kb_map(const track_t *t, uint32_t k)
 {
     if (is_drum(t))
         return LANE_NOTE[lane_of_key(k)];
-    if (ENGINES[t->eng_req % NENGINES] == &ENG_SAMPLE && drum_set() >= 0 &&   /* (the engine it switches to) */
-        (uint32_t)t->p[P_E0] % (SMP_NSETS ? SMP_NSETS : 1u) == (uint32_t)drum_set())   /* GM KIT: lowest key = kick (C2), no scale */
+#if TUGBOAT_SYNTH
+    if (t->eng_req % NENGINES == ENGI_DRUMS)     /* DRUMS: every key a sound of its own, whatever OCT says */
+        return DR_KEY[k % 27u];
+#endif
+    if (gm_kit(t))   /* GM KIT: lowest key = kick (C2), no scale */
         return (uint32_t)clamp(36 + 12 * song.octave + (int32_t)k, 0, 127);
 #if FELUCCA_SLICE
     if (ENGINES[t->eng_req % NENGINES] == &ENG_SLICE)   /* SLICE: lowest key = slice 0 (C4 + ROOT), no scale */
@@ -1219,6 +1239,11 @@ static uint32_t ft_btn_prev;
 static volatile uint8_t ft_bars;              /* the loop just closed: bars (the UI says so), 0xFF dropped */
 static volatile uint32_t ft_close_ms;         /* when (the UI drops the press that closed it) */
 static volatile uint8_t ft_closed;            /* (ft_close_ms is set) */
+/* 26.1: a controller's endless knobs (CC 102..108: 1..63 steps right, 127..65 left) turn the FM-1's own: SELECT ALGO PRESETS
+ * KNOB 1..4 (panel.c EN_*, panel_enc) */
+#define EXT_ENC 7u
+static volatile int32_t ext_enc[EXT_ENC];
+static volatile uint8_t ext_tr;               /* 26.1: a controller's transport buttons (CC 115..119; 113, 114), a bit each, for the UI */
 
 #if TUGBOAT_SYNTH
 #include "looper.c"
@@ -1560,6 +1585,16 @@ static int ft_owns_press(void)
     return ft_on || (ft_closed && (uint32_t)(fm1_ms - ft_close_ms) < 300u);
 }
 
+static void ft_drop(void)                             /* the take goes, nothing changes */
+{
+    ft_on = 0;
+#if TUGBOAT_SYNTH
+    lp_drop();
+#endif
+    ft_bars = 0xFF;
+    ft_close_ms = fm1_ms;
+    ft_closed = 1;
+}
 /* a free take, once per block: REC closes it, PLAY drops it (their press, timed here, not by the UI) */
 static void ft_block(void)
 {
@@ -1569,17 +1604,43 @@ static void ft_block(void)
         return;
     ft_t++;
     if (press & ft_drop_mask) {
-        ft_on = 0;                                    /* PLAY: dropped, nothing changes */
-#if TUGBOAT_SYNTH
-        lp_drop();
-#endif
-        ft_bars = 0xFF;
-        ft_close_ms = fm1_ms;
-        ft_closed = 1;
+        ft_drop();                                    /* PLAY */
     } else if ((press & ft_btn_mask) || ft_t >= FT_BLOCKS) {
         ft_close();
     }
 }
+
+#if TUGBOAT_SYNTH
+/* 26.1: a controller's transport button: 0 << 1 >> (PRESETS) 2 STOP 3 PLAY 4 REC. The UI does it (ui_synth.c ext_transport); a free
+ * take ends here, on time: STOP drops it, as PLAY on the FM-1 */
+static void ext_button(uint32_t b)
+{
+    if (song.g[G_ROUTE])
+        return;                                       /* (IN = CLOCK) */
+    if (b < 2u) {                                     /* << >>: the sound before, the next one */
+        ext_enc[2] = clamp(ext_enc[2] + (b ? 1 : -1), -127, 127);
+        return;
+    }
+    if (ft_on) {
+        if (b == 2u)
+            ft_drop();
+        else
+            ft_close();
+    } else {
+        ext_tr |= (uint8_t)(1u << b);
+    }
+}
+/* its endless knob k, s steps: the FM-1's own (ext_enc), 7 the tempo */
+static void ext_knob(uint32_t k, int32_t s)
+{
+    if (song.g[G_ROUTE] || s == -64)
+        return;
+    if (k < EXT_ENC)
+        ext_enc[k] = clamp(ext_enc[k] + s, -127, 127);
+    else
+        song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + s, GP[G_BPM].min, GP[G_BPM].max);
+}
+#endif
 
 /* ------------------------------------------------------------ erase --- */
 /* EDIT + key: that note / sound goes from the selected pattern. Playing: from the step playing and
@@ -1650,11 +1711,14 @@ static int8_t held_dt[NTRK][16];
 static uint8_t in_key;
 /* (#15) the notes the sustain pedal keeps in the arp after their keys came up, per part */
 static uint32_t arp_sus[NPART][4];
+static uint8_t arp_own;                    /* the arp's last note came from the FM-1's own keys (voice.c own_key) */
 static void arp_add(track_t *t, uint32_t note)
 {
     uint32_t i;
     if (t->p[P_AHOLD] && t->arp_phys == 0u)
         t->nheld = 0;                               /* new chord replaces the latched one */
+    if (t == &trk[0])
+        arp_own = own_key;
     t->arp_phys++;                                  /* every key-down: arp_remove counts every key-up */
     if (trk_index(t) < NPART)                       /* (#15) pressed again: its key holds it, not the pedal */
         arp_sus[trk_index(t)][(note >> 5) & 3u] &= ~(1u << (note & 31u));
@@ -1829,10 +1893,12 @@ static void arp_end(track_t *t)
 /* an arp note starts at velocity vel (recorded while recording: what you hear) */
 static void arp_play(track_t *t, uint32_t n, uint32_t vel)
 {
+    own_key = t == &trk[0] && arp_own;
     trk_note_on(t, n, vel);
     seq_out_on(t, n, vel);
     if ((((song.rec >> trk_index(t)) & 1u) && song.playing) || (TUGBOAT_SYNTH && ft_on))
         rec_note(t, n, vel, 0, 0);
+    own_key = 0;
 }
 
 /* Tugboat 0.8, SPICE / DICE (after the MicroFreak's): the arp's notes and the sequencer's steps vary, as much as
@@ -2136,7 +2202,7 @@ static void kh_release(track_t *t)                  /* every held note ends */
     memset(kh_mo[ti], 0, sizeof kh_mo[ti]);
     kh_phys[ti] = 0;
 }
-static void input_on(track_t *t, uint32_t note, uint32_t vel)
+static void input_on1(track_t *t, uint32_t note, uint32_t vel)
 {
     if (is_drum(t)) {                             /* (a GM note on the drum track: its lane) */
         drum_input(lane_of_note(note), vel_lvl(vel), 0, 1);
@@ -2174,6 +2240,13 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
         trk_note_chord(t, in_chord, in_chord_n, in_chord_i, vel);
     else
         trk_note_on(t, note, vel);
+}
+
+static void input_on(track_t *t, uint32_t note, uint32_t vel)
+{
+    own_key = in_key != 0u;
+    input_on1(t, note, vel);
+    own_key = 0;
 }
 
 static void input_off(track_t *t, uint32_t note)
@@ -2263,6 +2336,7 @@ static void roll_hit(uint32_t r)
         return;
     }
     arm_start(t);
+    own_key = 1;                                     /* (only the FM-1's own keys roll this way) */
     if (roll[r].off)
         trk_note_off(t, roll[r].note);
     trk_note_on(t, roll[r].note, lvl_vel(roll[r].lvl, 100));
@@ -2272,6 +2346,7 @@ static void roll_hit(uint32_t r)
         rec_note(t, roll[r].note, 100, rat, 0);
     if (ft_on && t == &trk[ft_trk % NTRK])
         ft_note_on(roll[r].note, 100), ft_note_off(roll[r].note);
+    own_key = 0;
 }
 
 static void roll_start(uint32_t k, track_t *t, uint32_t note, uint32_t lvl)
@@ -2341,6 +2416,105 @@ static void roll_block(uint32_t adv)
     }
 }
 
+#if TUGBOAT_SYNTH
+/* 26.1: AFTERTOUCH = ROLL (P_ATDST MD_ROLL, the DRUMS sounds have it): a pad or key of a controller, held and pressed in,
+ * repeats at G_ROLL on the grid, as hard as it is pressed; a tap, however hard, is one hit (it begins a roll's step after
+ * the hit at the earliest). Into the looper as if played */
+#define PZ_N 8u
+#define PZ_MIN 24u
+static struct {
+    uint8_t on, trk, note, press;
+    uint32_t t, last;                                 /* units since the hit; the grid's step, or units since the last one */
+} pz[PZ_N];
+static uint8_t mi_nt[128][4], mi_nn[128];             /* what a MIDI note played in chord mode or with QNT (midi_shape) */
+static void lay_note(uint32_t ti, uint32_t note, uint32_t vel)   /* the MULTI layer's channel (part 1), the pads' (2): a
+                                                       * note, vel 0 its end */
+{
+    uint32_t bit = 1u << (note & 31u), *live = &lay_live[ti - 1u][note >> 5], k = note | (ti == 2u ? LP_PAD : LP_PART);
+    if (vel) {
+        arm_start(TSEL);                              /* (REC armed: a pad starts the take as a key does) */
+        if (ft_on)
+            ft_note_on(k, vel);
+        else if (song.rec && song.playing)
+            lp_note_on(k, vel);
+        *live |= bit;
+        trk_note_on1(&trk[ti], note, vel);
+    } else {
+        lp_note_off(k);
+        *live &= ~bit;
+        trk_note_off1(&trk[ti], note);
+    }
+}
+static void pz_off(uint32_t ti, uint32_t note)        /* 128: every one of the part */
+{
+    uint32_t i;
+    for (i = 0; i < PZ_N; i++)
+        if (pz[i].trk == ti && (note > 127u || pz[i].note == note))
+            pz[i].on = 0;
+}
+/* every note of the layer (1) or the pads (2) ends, however it came in: before the way it comes in changes */
+static void part_let_go(uint32_t ti)
+{
+    uint32_t n;
+    trk_all_off1(&trk[ti]);
+    pz_off(ti, 128);
+    for (n = 0; n < 128u; n++)
+        if ((lay_live[ti - 1u][n >> 5] >> (n & 31u)) & 1u)
+            lay_note(ti, n, 0);
+}
+static void pz_on(const track_t *t, uint32_t note)
+{
+    uint32_t i, ti = (uint32_t)(t - trk);
+    pz_off(ti, note);
+    if (ti > 2u || t->p[P_ATDST] != MD_ROLL || t->p[P_AMODE])
+        return;
+    for (i = 0; i < PZ_N && pz[i].on; i++)
+        ;
+    if (i < PZ_N)
+        pz[i].on = 1, pz[i].trk = (uint8_t)ti, pz[i].note = (uint8_t)note, pz[i].press = 0, pz[i].t = pz[i].last = 0;
+}
+static void pz_press(const track_t *t, uint32_t note, uint32_t v)
+{
+    uint32_t i;
+    for (i = 0; i < PZ_N; i++)
+        if (pz[i].on && &trk[pz[i].trk] == t && (note > 127u || pz[i].note == note))
+            pz[i].press = (uint8_t)(v & 127u);
+}
+static void pz_block(uint32_t adv)
+{
+    uint32_t i, den = roll_den(), u = BEAT_U / den, into, slen;
+    for (i = 0; i < PZ_N; i++) {
+        track_t *t = &trk[pz[i].trk];
+        uint32_t vel, go = 0;
+        if (!pz[i].on)
+            continue;
+        pz[i].t = pz[i].t > 0x40000000u ? pz[i].t : pz[i].t + adv;
+        if (song.playing) {
+            uint32_t abs = grid_den(den, 0, &into, &slen);
+            go = abs != pz[i].last && pz[i].t >= u / 2u;
+            pz[i].last = abs;
+        } else if ((pz[i].last += adv) >= u) {
+            pz[i].last = pz[i].last - u < u ? pz[i].last - u : 0;
+            go = 1;
+        }
+        if (!go || pz[i].press < PZ_MIN || t->p[P_ATDST] != MD_ROLL)
+            continue;
+        vel = 20u + pz[i].press * 107u / 127u;
+        if (pz[i].trk) {
+            lay_note(pz[i].trk, pz[i].note, 0);
+            lay_note(pz[i].trk, pz[i].note, vel);
+        } else {
+            const uint8_t one = pz[i].note, *nt = mi_nn[one] ? mi_nt[one] : &one;   /* (the notes it plays: its release ends those) */
+            uint32_t k, nn = mi_nn[one] ? mi_nn[one] : 1u;
+            for (k = 0; k < nn; k++)
+                input_off(t, nt[k]);
+            for (k = 0; k < nn; k++)
+                input_on(t, nt[k], vel);
+        }
+    }
+}
+#endif
+
 /* ---------------------------------------------------------- keyboard --- */
 /* the level of a key on the drum track: OCT- held ghost, OCT+ held hard */
 static uint32_t key_lvl(void)
@@ -2370,17 +2544,20 @@ static int key_holds(uint32_t k, uint32_t ti, uint32_t n)
     return 0;
 }
 /* the note stays on for another key: only the counts of keys down go down, as input_off would */
-static void key_let_go_shared(track_t *t, uint32_t n)
+static void held_less(track_t *t, uint32_t n)
 {
     uint32_t ti = trk_index(t) % NTRK;
-    if (midi_local_off)
-        return;
     if (kh_on(t) && kh_has(t, n)) {
         if (kh_phys[ti])
             kh_phys[ti]--;
     } else if (t->arp_phys) {
         t->arp_phys--;
     }
+}
+static void key_let_go_shared(track_t *t, uint32_t n)
+{
+    if (!midi_local_off)
+        held_less(t, n);
 }
 /* a modifier went down or up: every chord held on part sel changes under the finger (the notes it loses end,
  * the ones it gains start; the ones it keeps ring on) */
@@ -2493,6 +2670,16 @@ static void key_down(uint32_t k)
     default:
         break;
     }
+#if TUGBOAT_SYNTH
+    if (kb_menu && layer == LY_PLAY)
+        for (i = 0; i < kb_menu; i++)
+            if (k == key_of_lane(i)) {
+                kb_kind[k] = KS_UI;
+                kb_nt[k][0] = (uint8_t)KB_GRID;
+                lk_push(KB_GRID, k, 1);
+                return;
+            }
+#endif
     if (is_drum(t) && layer == LY_PLAY && kb_grid) {   /* the DRUMS grid page: a step key */
         kb_kind[k] = KS_UI;
         kb_nt[k][0] = (uint8_t)KB_GRID;
@@ -3173,6 +3360,8 @@ static void seq_tick(track_t *t, uint32_t adv)
 static track_t *midi_track(uint32_t ch)
 {
 #if TUGBOAT_SYNTH
+    if (pads_on() && ch + 1u == pads_ch() && ch + 1u != midi_in_ch)
+        return PADS;                                  /* 26.1: the pads (IN CH the same: the keys are meant) */
     if (layer_multi() && ch + 1u == layer_ch())
         return &trk[1];                               /* 0.6, MULTI: the layer's own channel */
     if (midi_in_ch && ch + 1u != midi_in_ch)
@@ -3188,8 +3377,7 @@ static track_t *midi_track(uint32_t ch)
 #if TUGBOAT_SYNTH
 /* (#16) chord mode and QNT on notes from MIDI (the instrument, not MPE, not the MULTI layer): the note snapped down to
  * the scale, then its chord, as the keys play them. What a note-on played is kept, so its note-off ends the same notes
- * whatever changed meanwhile; a note another MIDI chord still holds rings on (#65). Returns the notes, into nt[] */
-static uint8_t mi_nt[128][4], mi_nn[128];
+ * whatever changed meanwhile (mi_nt); a note another MIDI chord still holds rings on (#65). Returns the notes, into nt[] */
 static uint32_t midi_shape(const track_t *t, uint32_t d1, int on, uint8_t *nt)
 {
     uint32_t k = 1, x, i, j, m;
@@ -3203,7 +3391,9 @@ static uint32_t midi_shape(const track_t *t, uint32_t d1, int on, uint8_t *nt)
                     if (mi_nt[x][i] == mi_nt[d1][j])
                         goto held;
             nt[k++] = mi_nt[d1][j];
-        held:;
+            continue;
+        held:
+            held_less((track_t *)t, mi_nt[d1][j]);
         }
         return k;
     }
@@ -3260,10 +3450,17 @@ static const uint8_t MIDI_CC_MAP[][2] = {
     {5, P_GLIDE}, {7, P_LEVEL}, {10, P_PAN}, {71, MCC_RES}, {72, P_REL}, {73, P_ATK}, {74, MCC_CUT}, {75, P_DEC},
     {91, P_REV}, {93, P_CHOR}, {94, P_DLY}, {76, P_LRATE}, {77, P_LD_PIT}, {78, P_LFADE},   /* (1.0: 76..78 the LFO's
                                                                                      * rate, vibrato depth, delay) */
+#if TUGBOAT_SYNTH
+    {79, P_SUS}, {80, P_E2ATK}, {81, P_E2DEC}, {82, P_E2SUS}, {83, P_E2REL}, {85, P_ED_FLT},   /* 26.1: the faders of an Arturia KeyLab as it comes:
+                                                                                     * ADSR (73 75 79 72), the second envelope's, how far the first moves the filter */
+#endif
 };
 /* Tugboat: the performance controllers of a part (eng_hybrid.c part_ctl: the matrix's MW, AT, BEND, EXPR):
  * pitch bend (En, every engine: voice.c), channel and polyphonic pressure (Dn, An), and the CCs 1 (mod
  * wheel), 11 (expression), 64 (sustain pedal), 16..19 (HYBRID: the macros M1..M4; 1.0, the others: MACROS) */
+#if TUGBOAT_SYNTH
+static void pz_press(const track_t *t, uint32_t note, uint32_t v);
+#endif
 static void part_ctl_event(track_t *t, uint32_t st, uint32_t d1, uint32_t d2)
 {
     uint32_t p = (uint32_t)(t - trk), i;
@@ -3275,7 +3472,13 @@ static void part_ctl_event(track_t *t, uint32_t st, uint32_t d1, uint32_t d2)
         c->bend = (int16_t)((((int32_t)d2 << 7 | (int32_t)d1) - 8192) * 4);
     } else if (st == 0xD0u) {
         c->at = (uint8_t)(d1 & 127u);
+#if TUGBOAT_SYNTH
+        pz_press(t, 128u, d1);
+#endif
     } else if (st == 0xA0u) {
+#if TUGBOAT_SYNTH
+        pz_press(t, d1, d2);
+#endif
         for (i = 0; i < NVOICE; i++)
             if (t->v[i].active && t->v[i].gate && t->v[i].note == d1)
                 t->v[i].pat = (uint8_t)(d2 & 127u);
@@ -3327,7 +3530,10 @@ static int part_ctl_cc(track_t *t, uint32_t cc, uint32_t value)   /* 1: taken */
         if (!midi_rpn[0] && !midi_rpn[1])
             midi_bend = (uint8_t)clamp((int32_t)value, 1, 24);
         return 1;
-    case 120: case 123: case 124: case 125: case 126: case 127:   /* (1.0) all sound / notes off (and the mode
+    case 120:                                         /* all sound off: at once, however long the sound rings on */
+        cut_req |= 1u << p;
+        /* fall through */
+    case 123: case 124: case 125: case 126: case 127:   /* (1.0) all sound / notes off (and the mode
                                                                  * messages, which mean it too) */
         panic_req |= 1u << p;
         return 1;
@@ -3449,10 +3655,92 @@ static const param_desc_t *__attribute__((noinline)) cc_target(track_t *t, uint3
     *slotp = slot;
     return d && d->max > d->min ? d : 0;
 }
+#if TUGBOAT_SYNTH
+/* What a keyboard's stick (CC 12, 13), second pedal (CC 4, 66, 67) and faders do with this synth: assets/controls.json, the same table
+ * as the editor's. ABS over the value's range; BEND lo % of the range from where it is, and back at rest; ENDS a value at either end,
+ * the middle keeps it (the organ's rotor); BAR a drawbar, out towards you; MOD the mod wheel, a stick's upper half */
+enum { CTL_ABS, CTL_BEND, CTL_ENDS, CTL_BAR, CTL_MOD };
+typedef struct { const char *eng, *label; uint8_t at, mode; int8_t lo, hi; uint8_t trk; } ctl_t;
+#include "felucca_controls.h"
+static struct { int16_t *slot, base, last; } ctl_held[3];   /* what the stick and the pedal have bent, and from where */
+/* p: a copy of t's values, or of the effects' (slot 0 first at base): what the stick bends goes back to where it rests */
+static void ctl_rest(int16_t *p, const int16_t *base, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < NELEM(ctl_held); i++)
+        if (ctl_held[i].slot >= base && ctl_held[i].slot < base + n && *ctl_held[i].slot == ctl_held[i].last)
+            p[ctl_held[i].slot - base] = ctl_held[i].base;
+}
+static int __attribute__((noinline)) ctl_native(track_t *t, uint32_t cc, int32_t v)   /* 1: done */
+{
+    static const uint8_t FADER[9] = {73, 75, 79, 72, 80, 81, 82, 83, 85};
+    static const ctl_t STICK[2] = {{"", "", 0, CTL_BEND, 50, 0, P_MAC2}, {"", "", 1, CTL_BEND, 50, 0, P_MAC1}};
+    const engine_t *e = ENGINES[t->eng_req % NENGINES];
+    const param_desc_t *d;
+    const ctl_t *c = 0;
+    int16_t *slot;
+    uint32_t at = cc == 12u ? 0u : cc == 13u ? 1u : cc == 4u || cc == 66u || cc == 67u ? 2u : 99u, i;
+    int32_t span;
+    for (i = 0; i < 9u; i++)
+        if (cc == FADER[i])
+            at = 3u + i;
+    if (at > 11u || is_drum(t) || (uint32_t)(t - trk) >= NPART)
+        return 0;
+    for (i = 0; i < NELEM(CTLS) && !c; i++)
+        if (CTLS[i].at == at && str_eq(CTLS[i].eng, e->name))
+            c = &CTLS[i];
+    if (!c && at < 2u)
+        c = &STICK[at];
+    if (!c && at == 2u)
+        part_ctl[t - trk].mw = (uint8_t)v;
+    if (!c)
+        return at == 2u;
+    if (c->mode == CTL_MOD) {                          /* (the Juno's lever: pushed, its vibrato) */
+        part_ctl[t - trk].mw = (uint8_t)(at == 2u ? v : v > 64 ? (v - 64) * 127 / 63 : 0);
+        return 1;
+    }
+    if (c->mode == CTL_BAR) {
+        drw_put(t->p, at - 3u, 8 - (v * 8 + 63) / 127);
+        return 1;
+    }
+    if (c->trk) {
+        d = &TP[c->trk];
+        slot = &t->p[c->trk];
+    } else {
+        for (i = 0; i < 8u && !str_eq(e->edit[i].label, c->label); i++)
+            ;
+        if (i > 7u)
+            return 1;
+        d = &e->edit[i];
+        slot = &t->p[P_E0 + i];
+    }
+    span = d->max - d->min;
+    if (c->mode == CTL_ENDS) {
+        i = v < 32 ? 1u : v > 95 ? 2u : 0u;
+        if (i && (i == 1u ? c->lo : c->hi) >= 0)
+            *slot = (int16_t)clamp(i == 1u ? c->lo : c->hi, d->min, d->max);
+    } else if (c->mode == CTL_BEND) {
+        int32_t by = at == 2u ? v * 2 : v > 64 ? (v - 64) * 128 / 63 * 2 : (v - 64) * 4;   /* a pedal 0..254, a stick -256..256 */
+        if (ctl_held[at].slot != slot || ctl_held[at].last != *slot) {   /* (another sound, or turned by hand since) */
+            ctl_held[at].slot = slot;
+            ctl_held[at].base = *slot;
+        }
+        *slot = (int16_t)clamp(ctl_held[at].base + by * span / 256 * c->lo / 100, d->min, d->max);
+        ctl_held[at].last = *slot;
+    } else {
+        *slot = (int16_t)(d->min + (v * span + 63) / 127);
+    }
+    return 1;
+}
+#endif
 static void midi_cc(track_t *t, uint32_t cc, uint32_t value)
 {
     int16_t *slot;
     const param_desc_t *d;
+#if TUGBOAT_SYNTH
+    if (ctl_native(t, cc, (int32_t)value))
+        return;
+#endif
     if (!part_ctl_cc(t, cc, value) && (d = cc_target(t, cc, &slot)) != 0)
         *slot = (int16_t)(d->min + ((int32_t)value * (d->max - d->min) + 63) / 127);
 #if TUGBOAT_SYNTH
@@ -3466,6 +3754,16 @@ static void midi_cc(track_t *t, uint32_t cc, uint32_t value)
 #endif
 }
 #if TUGBOAT_SYNTH
+/* a CC that sets a drawbar, a stop or a slider of this synth (ctl_native) is not the CC of its knob */
+static int ctl_takes(const track_t *t, uint32_t cc)
+{
+    static const uint8_t FADER[9] = {73, 75, 79, 72, 80, 81, 82, 83, 85};
+    uint32_t i;
+    for (i = 0; i < NELEM(CTLS); i++)
+        if (CTLS[i].at >= 3u && FADER[CTLS[i].at - 3u] == cc && str_eq(CTLS[i].eng, ENGINES[t->eng_req % NENGINES]->name))
+            return 1;
+    return 0;
+}
 /* 1.0, GLO > MIDI 2 > SEND CC: a knob turned on the instrument's sound sends the CC that sets it (the map above, and
  * the MACROS' 16..19) on the channel out, when the value it stands for changes: a DAW records the moves and plays them
  * back. A sound loaded sends nothing; a CC received is not sent back */
@@ -3488,7 +3786,7 @@ static void cc_out_knob(const int16_t *vp, int32_t old)
             q0 = (uint32_t)clamp(old + (!hy && m < 2u ? 64 : 0), 0, 127);
         } else {
             cc = MIDI_CC_MAP[i][0];
-            if ((d = cc_target(t, cc, &slot)) == 0 || slot != vp)
+            if (ctl_takes(t, cc) || (d = cc_target(t, cc, &slot)) == 0 || slot != vp)
                 continue;
             q = cc_of(d, *vp);
             q0 = cc_of(d, old);
@@ -3645,7 +3943,7 @@ static void clkout_block(uint32_t n)
  * track at the clock, the click, the rolls and the arps; then the clock moves on by n samples */
 static void events_block(uint32_t n)
 {
-    uint32_t i, pr, adv;
+    uint32_t i, k, pr, cut, adv;
     if (mo_any && !song.g[G_MIDI]) {            /* MIDI = KEYS again: end what the sequencer had sent */
         seq_out_all_off();
         mo_any = 0;
@@ -3730,6 +4028,9 @@ static void events_block(uint32_t n)
     fill_now = (uint8_t)(fill_held || fill_bar_on);
     pr = panic_req;
     panic_req = 0;
+    cut = cut_req;
+    cut_req = 0;
+    pr |= cut;
     {
         uint32_t ak = arp_keep_req;
         arp_keep_req = 0;
@@ -3740,8 +4041,22 @@ static void events_block(uint32_t n)
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         if ((pr >> i) & 1u) {
+#if TUGBOAT_SYNTH
+            if (!i) {                                 /* (the arp's notes in a take end here too) */
+                lp_note_off(t->arp_note);
+                for (k = 0; k < 3u; k++)
+                    if (t->arp_ch[k])
+                        lp_note_off(t->arp_ch[k]);
+            }
+#endif
             kh_release(t);                            /* (0.7) KBD HOLD: what it held ends */
             trk_all_off(t);
+            for (k = 0; k < NVOICE && ((cut >> i) & 1u); k++)
+                if (t->v[k].active && t->v[k].stage != 4u)
+                    t->v[k].kill = KILL_BLOCKS, t->v[k].stage = 4;           /* (its own fade: no click) */
+#if TUGBOAT_SYNTH
+            pz_off(i, 128);
+#endif
             live_held[i][0] = live_held[i][1] = live_held[i][2] = live_held[i][3] = 0;   /* (SLOOP 2.8.2: all of it ended) */
             mi_trk_held[i][0] = mi_trk_held[i][1] = mi_trk_held[i][2] = mi_trk_held[i][3] = 0;
             if (!((arp_keep_req >> i) & 1u)) {        /* (0.7, after SLOOP 2.7: a sound loaded under a running arp
@@ -3781,8 +4096,15 @@ static void events_block(uint32_t n)
         uint32_t d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu;
         track_t *t;
         mi_r++;
-        if ((pkt & 15u) == 0xFu) {                    /* clock / transport: cable 0 USB, 1 TRS */
-            mclk_event((pkt >> 8) & 0xFFu, ((pkt >> 4) & 15u) ? 2u : 1u);
+        if ((pkt & 15u) == 0xFu) {                    /* clock / transport: cable 0 USB, 1 TRS; 2, 3: MMC, a button */
+            uint32_t rt = (pkt >> 8) & 0xFFu, cb = (pkt >> 4) & 15u;
+#if TUGBOAT_SYNTH
+            if ((cb & 2u) && (rt == 0xF9u || !song.g[G_SYNC])) {
+                ext_button(rt == 0xF9u ? 4u : rt == 0xFCu ? 2u : 3u);
+                continue;
+            }
+#endif
+            mclk_event(rt, (cb & 1u) ? 2u : 1u);
             continue;
         }
 #if TUGBOAT_SYNTH
@@ -3800,6 +4122,22 @@ static void events_block(uint32_t n)
         }
 #endif
         if (st == 0xB0u) {                            /* a CC (IN = CLOCK: none) */
+#if TUGBOAT_SYNTH
+            if (d1 >= 115u && d1 <= 119u) {           /* 26.1: << >> STOP PLAY REC of a controller, on any channel */
+                if (d2 >= 64u)
+                    ext_button(d1 - 115u);
+                continue;
+            }
+            if (d1 == 113u || d1 == 114u) {           /* 26.1: the loop's last layer off, back on (SEQ and OCT -, OCT +) */
+                if (d2 >= 64u && !song.g[G_ROUTE])
+                    ext_tr |= (uint8_t)(1u << (d1 - 108u));
+                continue;
+            }
+            if (d1 >= 102u && d1 <= 109u) {           /* 26.1: its endless knobs */
+                ext_knob(d1 - 102u, d2 < 64u ? (int32_t)d2 : (int32_t)d2 - 128);
+                continue;
+            }
+#endif
             if (!song.g[G_ROUTE]) {
                 track_t *mt = midi_track(ch);
                 if (mt)                               /* (1.0: none: a channel IN CH does not take) */
@@ -3832,17 +4170,34 @@ static void events_block(uint32_t n)
             if (st == 0x90u && d2)
                 drum_input(lane_of_note(d1), vel_lvl(d2), 0, 1);
 #if TUGBOAT_SYNTH
-        } else if (t == &trk[1]) {                    /* 0.6, MULTI: the layer's channel plays it, nothing else */
-            if (st == 0x90u && d2)
-                trk_note_on1(t, d1, d2);
+        } else if (t != &trk[0]) {                    /* 0.6, MULTI: the layer's channel plays it, nothing else; the pads */
+            uint32_t ti = (uint32_t)(t - trk);
+            d2 = st == 0x90u ? d2 : 0u;
+            lay_note(ti, d1, d2);
+            if (d2)
+                pz_on(t, d1);
             else
-                trk_note_off1(t, d1);
+                pz_off(ti, d1);
 #endif
         } else {
             uint8_t nt[4];
             uint32_t nn = 1, j, on = st == 0x90u && d2;
 #if TUGBOAT_SYNTH
+            if (on && !mpe_mode && t == &trk[0]) {    /* (a key struck again without its end: it counts once, and the */
+                if (mi_nn[d1]) {                      /* chord it played ends) */
+                    for (nn = midi_shape(t, d1, 0, nt), j = 0; j < nn; j++) {
+                        mi_trk_held[0][nt[j] >> 5] &= ~(1u << (nt[j] & 31u));
+                        input_off(t, nt[j]);
+                    }
+                } else if (mi_trk_held[0][d1 >> 5] >> (d1 & 31u) & 1u) {
+                    held_less(t, d1);
+                }
+            }
             nn = midi_shape(t, d1, (int)on, nt);      /* (#16) chord mode and QNT */
+            if (on)
+                pz_on(t, d1);
+            else
+                pz_off((uint32_t)(t - trk), d1);
 #else
             nt[0] = (uint8_t)d1;
 #endif
@@ -3893,6 +4248,7 @@ static void events_block(uint32_t n)
                     }
         mi_pen[0] = mi_pen[1] = mi_pen[2] = mi_pen[3] = 0;
 #if TUGBOAT_SYNTH
+        pz_off(0, 128), part_let_go(1), part_let_go(2);
         memset(mi_nn, 0, sizeof mi_nn);               /* (#16: the chords they played, ended too) */
 #endif
     }
@@ -3904,6 +4260,9 @@ static void events_block(uint32_t n)
 #endif
     click_tick();
     roll_block(adv);
+#if TUGBOAT_SYNTH
+    pz_block(adv);
+#endif
     for (i = 0; i < (TUGBOAT_SYNTH ? 1u : NPART); i++)
         arp_tick(&trk[i], adv);
 #if TUGBOAT_SYNTH

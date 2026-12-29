@@ -124,6 +124,10 @@ int main(int argc, char **argv)
         power_cycle(); check(settings.palette == 1u && theme.set, ".. after a power cycle too, CUSTOM still in the list");
     }
     ASK(1, 5); quiet();
+    {   /* how the list of sounds is grouped (SELECT) */
+        find_by = FB_KIND; usb_rate = 2; settings_save(); quiet(); power_cycle();
+        check(find_by == FB_KIND && usb_rate == 2u, "the list grouped by KIND: kept, and the USB rate beside it"); find_by = FB_SYNTH; usb_rate = 0;
+    }
     {   /* a damaged side record; one with a colour too dark */
         side2_t s; persist_t p; int c;
         st_side_load(OBJ_SETTINGS, &s, sizeof s);

@@ -446,18 +446,10 @@ static void grain_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
  * user samples, SRC from 4.) POS moves through each source: LFO DEST SHP scans it */
 static const preset_t GRAIN_PRESETS[] = {
     /* name, {SRC, POS, SIZE, DENS, PTCH, SPRD, RAND, TONE}, {A D S R}, fenv, mono, sends */
-    {"VOX CLOUD", {4, 85, 96, 92, 0, 30, 8, 96}, {70, 100, 120, 95}, 0, 0, FX(0, 40, 18, 72)},
-    {"VOWEL DRIFT", {4, 34, 104, 86, 0, 18, 5, 100}, {80, 100, 124, 100}, 0, 0, FX(0, 34, 22, 74),
-     .x = {P_LD_SHP + 1, 44, P_LRATE + 1, 24, P_LWAVE + 1, 1}},
     {"ANGEL HALO", {4, 90, 72, 108, 12, 56, 12, 108}, {90, 100, 127, 108}, 0, 0, FX(0, 52, 30, 92)},
-    {"GLASS RAIN", {5, 18, 30, 86, 0, 104, 30, 118}, {6, 100, 120, 96}, 0, 0, FX(0, 22, 46, 74)},
-    {"CRYSTAL SWELL", {5, 96, 110, 100, 12, 14, 4, 112}, {96, 100, 127, 104}, 0, 0, FX(0, 36, 24, 84)},
+    {"CRYSTAL PAD", {5, 96, 110, 100, 12, 14, 4, 112}, {96, 100, 127, 104}, 0, 0, FX(0, 36, 24, 84)},
     {"FROZEN PAD", {6, 108, 127, 127, 0, 4, 0, 100}, {80, 100, 127, 100}, 0, 0, FX(0, 50, 14, 70)},
     {"DARK DRONE", {6, 14, 116, 90, -12, 24, 18, 64}, {100, 100, 127, 110}, 0, 0, FX(0, 30, 14, 82)},
-    {"SCAN PAD", {6, 60, 100, 96, 0, 12, 6, 104}, {70, 100, 124, 96}, 0, 0, FX(0, 46, 20, 70),
-     .x = {P_LD_SHP + 1, 52, P_LRATE + 1, 20, P_LWAVE + 1, 1}},
-    {"WIND CHOIR", {7, 60, 100, 96, 0, 44, 10, 100}, {84, 100, 124, 100}, 0, 0, FX(0, 40, 24, 86)},
-    {"BREATH GRAIN", {7, 50, 26, 94, 0, 110, 40, 110}, {10, 100, 120, 90}, 0, 0, FX(0, 20, 40, 72)},
 };
 #else
 static const preset_t GRAIN_PRESETS[] = {

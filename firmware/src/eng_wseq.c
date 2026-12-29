@@ -99,6 +99,7 @@ static void wseq_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t k = v->s[2], dir = v->s[3] & 0x80 ? -1 : 1, stopped = (v->s[3] & WSEQ_STOP) != 0;
     int32_t pscale = clamp(p[P_E5], 0, 127), ic1 = v->s[0], ic2 = v->s[1], nk, gs = v->s[5];
     uint32_t pa = v->ph[0], pb = v->ph[1], ia, ib, rnd = (uint32_t)v->s[4], p0 = (uint32_t)v->s[6];
+    int32_t b[CTL];
     fmx_tab_t ta, tb;
     tsvf_t flt;
     if (len < 64u)
@@ -119,7 +120,26 @@ static void wseq_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     fmx_tab(&ta, q->st[k].wave, ia), fmx_tab(&tb, q->st[nk].wave, ib);
     tsvf_coef(&flt, (p[P_E6] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) << 3), p[P_E7]);
     for (i = 0; i < n; i++) {
-        int32_t ya = fmx_wave(q->st[k].wave, pa, &ta, &rnd), y, x;
+        uint32_t lim = xf && !stopped && into < len - 1u ? into : len - 1u;
+        if (pos < lim) {                             /* (26.1) samples of this step alone: a loop of their own */
+            uint32_t r = lim - pos < n - i ? lim - pos : n - i, w = q->st[k].wave, e = i + r;
+            int32_t ga = q->st[k].lvl * 2184;
+            pos += r;
+            if (w == FXW_SINE || w == FXW_NOISE || ta.f) {
+                for (; i < e; i++, pa += ia) {
+                    gs += (ga - gs) >> 5;
+                    b[i] = (fmx_wave(w, pa, &ta, &rnd) * gs) >> 15;
+                }
+            } else {
+                for (; i < e; i++, pa += ia) {
+                    gs += (ga - gs) >> 5;
+                    b[i] = (fmx_rd(ta.a, ta.sh, pa) * gs) >> 15;
+                }
+            }
+            if (i >= n)
+                break;
+        }
+        int32_t ya = fmx_wave(q->st[k].wave, pa, &ta, &rnd), y;
         int32_t ga = q->st[k].lvl * 2184;             /* (15 x 2184 = 32760) */
         if (xf && pos >= into && !stopped) {         /* the next step fading in */
             int32_t f = (int32_t)(((pos - into) * xinv) >> 16), gb = q->st[nk].lvl * 2184;   /* 0..255 */
@@ -157,7 +177,10 @@ static void wseq_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
                 }
             }
         }
-        x = tsvf_lp(&flt, y * 3 >> 2, &ic1, &ic2);
+        b[i] = y;
+    }
+    for (i = 0; i < n; i++) {
+        int32_t x = tsvf_lp(&flt, b[i] * 3 >> 2, &ic1, &ic2);
         if (x > 16000 || x < -16000)
             x = soft_knee(x, 16000);
         out[i] += mulq15(mulq15(x << 1, amp_at(m, i)), VOICE_FS) << 1;
@@ -177,20 +200,8 @@ static const preset_t WSEQ_PRESETS[] = {
     /* {SEQ, RATE, XFADE, LOOP, START, PITCH, CUT, RES}, {A D S R}, ENV -> FILTER, mono */
     {"WAVE STEPS", {0, 40, 20, WL_FWD, 0, 64, 110, 10}, {0, 90, 110, 50}, 0, 0, FX(0, 20, 30, 40)},
     {"RHYTHM SEQ", {1, 40, 10, WL_FWD, 0, 64, 104, 20}, {0, 90, 120, 40}, 0, 0, FX(0, 10, 30, 30)},
-    {"SWEEP PAD", {2, 110, 127, WL_PING, 0, 64, 100, 10}, {80, 100, 120, 100}, 0, 0, FX(0, 50, 20, 70)},
-    {"FIFTH STAB", {3, 40, 0, WL_FWD, 0, 64, 112, 10}, {0, 80, 100, 40}, 0, 0, FX(0, 20, 30, 40)},
-    {"MINOR SEQ", {4, 40, 0, WL_FWD, 0, 64, 100, 30}, {0, 90, 110, 40}, 10, 1, FX(0, 10, 40, 30)},
-    {"MAJOR SEQ", {5, 40, 0, WL_FWD, 0, 64, 104, 20}, {0, 90, 110, 40}, 0, 0, FX(0, 20, 40, 40)},
-    {"OCTAVE BASS", {6, 40, 0, WL_FWD, 0, 64, 84, 30}, {0, 80, 110, 20}, 10, 1, FX(10, 0, 0, 10)},
     {"TRANCE GATE", {7, 40, 8, WL_FWD, 0, 64, 110, 10}, {20, 90, 120, 60}, 0, 0, FX(0, 30, 30, 50)},
-    {"BELL STEPS", {8, 40, 20, WL_FWD, 0, 64, 120, 0}, {0, 90, 90, 70}, 0, 0, FX(0, 10, 40, 60)},
-    {"8BIT SEQ", {9, 24, 0, WL_FWD, 0, 64, 127, 0}, {0, 80, 110, 30}, 0, 1, FX(0, 0, 30, 20)},
     {"MORPH PAD", {10, 127, 127, WL_PING, 0, 64, 96, 10}, {90, 100, 120, 110}, 0, 0, FX(0, 50, 20, 80)},
-    {"VOX STEPS", {11, 56, 60, WL_FWD, 0, 64, 104, 20}, {10, 90, 110, 60}, 0, 0, FX(0, 30, 30, 60)},
-    {"NOISY SEQ", {12, 40, 0, WL_FWD, 0, 64, 110, 10}, {0, 80, 110, 30}, 0, 0, FX(0, 0, 30, 30)},
-    {"DUB STEPS", {13, 56, 30, WL_FWD, 0, 64, 90, 40}, {0, 80, 110, 30}, 10, 1, FX(10, 0, 40, 30)},
-    {"DORIAN RUN", {14, 24, 0, WL_PING, 0, 64, 108, 10}, {0, 80, 110, 30}, 0, 1, FX(0, 10, 40, 30)},
-    {"PING PONG", {15, 40, 30, WL_PING, 0, 64, 110, 10}, {0, 90, 110, 50}, 0, 0, FX(0, 20, 40, 50)},
 };
 
 /* (after Tugboat 1.2) UNISON (voice.c unison_spread): the step's oscillator and the next one's moved by r

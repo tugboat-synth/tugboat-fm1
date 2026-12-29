@@ -4,8 +4,12 @@
  *   host:  module_test format FILE.tbm    the checks against damaged modules, and damaged descriptions
  *          module_test render E PI MODE BLOCKS    a phrase's hash; the modules are linked in (MOD_NATIVE). With MOD_LEFT=0
  *          it is the reference: every engine built in, as in the default firmware
+ *          MT_PLAIN: a base without modules, the reference for the synths that are never in the program (eng_new.c)
  *   pi32v2: the modules lie in the simulated flash as built; mt_boot loads them as the FM-1 does */
+#ifndef MT_PLAIN
 #define FELUCCA_MODULES 1
+#endif
+#define MOD_RAM_LEN 0x5000u
 #include <stdint.h>
 #include "../firmware/hal/fm1_flash_map.h"
 #ifdef SIMRENDER_HOST
@@ -31,6 +35,8 @@ uint32_t mt_render(uint32_t e, uint32_t pi, uint32_t mode, uint32_t nb)
     track_t *t = &trk[0];
     uint32_t i;
     sr_setup(e, pi);
+    if (t->p[P_ITYPE] >= MOD_FX_FIRST)              /* (TUBE BASS, ROCK GUITAR: their effect is a module this test does not have; */
+        t->p[P_ITYPE] = 0;                          /* it compares the synths) */
     if (mode & 1u)
         t->p[P_VOICE] = V_UNISON;
     if (mode & 2u)
@@ -57,6 +63,16 @@ uint32_t mt_render(uint32_t e, uint32_t pi, uint32_t mode, uint32_t nb)
     return sr_run(nb - 6u * (nb / 10u));
 }
 uint32_t mt_split(void) { return vs_split; }       /* voices rendered by the second core's job */
+#ifdef MT_PLAIN
+int main(int argc, char **argv)
+{
+    if (argc < 6)
+        return 2;
+    printf("%08x ", mt_render((uint32_t)atoi(argv[2]), (uint32_t)atoi(argv[3]), (uint32_t)atoi(argv[4]), (uint32_t)atoi(argv[5])));
+    printf("%u\n", mt_split());
+    return 0;
+}
+#else
 uint32_t mt_boot(uint32_t skip, uint32_t pc, uint32_t rets) { mod_boot((int)skip, pc, rets); return mod_n; }
 uint32_t mt_rc(uint32_t i) { return i < mod_n ? mod_list[i].rc : 0xFFu; }
 uint32_t mt_there(uint32_t e) { return ENGINES[e] != &ENG_NONE; }
@@ -79,15 +95,17 @@ static const void *mt_ptr(uint32_t a)
 {
     return a - MT_FLASH < sizeof mt_flash ? mt_flash + (a - MT_FLASH) : mod_ram + (a - MT_RAM);
 }
-extern const mod_engine_t mod_desc_digital, mod_desc_phase, mod_desc_lofi, mod_desc_formant, mod_desc_trio, mod_desc_drawbar,
-    mod_desc_phys, mod_desc_noise, mod_desc_acid, mod_desc_strings, mod_desc_macro, mod_desc_vps, mod_desc_terrain, mod_desc_juno,
-    mod_desc_vector;
+extern const mod_engine_t mod_desc_digital, mod_desc_phase, mod_desc_formant, mod_desc_trio, mod_desc_drawbar,
+    mod_desc_phys, mod_desc_acid, mod_desc_strings, mod_desc_juno,
+    mod_desc_drums, mod_desc_phat, mod_desc_grand, mod_desc_tines, mod_desc_clavi, mod_desc_tapes, mod_desc_five, mod_desc_obie, mod_desc_blade, mod_desc_linear, mod_desc_super, mod_desc_mono1, mod_desc_pipes, mod_desc_mallet;
 static const mod_engine_t *const DESC[NENGINES] = {
-    [1] = &mod_desc_digital, &mod_desc_phase, &mod_desc_lofi, [5] = &mod_desc_formant, &mod_desc_trio, &mod_desc_drawbar,
-    [10] = &mod_desc_phys, &mod_desc_noise, [14] = &mod_desc_acid, &mod_desc_strings, &mod_desc_macro, &mod_desc_vps,
-    &mod_desc_terrain, [21] = &mod_desc_juno, &mod_desc_vector};
+    [1] = &mod_desc_digital, &mod_desc_phase, [5] = &mod_desc_formant, &mod_desc_trio, &mod_desc_drawbar,
+    [10] = &mod_desc_phys, [14] = &mod_desc_acid, &mod_desc_strings, [21] = &mod_desc_juno, [23] = &mod_desc_drums,
+    &mod_desc_phat, &mod_desc_grand, &mod_desc_tines, &mod_desc_clavi, &mod_desc_tapes, &mod_desc_five, &mod_desc_obie, &mod_desc_blade, &mod_desc_linear, &mod_desc_super, &mod_desc_mono1, &mod_desc_pipes, &mod_desc_mallet};
 extern const mod_fx_t mod_desc_ring, mod_desc_vowel;
 
+/* LOFI NOISE MACRO VPS TERRAIN VECTOR: their numbers stay, nothing has them (26.1) */
+#define GONE (1u << 3 | 1u << ENGI_NOISE | 1u << ENGI_MACRO | 1u << ENGI_VPS | 1u << ENGI_TERRAIN | 1u << ENGI_VECTOR)
 static uint32_t cases, fails;
 static void expect(const char *what, int got, int want)
 {
@@ -157,7 +175,7 @@ static int format_test(const char *path)
     FIELD("other structs", h->layout ^= 1u, MOD_EABI);
     FIELD("needs a newer base", h->need += 4u, MOD_EABI);
     FIELD("no kind", h->kind = 0, MOD_EKIND);
-    FIELD("a send (not in this base)", h->kind = MODK_SEND, MOD_EKIND);
+    FIELD("a kind of a later base", h->kind = MODK_STEREO + 1u, MOD_EKIND);
     FIELD("a built-in engine's number", h->id = 12, MOD_EID);
     FIELD("a number past the table", h->id = NENGINES, MOD_EID);
     FIELD("linked elsewhere in flash", h->link += 0x100u, MOD_ELINK);
@@ -192,34 +210,36 @@ static int format_test(const char *path)
         cases++;
     }
     /* descriptions: a good one, then one thing wrong at a time */
-    expect("VPS's description", (mod_lo = 0, mod_hi = 0xFFFFFFFFu, mod_engine_ok(&mod_desc_vps)), 1);
+    expect("PHASE's description", (mod_lo = 0, mod_hi = 0xFFFFFFFFu, mod_engine_ok(&mod_desc_phase)), 1);
     expect("RING's description", mod_fx_ok(&mod_desc_ring), 1);
     expect("a free INSERT number has no name", TP[P_ITYPE].names[MOD_FX_FIRST + 1][0] == '-', 1);
-    expect("VOWEL registers", mod_register(MODK_INSERT, MOD_FX_FIRST + 1, &mod_desc_vowel, 0, 0xFFFFFFFFu), MOD_OK);
+    expect("VOWEL registers", mod_register(MODK_INSERT, MOD_FX_FIRST + 1, 32, &mod_desc_vowel, 0, 0xFFFFFFFFu), MOD_OK);
     expect("the INSERT shows its name", !strcmp(TP[P_ITYPE].names[MOD_FX_FIRST + 1], "VOWEL"), 1);
     mod_off();
     expect("and after it is gone, none", TP[P_ITYPE].names[MOD_FX_FIRST + 1][0] == '-', 1);
     mod_lo = 0, mod_hi = 0xFFFFFFFFu;
     expect("VOWEL's description", mod_fx_ok(&mod_desc_vowel), 1);
     for (i = 0; i < NENGINES; i++) {
-        expect("an engine that can leave has a module", DESC[i] != 0, MOD_LEFT_RACK >> i & 1u);
+        expect("an engine that can leave has a module", DESC[i] != 0, i < ENGI_MOD ? (MOD_LEFT_RACK & ~GONE) >> i & 1u : i < ENGI_MOD + ENG_NEW);
+        if (GONE >> i & 1u)
+            expect("one that is out for good is not in the base either", ENGINES[i] == &ENG_NONE, 1);
         if (DESC[i]) {
             expect("its description", mod_engine_ok(DESC[i]), 1);
             expect("it is not in the base", ENGINES[i] == &ENG_NONE, 1);
         }
     }
-    expect("VPS registers", mod_register(MODK_ENGINE, ENGI_VPS, &mod_desc_vps, 0, 0xFFFFFFFFu), MOD_OK);
-    expect("in the list: VPS, which is there, and not PHASE", eng_listed(ENGI_VPS, 0) && !eng_listed(2, 0), 1);
-    expect("but the one playing is, even so", eng_listed(2, 2), 1);
+    expect("PHASE registers", mod_register(MODK_ENGINE, 2, 0, &mod_desc_phase, 0, 0xFFFFFFFFu), MOD_OK);
+    expect("in the list: PHASE, which is there, and not ACID", eng_listed(2, 0) && !eng_listed(ENGI_ACID, 0), 1);
+    expect("but the one playing is, even so", eng_listed(ENGI_ACID, ENGI_ACID), 1);
     mod_off();
     mod_lo = 0, mod_hi = 0xFFFFFFFFu;
-#define BAD(what, set) do { mod_engine_t d = mod_desc_vps; engine_t e = *d.eng; d.eng = &e; set; \
+#define BAD(what, set) do { mod_engine_t d = mod_desc_phase; engine_t e = *d.eng; d.eng = &e; set; \
         expect(what, mod_engine_ok(&d), 0); } while (0)
     {
         static const char LONG[] = "A NAME THAT IS TOO LONG";
         static const mod_page_t PG = {"BARS", MODW_BARS, MODKEY_PICK, 6, 3, 0}, PG2 = {"BARS", MODW_N, 0, 0, 8, 0};
         static const mod_ui_t U = {&PG, 1}, U2 = {&PG2, 1}, U3 = {&PG, 9};
-        preset_t p = mod_desc_vps.eng->presets[0];
+        preset_t p = mod_desc_phase.eng->presets[0];
         BAD("no render", e.render = 0; mod_lo = 1);
         mod_lo = 0;
         BAD("an odd code address", e.render = (void (*)(track_t *, voice_t *, int32_t *, uint32_t, const vmod_t *))((uintptr_t)e.render + 1u));
@@ -268,14 +288,15 @@ int main(int argc, char **argv)
         return 2;
     i = (uint32_t)atoi(argv[2]);
     if (mod_place(i) &&                             /* (as linked by the host: nothing to check the addresses against) */
-        mod_register(MODK_ENGINE, i, DESC[i], 0, 0xFFFFFFFFu) != MOD_OK)
+        mod_register(MODK_ENGINE, i, 0, DESC[i], 0, 0xFFFFFFFFu) != MOD_OK)
         return 3;
-    if ((atoi(argv[4]) & 2) && !getenv("NO_RING") && mod_register(MODK_INSERT, MOD_FX_FIRST, &mod_desc_ring, 0, 0xFFFFFFFFu) != MOD_OK)
+    if ((atoi(argv[4]) & 2) && !getenv("NO_RING") && mod_register(MODK_INSERT, MOD_FX_FIRST, 8, &mod_desc_ring, 0, 0xFFFFFFFFu) != MOD_OK)
         return 3;
-    if (getenv("VOWEL") && mod_register(MODK_INSERT, MOD_FX_FIRST + 1, &mod_desc_vowel, 0, 0xFFFFFFFFu) != MOD_OK)
+    if (getenv("VOWEL") && mod_register(MODK_INSERT, MOD_FX_FIRST + 1, 32, &mod_desc_vowel, 0, 0xFFFFFFFFu) != MOD_OK)
         return 3;
     printf("%08x ", mt_render((uint32_t)atoi(argv[2]), (uint32_t)atoi(argv[3]), (uint32_t)atoi(argv[4]), (uint32_t)atoi(argv[5])));
     printf("%u\n", mt_split());
     return 0;
 }
+#endif
 #endif

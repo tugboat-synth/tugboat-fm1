@@ -89,9 +89,8 @@ static void fs_vals(fxsl_t *s, uint32_t k, int fresh)
     if (song.g[id] != s->type)
         return;
     s->v[0] = (int16_t)fs_val(id + 1u, MT_FXM + k);
-    s->v[3] = (int16_t)fs_val(id + 4u, 0);
-    for (j = 1; j < 3u; j++) {
-        int32_t v = fs_val(id + 1u + j, (j == 1u ? MT_FXA : MT_FXB) + k);
+    for (j = 1; j < 4u; j++) {
+        int32_t v = fs_val(id + 1u + j, j == 3u ? 0u : (j == 1u ? MT_FXA : MT_FXB) + k);
         s->v[j] = (int16_t)(fresh || fx_class(s->type) == 2u ? v : s->v[j] + clamp(v - s->v[j], -4, 4));
     }
 }
@@ -137,6 +136,7 @@ static void bus_delay(const int32_t *m, int32_t *l, int32_t *r, uint32_t n, uint
         fx.dl_old = fx.dl_cur, fx.dl_cur = dl, fx.dl_x = 0;
     dl = fx.dl_cur;
     dw = (int32_t)((dl * 197u) >> 8) + 1536;            /* (wow: 0.3 % of TIME + 6 samples; flutter: 2) */
+    fx.tdw += fresh || !fx.tdw ? dw - fx.tdw : clamp(dw - fx.tdw, -64, 64), dw = fx.tdw;   /* (a new TIME: it glides) */
     fx.tp0 = dw + 512 + ((dw * osc_sine(fx.tw_ph)) >> 15) + ((512 * osc_sine(fx.tf_ph)) >> 15);
     fx.tw_ph += TW_INC, fx.tf_ph += TF_INC;
     t1 = dw + 512 + ((dw * osc_sine(fx.tw_ph)) >> 15) + ((512 * osc_sine(fx.tf_ph)) >> 15);
@@ -151,8 +151,8 @@ static void bus_delay(const int32_t *m, int32_t *l, int32_t *r, uint32_t n, uint
             xf = of + (((xf - of) * (int32_t)fx.dl_x) >> 10);
             fx.dl_x++;
         }
-        fx.dly_lp += mulq15(xf - fx.dly_lp, col);
-        v = (m[i] >> 1) + mulq15(fx.dly_lp, fb);
+        fx.dly_lp += mulq15r(xf - fx.dly_lp, col);
+        v = (m[i] >> 1) + mulq15r(fx.dly_lp, fb);
         if (mode == DM_TAPE)
             v = softclip(v);
         if (fx.dly_w & 1u)
@@ -163,12 +163,36 @@ static void bus_delay(const int32_t *m, int32_t *l, int32_t *r, uint32_t n, uint
         l[i] = xl << 1, r[i] = xr << 1;
     }
 }
+/* x / 2, towards 0, as the C: -Os makes a division of it */
+#define HALF(x) (((x) + (int32_t)((uint32_t)(x) >> 31)) >> 1)
 /* the reverb: ROOM two diffusers, then four lines; the others the plate's tank (plate_run) */
+/* the room's PRE: its input kept in the tank's memory, which the room leaves free (both reverbs never run at once); it glides */
+static uint32_t rm_w, rm_n, rm_d;
+static const int32_t *room_pre(const int32_t *m, int32_t *d, uint32_t n, uint32_t pre)
+{
+    const uint32_t N = 4608u;
+    uint32_t i;
+    if (pl.ready != 2u)
+        pl.ready = 2u, rm_w = rm_n = rm_d = 0;
+    if (!pre && !rm_d) {
+        rm_n = 0;
+        return m;
+    }
+    for (i = 0; i < n; i++) {
+        pl_buf[rm_w] = (int16_t)(clamp(m[i], -131000, 131000) >> 2);
+        rm_n += rm_n < N;
+        d[i] = rm_d < rm_n ? pl_buf[rm_w >= rm_d ? rm_w - rm_d : rm_w + N - rm_d] << 2 : 0;
+        rm_w = rm_w + 1u >= N ? 0u : rm_w + 1u;
+        rm_d += rm_d < pre ? 1u : rm_d > pre ? (uint32_t)-1 : 0u;
+    }
+    return d;
+}
 static void bus_reverb(const int32_t *m, int32_t *l, int32_t *r, uint32_t n, uint32_t type, int32_t size, int32_t damp, int32_t pre)
 {
     const uint32_t L0 = REV_LINE[0] + REV_MOD + 2u, B1 = L0, B2 = B1 + REV_LINE[1], B3 = B2 + REV_LINE[2];
     int32_t g = 17000 + size * 104, lpk = 32767 - damp * 200, m0 = osc_sine(fx.rev_ph), m1, ma, mb;
-    uint32_t i, k;
+    uint32_t i, k, li[4], ai[2];
+    int32_t lp[4], pd[CTL];
     fx.rev_ph += LFO_INC[30];
     if (type >= RT_PLATE) {
         for (i = 0; i < n; i++)
@@ -176,46 +200,53 @@ static void bus_reverb(const int32_t *m, int32_t *l, int32_t *r, uint32_t n, uin
         plate_run(m, l, r, n, (int32_t)type, size, damp, pre);
         return;
     }
+    m = room_pre(m, pd, n, (uint32_t)clamp(pre, 0, 100) * 441u / 10u);
     m1 = osc_sine(fx.rev_ph);
     ma = (REV_MOD << 8) + ((m0 * REV_MOD) >> 7), mb = (REV_MOD << 8) + ((m1 * REV_MOD) >> 7);
+    for (k = 0; k < 4u; k++)                            /* (here: in fx every sample written made them be read again) */
+        li[k] = fx.line_i[k], lp[k] = fx.line_lp[k];
+    ai[0] = fx.ap_i[0], ai[1] = fx.ap_i[1];
     for (i = 0; i < n; i++) {
         int32_t a = mulq15r(clamp(m[i], -150000, 150000), 13000), o0, o1, o2, o3, s0, s1, d0, d1;
         int16_t *c = rev_ap;
         for (k = 0; k < 2u; k++) {
-            int32_t b = c[fx.ap_i[k]], v = a + b / 2;
-            c[fx.ap_i[k]] = (int16_t)clamp(v, -32768, 32767);
-            a = b - v / 2;
-            if (++fx.ap_i[k] >= REV_AP[k])
-                fx.ap_i[k] = 0;
+            int32_t b = c[ai[k]], v = a + HALF(b);
+            c[ai[k]] = (int16_t)clamp(v, -32768, 32767);
+            a = b - HALF(v);
+            if (++ai[k] >= REV_AP[k])
+                ai[k] = 0;
             c += REV_AP[k];
         }
         c = rev_line;
         {
             int32_t q = ma + (((mb - ma) * (int32_t)i) >> CTL_LOG2);   /* (between the two: never below 0) */
-            uint32_t ri = fx.line_i[0] + ((uint32_t)q >> 8), rj;
+            uint32_t ri = li[0] + ((uint32_t)q >> 8), rj;
             if (ri >= L0)                               /* (the oldest sample is at line_i: reading */
                 ri -= L0;                               /* past it shortens line 0 by 0..2 REV_MOD) */
             rj = ri + 1u >= L0 ? 0u : ri + 1u;
             o0 = c[ri] + (((c[rj] - c[ri]) * (q & 255) + 128) >> 8);
         }
-        o1 = c[B1 + fx.line_i[1]];
-        o2 = c[B2 + fx.line_i[2]];
-        o3 = c[B3 + fx.line_i[3]];
+        o1 = c[B1 + li[1]];
+        o2 = c[B2 + li[2]];
+        o3 = c[B3 + li[3]];
         s0 = o0 + o1, d0 = o0 - o1, s1 = o2 + o3, d1 = o2 - o3;   /* Hadamard / 2: each feeds all four */
-        fx.line_lp[0] += lp_step((s0 + s1) / 2 - fx.line_lp[0], lpk);   /* (rounded, not floored: no DC, #32) */
-        fx.line_lp[1] += lp_step((d0 + d1) / 2 - fx.line_lp[1], lpk);
-        fx.line_lp[2] += lp_step((s0 - s1) / 2 - fx.line_lp[2], lpk);
-        fx.line_lp[3] += lp_step((d0 - d1) / 2 - fx.line_lp[3], lpk);
-        c[fx.line_i[0]] = (int16_t)clamp(mulq15r(fx.line_lp[0], g) + a, -32768, 32767);
-        c[B1 + fx.line_i[1]] = (int16_t)clamp(mulq15r(fx.line_lp[1], g) - a, -32768, 32767);
-        c[B2 + fx.line_i[2]] = (int16_t)clamp(mulq15r(fx.line_lp[2], g) + a, -32768, 32767);
-        c[B3 + fx.line_i[3]] = (int16_t)clamp(mulq15r(fx.line_lp[3], g) - a, -32768, 32767);
-        if (++fx.line_i[0] >= L0) fx.line_i[0] = 0;
-        if (++fx.line_i[1] >= REV_LINE[1]) fx.line_i[1] = 0;
-        if (++fx.line_i[2] >= REV_LINE[2]) fx.line_i[2] = 0;
-        if (++fx.line_i[3] >= REV_LINE[3]) fx.line_i[3] = 0;
+        lp[0] += lp_step(HALF(s0 + s1) - lp[0], lpk);   /* (rounded, not floored: no DC, #32) */
+        lp[1] += lp_step(HALF(d0 + d1) - lp[1], lpk);
+        lp[2] += lp_step(HALF(s0 - s1) - lp[2], lpk);
+        lp[3] += lp_step(HALF(d0 - d1) - lp[3], lpk);
+        c[li[0]] = (int16_t)clamp(mulq15r(lp[0], g) + a, -32768, 32767);
+        c[B1 + li[1]] = (int16_t)clamp(mulq15r(lp[1], g) - a, -32768, 32767);
+        c[B2 + li[2]] = (int16_t)clamp(mulq15r(lp[2], g) + a, -32768, 32767);
+        c[B3 + li[3]] = (int16_t)clamp(mulq15r(lp[3], g) - a, -32768, 32767);
+        if (++li[0] >= L0) li[0] = 0;
+        if (++li[1] >= REV_LINE[1]) li[1] = 0;
+        if (++li[2] >= REV_LINE[2]) li[2] = 0;
+        if (++li[3] >= REV_LINE[3]) li[3] = 0;
         l[i] = o0 + o2, r[i] = o1 - o3;
     }
+    for (k = 0; k < 4u; k++)
+        fx.line_i[k] = (uint16_t)li[k], fx.line_lp[k] = lp[k];
+    fx.ap_i[0] = (uint16_t)ai[0], fx.ap_i[1] = (uint16_t)ai[1];
 }
 
 /* ---- the ones that replace the sound: on the middle b, in place */
@@ -225,19 +256,28 @@ static void fs_drive(fxsl_t *s, int32_t d, int32_t *b, uint32_t n, int32_t tw, i
 {
     int32_t e = fresh ? d : s->dr_d, i, w = fresh ? tw : s->s.w, bias = 2400, b0 = softclip(bias);
     int32_t g0 = 4096 + e * e * 2, k0 = 32000 - e * 95, m0 = 30000 - e * 120;
-    int32_t dg = (d * d - e * e) * 2, dk = (e - d) * 95, dm = (e - d) * 120;
+    int32_t dg = (d * d - e * e) * 2, dk = (e - d) * 95, dm = (e - d) * 120, u[2 * CTL], t[CTL];
+    fx_x2_t *x2 = (fx_x2_t *)(void *)s->s.line;
     s->dr_d = d;
-    if (fresh)
+    if (fresh) {
         s->dr_hp = b[0], s->dr_1 = s->dr_2 = 0;         /* (no thump) */
+        memset(x2, 0, sizeof *x2), s->s.xz[0] = s->s.xz[1] = b[0];
+    }
     for (i = 0; i < (int32_t)n; i++) {
-        int32_t x = b[i], y, k = k0 + ((dk * (i + 1)) >> CTL_LOG2);
-        s->dr_hp += (x - s->dr_hp + 64) >> 7;           /* ~55 Hz low cut: keep the bass out of it */
-        y = clamp(x - s->dr_hp, -230000, 230000);
-        y = softclip(MULQ12R(y, g0 + ((dg * (i + 1)) >> CTL_LOG2), 2) + bias) - b0;
-        s->dr_1 += mulq15(y - s->dr_1, k);              /* two poles: tames the fizz */
-        s->dr_2 += mulq15(s->dr_1 - s->dr_2, k);
+        s->dr_hp += (b[i] - s->dr_hp + 64) >> 7;        /* ~55 Hz low cut: keep the bass out of it */
+        t[i] = clamp(b[i] - s->dr_hp, -230000, 230000);
+    }
+    fx_up2(x2->u, t, u, n);                             /* the clip at twice the rate: clean overtones (fx_common.c) */
+    for (i = 0; i < 2 * (int32_t)n; i++)
+        u[i] = softclip(MULQ12R(clamp(u[i], -230000, 230000), g0 + ((dg * (i + 2)) >> (CTL_LOG2 + 1)), 2) + bias) - b0;
+    fx_dn2(x2->d, u, t, n);
+    for (i = 0; i < (int32_t)n; i++) {
+        int32_t x = b[i], y = t[i], k = k0 + ((dk * (i + 1)) >> CTL_LOG2);
+        s->dr_1 += FSQ(y - s->dr_1, k);              /* two poles: tames the fizz */
+        s->dr_2 += FSQ(s->dr_1 - s->dr_2, k);
         y = mulq15(s->dr_2, m0 + ((dm * (i + 1)) >> CTL_LOG2));
         w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
+        x = ins_wait(s->s.xz, x, w);
         b[i] = w == 32768 ? y : x + FSQ(y - x, w);
     }
     s->s.w = w;
@@ -299,13 +339,11 @@ static void fs_ins(fxsl_t *s, int32_t *b, int32_t *side, uint32_t n, int32_t mix
     {
         int32_t lv = fs_lvl, up = (int32_t)((4096u << 12) / (uint32_t)lv), sa = 0, sb;
         uint32_t wide = 0;
-        for (i = 0; i < n; i++)
-            wide |= (uint32_t)side[i];
+        EACH4(i, n, { wide |= (uint32_t)side[i]; })
         if (wide)
             sa = (int32_t)lvl_sum(b, n);
         if (lv != 4096)
-            for (i = 0; i < n; i++)
-                b[i] = (int32_t)(((int64_t)b[i] * up + 2048) >> 12);
+            EACH4(i, n, { b[i] = (int32_t)(((int64_t)b[i] * up + 2048) >> 12); })
         if (s->type == FT_DRIVE) {
             fs_drive(s, a, b, n, mix, fresh);
         } else {
@@ -315,8 +353,7 @@ static void fs_ins(fxsl_t *s, int32_t *b, int32_t *side, uint32_t n, int32_t mix
             ins_run(&s->s, q, b, n, fresh && s->e == 32768);   /* (put in under a sound: its line fills first) */
         }
         if (lv != 4096)
-            for (i = 0; i < n; i++)
-                b[i] = (int32_t)(((int64_t)b[i] * lv + 2048) >> 12);
+            EACH4(i, n, { b[i] = (int32_t)(((int64_t)b[i] * lv + 2048) >> 12); })
         if (sa) {                                       /* the side as loud as the effect left the middle */
             int32_t g, g0 = s->sg && !fresh ? s->sg : 32768;
             sb = (int32_t)lvl_sum(b, n);
@@ -358,6 +395,10 @@ static void fs_sync(uint32_t k, int now)
     if (s->e && !now)
         return;                                         /* (slot_run fades it out first) */
     c = fx_class((int32_t)want);
+    if (s->type && c && c < 4u && fx_class(s->type) == c && (fx_is_mod(s->type) || fx_is_mod((int32_t)want))) {
+        s->type = FT_OFF, s->e = 0;                     /* (a module's state lies in the line: the next one's starts clean) */
+        fs_cl[c - 1u].dirty = 1;
+    }
     if (c && fx_class(s->type) != c) {
         for (i = 0; i < FX_SLOTS; i++)
             if (i != k && fx_class(fs[i].type) == c)
@@ -365,11 +406,10 @@ static void fs_sync(uint32_t k, int now)
         if (c < 4u && !fs_clean(c - 1u))
             return;
     }
-    if (fx_class(s->type) == 3u && (s->type == FT_ROOM) != (want == FT_ROOM)) {   /* (the room's and the tank's lines) */
+    if (fx_class(s->type) == 3u && (c != 3u || (s->type == FT_ROOM) != (want == FT_ROOM))) {   /* (the room's and the tank's lines: no old tail later) */
         if (s->type == FT_ROOM)
             fs_cl[2].dirty = 1;
-        else
-            pl.ready = 0;
+        pl.ready = 0;
     }
     if (want == FT_ROOM && !fs_clean(2u))
         return;
@@ -384,24 +424,38 @@ static void fs_sync(uint32_t k, int now)
     s->rest = 1;                                        /* (from rest: the first block starts it) */
     s->e = now && want && md != FM_BYPASS ? 32768 : 0;   /* (an empty slot has nothing to fade out) */
 }
+/* a module that is stereo, or that rings: l r in place, or m in and l r its wet. Its state in the slot, or in the line it has */
+_Static_assert(sizeof cho_buf >= MOD_CHO_RAM && sizeof dly_buf >= MOD_DLY_RAM, "the lines a module may have");
+static void fs_module(fxsl_t *s, const int32_t *m, int32_t *l, int32_t *r, uint32_t n)
+{
+    uint32_t k = s->type - FT_MOD1, c = fxm_line((int32_t)k), i;
+    const mod_fx_t *f = mod_fx[k];
+    if (m)
+        for (i = 0; i < n; i++)
+            l[i] = r[i] = 0;
+    if (f && n == CTL)
+        f->run(c == 1u ? (void *)cho_buf : c ? (void *)dly_buf : (void *)s->s.line, &s->v[1], m, l, r, n);
+}
+static int32_t fs_space;                                 /* the macro SPACE this block, 0 when the matrix routes it */
 /* slot k on l r: its wet into fs_w[k], what stays into fs_d0 fs_d1; 0: it does nothing (all of it stays) */
-static int fs_run(uint32_t k, const int32_t *l, const int32_t *r, uint32_t n)
+static int fs_run1(uint32_t k, const int32_t *l, const int32_t *r, uint32_t n)
 {
     fxsl_t *s = &fs[k];
     int32_t *wl = fs_w[k][0], *wr = fs_w[k][1], m[CTL], e0 = s->e, e1, to, mx, pk = 0;
     uint32_t i, c = fx_class(s->type);
-    int fresh, bus = c && c < 4u;
+    int fresh, mod = fx_is_mod(s->type), bus = mod ? fxm_rings(s->type) : c && c < 4u;
+    uint32_t ring;                                      /* blocks it may ring on (COMB, STUTR) */
     fs_d0[k] = fs_d1[k] = 32768;
     if (!s->type)
         return 0;
+    ring = mod && !bus && mod_fx[s->type - FT_MOD1] ? mod_fx[s->type - FT_MOD1]->tail : 0;
     fs_vals(s, k, s->rest);
     mx = s->v[0];
     if (c == 2u || c == 3u)                             /* SPACE: more reverb and delay */
-        mx = clamp(mx + clamp(trk[0].p[P_MAC4], 0, 127) / (c == 2u ? 2 : 1), 0, 127);
-    for (i = 0; i < n; i++)
-        pk |= (l[i] < 0 ? -l[i] : l[i]) | (r[i] < 0 ? -r[i] : r[i]);
+        mx = clamp(mx + fs_space / (c == 2u ? 2 : 1), 0, 127);
+    EACH4(i, n, { pk |= (l[i] < 0 ? -l[i] : l[i]) | (r[i] < 0 ? -r[i] : r[i]); })
     s->quiet = pk > 3 ? 0 : s->quiet < 65535u ? (uint16_t)(s->quiet + 1u) : s->quiet;
-    to = fs_want(k) == s->type && song.g[G_FXM(k)] == s->mode && (bus || s->quiet < FS_REST) ? 32768 : 0;
+    to = fs_want(k) == s->type && song.g[G_FXM(k)] == s->mode && (bus || s->quiet < FS_REST + ring) ? 32768 : 0;
     if (!bus && !e0 && !s->rest && song.g[G_FXM(k)] == FM_BYPASS) {   /* out: nothing to run (one that rings runs dry) */
         i = s->type, c = s->mode;
         memset(s, 0, sizeof *s);
@@ -416,10 +470,14 @@ static int fs_run(uint32_t k, const int32_t *l, const int32_t *r, uint32_t n)
         s->rest = 0;
         if (!bus && s->sg < 0)
             e0 = 32768;                                 /* (it rested: the sound begins now, no fade) */
+        if (mod && !bus && c == 1u)
+            memset(cho_buf, 0, MOD_CHO_RAM);            /* (what played before BYPASS or a rest is not to come back) */
         s->sg = 0;
         s->mix = bus || s->mode == FM_SEND ? mx * 258 : ins_mixq(mx);
         s->dw = -1;
     }
+    if (mod && !bus && fxm_kind[s->type - FT_MOD1] == MODK_STEREO && !e0 && s->dr_d < 48)
+        s->dr_d++, to = 0;                              /* (put in under a sound: heard once its line has filled, 35 ms) */
     e1 = s->e = e0 + clamp(to - e0, -FS_STEP, FS_STEP);
     if (bus) {
         int32_t c0 = s->mix, c1, dc, xm, d0, d1;
@@ -427,10 +485,11 @@ static int fs_run(uint32_t k, const int32_t *l, const int32_t *r, uint32_t n)
         c0 = FSQ(FSQ(c0, fs_in0), e0), c1 = FSQ(FSQ(c1, fs_in1), e1);   /* (a new LAYOUT or TYPE: no step into the lines) */
         dc = c1 - c0;
         xm = 0x7FFFFFFF / ((c0 > c1 ? c0 : c1) | 1);
-        for (i = 0; i < n; i++)
-            m[i] = mulq15(clamp((l[i] + r[i]) >> 1, -xm, xm), c0 + ((dc * (int32_t)i) >> CTL_LOG2));
-        if (c == 1u)
+        EACH4(i, n, { m[i] = mulq15(clamp((l[i] + r[i]) >> 1, -xm, xm), c0 + ((dc * (int32_t)i) >> CTL_LOG2)); })
+        if (c == 1u && !mod)
             bus_chorus(m, wl, wr, n, s->v[1], s->v[2], fresh);
+        else if (mod)
+            fs_module(s, m, wl, wr, n);
         else if (c == 2u)
             bus_delay(m, wl, wr, n, s->type - FT_DELAY, (uint32_t)s->v[1], s->v[2],
                       s->v[3], fresh);
@@ -441,12 +500,25 @@ static int fs_run(uint32_t k, const int32_t *l, const int32_t *r, uint32_t n)
         s->dw = d1;
         fs_d0[k] = 32768 - FSQ(d0, e0), fs_d1[k] = 32768 - FSQ(d1, e1);
     } else {
-        for (i = 0; i < n; i++)
-            wl[i] = (l[i] + r[i]) >> 1, wr[i] = (l[i] - r[i]) >> 1;
-        fs_ins(s, wl, wr, n, s->mode == FM_SEND ? 32768 : ins_mixq(mx), fresh);
-        for (i = 0; i < n; i++) {
-            int32_t a = wl[i];
-            wl[i] = a + wr[i], wr[i] = a - wr[i];
+        if (mod && fxm_kind[s->type - FT_MOD1] == MODK_STEREO) {
+            int32_t w0 = s->fw, w1 = s->mode == FM_SEND ? 32768 : ins_mixq(mx);
+            if (fresh)
+                w0 = w1;
+            s->fw = w1 = w0 + clamp(w1 - w0, -SL_SLOPE * CTL, SL_SLOPE * CTL);
+            memcpy(wl, l, n * sizeof *wl), memcpy(wr, r, n * sizeof *wr);
+            fs_module(s, 0, wl, wr, n);
+            if (w0 != 32768 || w1 != 32768)
+                for (i = 0; i < n; i++) {
+                    int32_t w = w0 + (((w1 - w0) * (int32_t)i) >> CTL_LOG2);
+                    wl[i] = l[i] + FSQ(wl[i] - l[i], w), wr[i] = r[i] + FSQ(wr[i] - r[i], w);
+                }
+        } else {
+            EACH4(i, n, { wl[i] = (l[i] + r[i]) >> 1, wr[i] = (l[i] - r[i]) >> 1; })
+            fs_ins(s, wl, wr, n, s->mode == FM_SEND ? 32768 : ins_mixq(mx), fresh);
+            EACH4(i, n, {
+                int32_t a = wl[i];
+                wl[i] = a + wr[i], wr[i] = a - wr[i];
+            })
         }
         if (s->mode == FM_SEND) {                       /* its wet alone, at MIX */
             int32_t c0 = s->mix, c1 = s->mix = mix_glide(c0, mx * 258);
@@ -457,7 +529,7 @@ static int fs_run(uint32_t k, const int32_t *l, const int32_t *r, uint32_t n)
         } else {
             fs_d0[k] = 32768 - e0, fs_d1[k] = 32768 - e1;
         }
-        if (!e1 && s->quiet >= FS_REST) {               /* faded out into the silence: at rest */
+        if (!e1 && s->quiet >= FS_REST + ring) {               /* faded out into the silence: at rest */
             uint8_t ty = s->type, md = s->mode;
             uint16_t q = s->quiet;
             memset(s, 0, sizeof *s);
@@ -472,25 +544,54 @@ static int fs_run(uint32_t k, const int32_t *l, const int32_t *r, uint32_t n)
     return 1;
 }
 
+static int fs_run(uint32_t k, const int32_t *l, const int32_t *r, uint32_t n)
+{
+    int on;
+    PROF(6);
+    on = fs_run1(k, l, r, n);
+    PROF(7u + k);
+    return on;
+}
 static void fs_lerp(int32_t *x, int32_t d0, int32_t d1, uint32_t n)    /* x times d0 .. d1 */
 {
     uint32_t i;
     if (d0 == 32768 && d1 == 32768)
         return;
-    for (i = 0; i < n; i++)
-        x[i] = !d0 && !d1 ? 0 : FSQ(x[i], d0 + (((d1 - d0) * (int32_t)i) >> CTL_LOG2));
+    if (!d0 && !d1)
+        memset(x, 0, n * sizeof *x);
+    else if (d0 == d1) {
+        EACH4(i, n, { x[i] = FSQ(x[i], d0); })
+    } else {
+        EACH4(i, n, { x[i] = FSQ(x[i], d0 + (((d1 - d0) * (int32_t)i) >> CTL_LOG2)); })
+    }
 }
 static void fs_add(int32_t *x, const int32_t *w, uint32_t n)
 {
     uint32_t i;
-    for (i = 0; i < n; i++)
-        x[i] += w[i];
+    EACH4(i, n, { x[i] += w[i]; })
 }
 /* the slots of mask side by side on x (their wets in fs_w, on the bits that ran) */
 static void fs_join(uint32_t on, int32_t x[2][CTL], uint32_t n)
 {
     int32_t d0 = 32768, d1 = 32768, t0 = 0, t1 = 0, g0, g1;
     uint32_t k, c;
+    for (k = 0; k < FX_SLOTS; k++)
+        if (on == 1u << k && fs_d0[k] == fs_d1[k]) {    /* one alone, at rest: as below, in one go */
+            int32_t d = fs_d0[k];
+            for (c = 0; c < 2u; c++) {
+                int32_t *a = x[c];
+                const int32_t *w = fs_w[k][c];
+                uint32_t i;
+                if (!d) {
+                    memcpy(a, w, n * sizeof *a);
+                } else if (d == 32768) {
+                    fs_add(a, w, n);
+                } else {
+                    EACH4(i, n, { a[i] = FSQ(a[i], d) + w[i]; })
+                }
+            }
+            return;
+        }
     for (k = 0; k < FX_SLOTS; k++)
         if ((on >> k) & 1u)
             d0 = FSQ(d0, fs_d0[k]), d1 = FSQ(d1, fs_d1[k]), t0 += 32768 - fs_d0[k], t1 += 32768 - fs_d1[k];
@@ -581,14 +682,18 @@ static void fs_loop(uint32_t a, uint32_t b, uint32_t n)
     }
 }
 
+static uint8_t beat_was;                                 /* a song plays */
 /* the whole of it on the mix l r (mix_block) */
 static void fx_slots(int32_t *l, int32_t *r, uint32_t n)
 {
     uint32_t i, k, types = 0;
-    int32_t pk = 0, e0, e1, lv, sp = clamp(trk[0].p[P_MAC4], 0, 127);
+    int32_t pk = 0, e0, e1, lv, sp = mac_routed(trk[0].p) & 8u ? 0 : clamp(trk[0].p[P_MAC4], 0, 127);
     int now;
+    fs_space = sp;
     if (n > CTL)
         return;
+    beat_ph = song.playing && !beat_was ? 0u : beat_ph + beat_inc() * n;   /* (mod_clock.h) */
+    beat_was = song.playing != 0;
     if (!fx_hold)
         fx_from_old();                                  /* (a sound of before 26.1) */
     if (sp && !fx_space_seen && fx_find(3u) < 0)
@@ -596,8 +701,7 @@ static void fx_slots(int32_t *l, int32_t *r, uint32_t n)
     fx_space_seen = sp != 0;
     lv = LEVEL_Q12[trk[0].p[P_LEVEL] ? clamp(trk[0].p[P_LEVEL] + trk[0].p[P_ED_FX], 1, 127) : 0];
     lv = lv < 64 ? 64 : lv;
-    for (i = 0; i < n; i++)
-        pk |= (l[i] < 0 ? -l[i] : l[i]) | (r[i] < 0 ? -r[i] : r[i]);
+    EACH4(i, n, { pk |= (l[i] < 0 ? -l[i] : l[i]) | (r[i] < 0 ? -r[i] : r[i]); })
     if (pk > 3)
         fs_still = 0;
     now = fs_still >= FS_IDLE || (!pk && !fs[0].type && !fs[1].type && !fs[2].type && !fs[3].type);

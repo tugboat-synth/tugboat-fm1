@@ -110,6 +110,9 @@ run "SYN1..SYN4 drum kits and the editor's DRUM SYNTH commands (v10)" "$OUT/dsyn
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/punch_test" tests/punch_test.c -lm
 run "punch-in FX: 16 effects, bounded, dry after release, FX-held keys" "$OUT/punch_test" "$OUT/punch-fx.wav"
 
+$CC -O2 -w -DTUGBOAT_SYNTH=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/library_test" tests/library_test.c -lm
+run "the library: every sound speaks, in tune, ends; every effect level, bounded; the lists and the live set" "$OUT/library_test"
+run "the editor's sets: synths, favourites, sizes" python3 tests/sets_test.py
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/ui_pages_test" tests/ui_pages_test.c -lm
 run "live UI: pages, layers (punch, steps, erase, roll, key, mix), holds, drums, REC, fuzz" "$OUT/ui_pages_test" "$OUT"
 # no divide by 0 (the FM-1 runs with the div0 trap off, hal/fm1_irq.h: a real one would give a wrong value
@@ -125,6 +128,7 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/soak_test" tests/soak_test.c -lm
 run_bg "soak: ${SOAK_MIN:-10} minutes of random live use (bounded, no hanging voices, idle after stop)" "$OUT/soak_test" "${SOAK_MIN:-10}"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/font_test" tests/font_test.c
 run "the screen font at 1 bit a pixel: every glyph, the same pixels as before" "$OUT/font_test"
+[ build/gen/felucca_controls.h -nt assets/controls.json ] || python3 tools/gen_controls.py build/gen/felucca_controls.h
 [ build/gen/vg_logo.h -nt assets/brand/mark.svg ] && [ build/gen/vg_logo.h -nt assets/brand/wordmark.svg ] || python3 tools/gen_logo.py build/gen/vg_logo.h >/dev/null
 $CCS -Ibuild/gen -o "$OUT/vg_test" tests/vg_test.c
 run "the vector logo (vg.c): the splash's colours where the SVG has them, a turned mark" "$OUT/vg_test"
@@ -144,6 +148,14 @@ SYN="$CCS -O2 -w -DTUGBOAT_SYNTH=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal"
 mkdir -p "$OUT/tugboat"
 $SYN -o "$OUT/chord_build_test" tests/chord_build_test.c -lm
 run "SEL > CHORD > BUILD: the kind in the left hand, the root in the right; MIDI roots; nothing stays" "$OUT/chord_build_test" "$OUT/tugboat"
+$SYN -o "$OUT/hunt_test" tests/hunt_test.c -lm
+run "Tugboat, things changed at the wrong moment: takes, rolls, held notes, HOLD, the stick, synths taken off" "$OUT/hunt_test" "$OUT/tugboat"
+$SYN -o "$OUT/pedal_test" tests/pedal_test.c -lm
+run "Tugboat, the sustain pedal in every voice mode; SEND CC comes back to its own knob" "$OUT/pedal_test"
+$SYN -o "$OUT/fx_change_test" tests/fx_change_test.c -lm
+run "Tugboat, every effect put in, bypassed, turned: no crack, no old sound, no thump" "$OUT/fx_change_test"
+$SYN -o "$OUT/strike_test" tests/strike_test.c -lm
+run "Tugboat, notes struck again, bent far, reverbs put in again" "$OUT/strike_test"
 $SYN -o "$OUT/looper_test" tests/looper_test.c -lm
 run "Tugboat looper: take, tempo, layers, undo / redo, clear, QUANT, the arp, no stuck note" "$OUT/looper_test" "$OUT/tugboat"
 $SYN -o "$OUT/drawbar_test" tests/drawbar_test.c -lm
@@ -160,6 +172,14 @@ $SYN -o "$OUT/bt_editor_test" tests/bt_editor_test.c -lm
 run "Bluetooth from the editor: PAIR, OFF, only over the cable" "$OUT/bt_editor_test"
 $SYN -o "$OUT/tugboat_ui_test" tests/tugboat_ui_test.c -lm
 run "Tugboat synth: HOME, presets, keys, pages, one track, MIDI omni, no drums / song" "$OUT/tugboat_ui_test" "$OUT/tugboat"
+$SYN -o "$OUT/flicker_test" tests/flicker_test.c -lm
+run "Tugboat, from screen to screen: nothing flickers, nothing of the old screen stays" "$OUT/flicker_test" "$OUT/tugboat"
+$SYN -o "$OUT/tear_test" tests/tear_test.c
+run "the display: all of a frame is seen in one refresh, nothing tears" "$OUT/tear_test"
+$SYN -o "$OUT/smear_test" tests/smear_test.c -lm
+run "Tugboat, quick moves and a stop, the start animation: nothing smears" "$OUT/smear_test" "$OUT/tugboat"
+$SYN -o "$OUT/slide_test" tests/slide_test.c -lm
+run "Tugboat, pages that slide and lists that roll: still, they are what is drawn from nothing" "$OUT/slide_test" "$OUT/tugboat"
 $SYN -o "$OUT/live_midi_test" tests/live_midi_test.c -lm
 run "Tugboat live: TRS IN CH (MPE too), TRS clock and transport, MMC, pedal, arp + pedal, overlapping chords, OCT under a TUNING, chords and QNT on MIDI" "$OUT/live_midi_test" "$OUT/tugboat"
 $SYN -o "$OUT/tugboat_hold_test" tests/hold_rec_test.c -lm
@@ -285,6 +305,8 @@ run "Tugboat 1.0 effects: a sine through every reverb type, delay MODE and TIME,
 if $SYN_UB -o "$OUT/fx_sweep_ub" tests/fx_sweep_test.c -lm 2>/dev/null; then
     run "Tugboat 1.0 effects under ASan + UBSan (no line read out of its array)" sh -c "'$OUT/fx_sweep_ub' >/dev/null && echo clean"
 fi
+$SYN -o "$OUT/drums_test" tests/drums_test.c -lm
+run "26.1 DRUMS: every note of every kit, one-shots, TUNE, DECAY, TONE, the levels, the hat's choke, no click, the keys, bounded" "$OUT/drums_test"
 $SYN -o "$OUT/engines3_test" tests/engines3_test.c -lm
 run "Tugboat 0.5 VPS (vector phaseshaping: pitch, formant, D, no DC, no aliasing, no step) and TERRAIN (every surface pitched, RAD, DRIFT, no aliasing), bounded, cost" "$OUT/engines3_test" build/eng3_demo
 if $SYN_UB -o "$OUT/engines3_ub" tests/engines3_test.c -lm 2>/dev/null; then
@@ -407,6 +429,7 @@ fi
 
 
 if command -v node >/dev/null 2>&1; then
+    run "keyboards and pads: layout, messages, sizes" python3 tools/check_controllers.py
     run "web pages: editor protocol, samples, packages, update protocol" node web/test_web.mjs
     run "the menu map in the guide and on the website is the firmware's (tools/gen_menu_map.py)" python3 tools/gen_menu_map.py --check
     run "web pages: colours and logo from assets/brand (tools/gen_brand.py)" python3 tools/gen_brand.py --check
