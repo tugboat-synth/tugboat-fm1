@@ -61,6 +61,9 @@ static void midi_in(uint32_t st, uint32_t d1, uint32_t d2)    /* a USB-MIDI pack
     mi_w++;
 }
 
+/* the settings' page with line mi, and which knob it is */
+static void set_page(uint32_t mi) { km_open_id(FAM_GLO, SC_SET, mi); ui.force = 1; frames(3); }
+static uint32_t set_knob(uint32_t mi) { uint32_t k; for (k = 0; k < 4u; k++) if (cur_page()->id[k] == mi) return EN_K1 + k; return EN_K1; }
 #ifndef TUGBOAT_UI_MAIN                               /* (tests/flicker_test.c runs it first) */
 #define TUGBOAT_UI_MAIN main
 #endif
@@ -99,17 +102,17 @@ int TUGBOAT_UI_MAIN(int argc, char **argv)
         check(!bad && scope_trig(w) + 240u <= SCOPE_N, "the scope: the wave crosses zero, rising, in the middle of the screen");
     }
     ui.menu = 2; ui.force = 1; frame(); ppm("tugboat-about"); ui.menu = 0; ui.force = 1; frame();
-    ui.menu = 1; ui.menu_sel = MI_BT; ui.force = 1; frame();
+    set_page(MI_BT);
     check(!bt_cfg.on, "menu BLUETOOTH: OFF by default");
-    encs[panel.enc[EN_K1 + mi_row(MI_BT)]] = 1; frame(); ui.force = 1; frame(); ppm("tugboat-bluetooth");
-    check(bt_cfg.on == 1 && mi_sec(MI_BT) == MS_MIDI && mi_row(MI_BT) == 2, "menu BLUETOOTH: MIDI, KNOB 3: ON");
+    encs[panel.enc[set_knob(MI_BT)]] = 1; frame(); ui.force = 1; frame(); ppm("tugboat-bluetooth");
+    check(bt_cfg.on == 1 && set_knob(MI_BT) == EN_K1, "menu BLUETOOTH: GLO > BT+MPE, KNOB 1: ON");
     fake_bt.start = 1; ui.force = 1; frame(); ppm("tugboat-bluetooth-start"); fake_bt.start = 0; ui.force = 1; frame();
-    encs[panel.enc[EN_K1 + mi_row(MI_BT)]] = 1; frame();
+    encs[panel.enc[set_knob(MI_BT)]] = 1; frame();
     check(bt_cfg.on == 1, "menu BLUETOOTH: not running, right: tried again, still ON");
-    encs[panel.enc[EN_K1 + mi_row(MI_BT)]] = -1; frame();
+    encs[panel.enc[set_knob(MI_BT)]] = -1; frame();
     check(!bt_cfg.on, "menu BLUETOOTH: OFF again");
     {   /* .. with a radio: ON, PAIR (a minute), CONNECTED */
-        uint32_t k3 = panel.enc[EN_K1 + mi_row(MI_BT)], k;
+        uint32_t k3 = panel.enc[set_knob(MI_BT)], k;
         fake_bt.radio = 1; ui.force = 1; frame();
         check(bt_state() == BT_OFF, "menu BLUETOOTH, the radio on: starts OFF");
         encs[k3] = 1; frame(); ui.force = 1; frame(); ppm("tugboat-bluetooth-on");
@@ -124,14 +127,12 @@ int TUGBOAT_UI_MAIN(int argc, char **argv)
         encs[k3] = 1; frame();
         check(bt_state() == BT_READY && !fake_bt.pair_s, "menu BLUETOOTH: somebody connected: no PAIR");
         fake_bt.ready = 0; frame();
-        check(mi_sec(MI_FORGET) == MS_MIDI && mi_row(MI_FORGET) == 3, "menu BT DEVICES: MIDI, the fourth row");
-        fake_bt.known = 1; encs[panel.enc[EN_K4]] = 1; frame(); ui.force = 1; frame(); ppm("tugboat-bluetooth-forget");
-        check(fake_bt.known && ui.menu_sel == MI_FORGET, "menu BT DEVICES: the knob only goes there");
-        edges_btn |= 1u << panel.btn[B_OCTUP]; frame();
-        check(!fake_bt.known, "menu BT DEVICES: OCT+ forgets them");
-        ui.menu_sel = MI_BT;
-        mi_set(MI_BT, 0); k = bt_state() == BT_PAIR; mi_set(MI_BT, 0);
-        check(k && bt_state() == BT_OFF, "menu BLUETOOTH: OCT+ steps round: ON, PAIR, OFF");
+        fake_bt.known = 1; ui.arm = 0; encs[panel.enc[set_knob(MI_FORGET)]] = 1; frame(); ui.force = 1; frame(); ppm("tugboat-bluetooth-forget");
+        check(fake_bt.known, "menu BT DEVICES: one turn asks");
+        frames(40); encs[panel.enc[set_knob(MI_FORGET)]] = 1; frame();
+        check(!fake_bt.known, "menu BT DEVICES: another forgets them");
+        encs[k3] = -1; frame(); k = bt_state() == BT_OFF;
+        check(k, "menu BLUETOOTH: left: OFF");
         fake_bt.radio = 0;
     }
     ui.menu = 0; go_home(); ui.force = 1; frame();
@@ -639,33 +640,83 @@ int TUGBOAT_UI_MAIN(int argc, char **argv)
             check(song.g[G_FX4M] != v && ui.home, "FX held + KNOB 4: the fourth effect; let go: HOME again");
             fxs_put(0);
         }
-        /* GLO + key 7: the settings; OCT- closes them where they were opened */
-        to_page(FAM_ENV, "ENV"); frames(20);
-        press(B_GLO); frames(24); key(key_of_white(6)); release(B_GLO); frames(3);
-        ok = ui.menu == 1 && ui.menu_sel == MI_COLOR;
-        tap(B_OCTDN); frames(3);
-        check(ok && !ui.menu && !ui.home && !strcmp(cur_page()->title, "ENV"), "GLO + key 7: SETTINGS > SCREEN; OCT- closes: the page it was opened from");
-        /* HOME held: the map */
-        go_home(); frames(2);
-        press(B_HOME); frames(60); release(B_HOME); frames(3);
-        ok = ui.menu == 4 && map_at == MAP_HOME;
-        tap(B_FX); frames(2);
-        ok &= ui.menu == 4 && MAP_LAYER[map_at] == LY_FX;
-        for (i = 0; i < MAP_N; i++) {
-            char n[24];
-            ui.force = 1; frame(); snprintf(n, sizeof n, "tugboat-map-%u", map_at); ppm(n);
-            encs[panel.enc[EN_SELECT]] = 1; frames(2);
+        {   /* the start: the lights' two waves */
+            uint32_t t, c, r, n = 0, jump = 0, dark0 = 1, dark1 = 1, full = 0, all = 0, was_lv, late = 0;
+            uint8_t top[FM1_NCOL][8] = {{0}}, old[FM1_NCOL][8];
+            memset(led_lv, 0, sizeof led_lv);
+            for (t = 0; t <= SPL_MS; t += t + 17u > SPL_MS && t < SPL_MS ? SPL_MS - t : 17u) {
+                memcpy(old, led_lv, sizeof old);
+                led_sea(t, SPL_MS);
+                for (c = 0; c < FM1_NCOL; c++)
+                    for (r = 1; r < 5u; r++) {
+                        was_lv = old[c][r], n = led_lv[c][r];
+                        jump = (n > was_lv ? n - was_lv : was_lv - n) > jump ? (n > was_lv ? n - was_lv : was_lv - n) : jump;
+                        top[c][r] = n > top[c][r] ? (uint8_t)n : top[c][r];
+                        if (t == 0) dark0 &= !n;
+                        if (t == SPL_MS) dark1 &= !n && !fm1_led_dim[c], late += n;
+                    }
+            }
+            for (i = 0; i < 41u; i++)
+                if (led_pos[i] != 0xFFu) all++, full += top[led_pos[i] >> 3][led_pos[i] & 7u] >= 7u;
+            printf("the start's lights: %u of %u fully lit, at most %u of 8 a frame, dark at the start %u and the end %u\n", full, all, jump, dark0, dark1);
+            check(all == 41u && full == all && jump <= 3u && dark0 && dark1, "the start: a wave over every button and key, no jumps, dark before and after");
         }
-        ok &= MAP_LAYER[map_at] == LY_FX;
-        tap(B_OCTUP); frames(2);
-        check(ok && !ui.menu && cur_page()->fam == FAM_FX, "HOME held: the map; a button there or SELECT: its entry; OCT+ opens it");
+        /* GLO: the settings are pages like the others; OCT- and OCT+ are the octave there too */
+        to_page(FAM_ENV, "ENV"); frames(20);
+        press(B_GLO); frames(24); key(key_of_white(7)); release(B_GLO); frames(30);
+        ok = !ui.menu && cur_page()->scope == SC_SET && set_knob(MI_COLOR) == EN_K1 + 1u;
+        check(ok && !strcmp(cur_page()->title, "LOOK"), "GLO + key 8: GLO > LOOK, a page like any other");
+        set_page(MI_ACCEL);
+        encs[panel.enc[set_knob(MI_ACCEL)]] = -1; frames(2);
+        check(knob_accel_off, "SYSTEM, KNOB 1 left: FAST KNOBS off");
+        encs[panel.enc[EN_K1]] = 1; frames(2);
+        check(!knob_accel_off, "right: on again");
+        to_page(FAM_GLO, "MASTER"); frames(3);
+        encs[panel.enc[EN_K3]] = 1; frames(3);
+        check(settings.lowcut == 1u && fx_lowcut == 1u, "MASTER, KNOB 3: the speaker's EQ, on");
+        encs[panel.enc[EN_K3]] = -1; frames(3);
+        check(!settings.lowcut && !fx_lowcut, "and off");
+        set_page(MI_COLOR);
+        { int32_t o = song.octave;
+          tap(B_OCTUP); frames(3);
+          check(song.octave == o + 1 && cur_page()->scope == SC_SET, "OCT+ on a settings page: an octave up, the page stays");
+          song.octave = (int8_t)o; }
+        for (i = 0; i < NPAGES; i++)
+            if (PAGES[i].fam == FAM_GLO && !page_hidden(i)) {
+                char n[32];
+                ui.page = i; page_entered(); ui.force = 1; frames(12);
+                snprintf(n, sizeof n, "tugboat-glo-%u", i); ppm(n);
+            }
+        set_page(MI_ABOUT);
+        encs[panel.enc[set_knob(MI_ABOUT)]] = 1; frames(2);
+        ok = ui.menu == 2;
+        tap(B_FX); frames(3);
+        check(ok && !ui.menu && cur_page()->scope == SC_SET, "ABOUT: a turn opens it, any button closes it and does nothing else");
+        encs[panel.enc[set_knob(MI_ABOUT)]] = 1; frames(2);
+        tap(B_HOME); frames(3);
+        check(!ui.menu && cur_page()->scope == SC_SET && !ui.home, "HOME closes it too, on the page it was opened from");
+        set_page(MI_LIGHTS);
+        encs[panel.enc[set_knob(MI_LIGHTS)]] = 3; frames(2);
+        for (i = 0; i < 3u; i++) { encs[panel.enc[set_knob(MI_KEYS)]] = 1; frames(2); }
+        check(lights_keys == KEYS_WHITE && !strcmp(mi_value(MI_KEYS, &(uint16_t){0}), "WHITE+C"), "LIGHTS: KEY LIGHTS: OFF, C ONLY, WHITE, WHITE+C");
+        check(lights_c && (lights_word() >> 4 & 7u) == KEYS_WORD, "WHITE+C, kept with the settings");
+        ui.force = 1; frames(3); ppm("tugboat-lights");
+        { uint8_t k0 = lights_keys, c0 = lights_c; lights_from_word(lights_word());
+          check(lights_keys == k0 && lights_c == c0, "MARK C and KEYS read back"); }
+        lights_lvl = 0, lights_keys = 0, lights_c = 0;
+        /* HOME held: its groups on the keys, as with every other button */
+        go_home(); frames(2);
+        press(B_HOME); frames(60);
+        ok = ui.layer == LY_HOME && !ui.menu;
+        ui.force = 1; frame(); ppm("tugboat-keys-HOME");
+        key(key_of_white(1)); frames(3);
+        release(B_HOME); frames(3);
+        check(ok && ui.layer == LY_PLAY && ui.home && home_group() == 1u, "HOME held + key 2: HOME's second group; let go: there");
+        to_page(FAM_ENV, "ENV"); frames(20);
         press(B_HOME); frames(60); release(B_HOME); frames(3);
-        encs[panel.enc[EN_SELECT]] = MAP_SET; frames(2);
-        for (i = 0; map_at != MAP_SET && i < MAP_N; i++) { encs[panel.enc[EN_SELECT]] = 1; frames(2); }
-        tap(B_OCTUP); frames(2);
-        ok = ui.menu == 1;
-        tap(B_OCTDN); frames(2);
-        check(ok && !ui.menu, "the map's SETTINGS: OCT+ opens them, OCT- closes");
+        check(!ui.home && !strcmp(cur_page()->title, "ENV"), "HOME held and let go: back where it was");
+        tap(B_HOME); frames(3);
+        check(ui.home, "HOME tapped: HOME");
         frames(60);
         go_home(); frames(2);
         tap(B_SAVE); frames(2);
@@ -778,7 +829,7 @@ int TUGBOAT_UI_MAIN(int argc, char **argv)
         uint32_t k, duck = 0, mute = 0;
         for (i = 0; i < NPAGES; i++)
             for (k = 0; k < 4u; k++) {
-                if (PAGES[i].scope == SC_GLOBAL && PAGES[i].id[k] != 0xFF &&
+                if (PAGES[i].scope == SC_GLOBAL && PAGES[i].id[k] < G_COUNT &&
                     (!strcmp(GP[PAGES[i].id[k]].label, "DUCK") || !strcmp(GP[PAGES[i].id[k]].label, "ROLL")))
                     duck++;                          /* (their slots are the reverb's TYPE and PRE: G_RTYPE, G_RPRE) */
                 if (PAGES[i].scope == SC_TRACK && PAGES[i].id[k] == P_MUTE)
@@ -814,6 +865,17 @@ int TUGBOAT_UI_MAIN(int argc, char **argv)
     ui.force = 1; frame(); ppm("tugboat-rec");
     check(rec_wait, "REC: armed");
     press(B_REC); release(B_REC); frames(4);
+    press(B_REC); release(B_REC); frames(4);
+    tap(B_HOME); frames(4);
+    check(!rec_wait && ui.home, "REC waits: HOME leaves it");
+    {   /* a look at another grouping, nothing picked: PRESETS goes on from the sound that plays */
+        uint32_t was = TSEL->preset, by = find_by;
+        find_by = FB_SYNTH; find_open(1); find_by = FB_MINE; fav_at = -1; frames(FIND_T + 4);
+        check(find_by == FB_SYNTH && TSEL->preset == was, "MINE looked at, nothing picked: the synth's sounds again");
+        find_open(1); find_by = FB_KIND; frames(FIND_T + 4);
+        check(find_by == FB_KIND, "KIND holds the sound: it stays");
+        find_by = (uint8_t)by; ui.force = 1; frames(2);
+    }
     /* the header: ARP when the arpeggiator runs */
     TSEL->p[P_AMODE] = 1; ui.force = 1; frames(2); ppm("tugboat-home-arp"); TSEL->p[P_AMODE] = 0; frames(2);
     {   /* (1.0) the arp a preset brings is the sound's: the next sound turns it off; the player's own runs on */

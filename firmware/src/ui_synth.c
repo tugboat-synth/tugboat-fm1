@@ -634,6 +634,7 @@ UI_SMALL static void layer_swap(void)
 }
 
 /* params.c page_desc: a value of the synth's pages */
+static int16_t spk_eq_on(void) { return settings.lowcut != 0; }   /* (params.c page_desc: G_SPKEQ) */
 UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
 {
     track_t *l = &trk[1];
@@ -1089,7 +1090,7 @@ UI_SMALL static void graph_layer(void)
         fmt_int(c + str_len(c), (int32_t)layer_ch());
         cv_text(8, 4, &FONT_S, c, C_GRAY);
     } else {
-        cv_text(8, 4, &FONT_S, m == LY_SPLIT ? "SPLIT, MIDI KEYS" : m ? "LAYER" : "LAYER OFF", m ? C_GRAY : C_DIM);
+        cv_text(8, 4, &FONT_S, m == LY_SPLIT ? "SPLIT, FOR A MIDI KEYBOARD" : m ? "LAYER" : "LAYER OFF", m ? C_GRAY : C_DIM);
     }
     cv_text(8, 22, &FONT_S, nm, m ? C_WHITE : C_GRAY);
     cv_text(8, 40, &FONT_S, e->name, C_DIM);
@@ -1260,9 +1261,9 @@ UI_SMALL static void graph_mseq(void)
 /* a layout's boxes: column 0..3 (in halves: 2 a column), row 0..6 (in thirds of the height, 3 the middle) */
 static const uint8_t FXL_AT[FL_N][4][2] = {
     [FL_1234] = {{0, 3}, {2, 3}, {4, 3}, {6, 3}},   [FL_ALL] = {{3, 0}, {3, 2}, {3, 4}, {3, 6}},
-    [FL_1_234] = {{1, 3}, {4, 1}, {4, 3}, {4, 5}},  [FL_123_4] = {{2, 1}, {2, 3}, {2, 5}, {5, 3}},
-    [FL_12_34] = {{2, 1}, {4, 1}, {2, 5}, {4, 5}},  [FL_12_P34] = {{0, 3}, {2, 3}, {5, 1}, {5, 5}},
-    [FL_P12_34] = {{1, 1}, {1, 5}, {4, 3}, {6, 3}}, [FL_1_P23_4] = {{0, 3}, {3, 1}, {3, 5}, {6, 3}},
+    [FL_1_234] = {{1, 3}, {5, 1}, {5, 3}, {5, 5}},  [FL_123_4] = {{1, 1}, {1, 3}, {1, 5}, {5, 3}},
+    [FL_12_34] = {{1, 1}, {5, 1}, {1, 5}, {5, 5}},  [FL_12_P34] = {{0, 3}, {3, 3}, {6, 1}, {6, 5}},
+    [FL_P12_34] = {{0, 1}, {0, 5}, {3, 3}, {6, 3}}, [FL_1_P23_4] = {{0, 3}, {3, 1}, {3, 5}, {6, 3}},
     [FL_LOOP] = {{0, 3}, {2, 3}, {4, 3}, {6, 3}},   [FL_DUB] = {{0, 3}, {2, 3}, {4, 3}, {6, 3}},
 };
 /* who feeds whom: from slot (4: the sound) to slot (4: out), 0xFF the end */
@@ -1278,68 +1279,81 @@ static const uint8_t FXL_TO[FL_N][8][2] = {
     [FL_LOOP] = {{4, 0}, {0, 1}, {1, 2}, {2, 3}, {3, 4}, {0xFF}},
     [FL_DUB] = {{4, 0}, {0, 1}, {1, 2}, {2, 3}, {3, 4}, {0xFF}},
 };
-#define FXL_W 54
+#define FXL_ROW(l) ((l) == FL_1234 || (l) == FL_LOOP || (l) == FL_DUB)   /* all four in a row: the pedals themselves */
+#define FXL_W(l) (FXL_ROW(l) ? 56 : 72)
 static void cv_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c);   /* ui_frame.c */
+static void fx_mini(uint32_t k, int32_t x, int32_t y, uint16_t c);
+static void fx_mach(uint32_t k, int32_t x, int32_t y, int32_t h);     /* ui_panel.c */
 UI_SMALL static void fxl_xy(uint32_t lay, uint32_t k, int32_t *x, int32_t *y)   /* the box's left, its middle row */
 {
-    *x = 3 + FXL_AT[lay][k][0] * 30;
-    *y = 12 + FXL_AT[lay][k][1] * 21 / 2;       /* (clear of the mode above and of ALGORITHM below) */
+    *x = FXL_ROW(lay) ? 2 + (int32_t)k * 60 : FXL_AT[lay][k][0] * 28;
+    *y = FXL_ROW(lay) ? 34 : 13 + FXL_AT[lay][k][1] * 12;
 }
 UI_SMALL static void graph_route(void)
 {
-    uint32_t lay = (uint32_t)clamp(song.g[G_FXLAY], 0, FL_N - 1), i;
-    cv_text(4, 82, &FONT_S, "ALGORITHM", C_GRAY);   /* (what turns it: its name) */
-    cv_text(236 - text_w(&FONT_S, N_FXLAY[lay]), 82, &FONT_S, N_FXLAY[lay], C_WHITE);
-    for (i = 0; i < 8u && FXL_TO[lay][i][0] != 0xFF; i++) {   /* the lines: along, down or up in the middle, along */
+    uint32_t lay = (uint32_t)clamp(song.g[G_FXLAY], 0, FL_N - 1), i, row = FXL_ROW(lay);
+    for (i = 0; i < 8u && FXL_TO[lay][i][0] != 0xFF; i++) {   /* the cables: along, down or up in the middle, along */
         uint32_t a = FXL_TO[lay][i][0], b = FXL_TO[lay][i][1];
-        int32_t x0 = 0, y0 = 43, x1 = 239, y1 = 43, m;
+        int32_t x0 = 0, y0 = row ? 34 : 49, x1 = 239, y1 = y0, m;
         if (a < 4u)
-            fxl_xy(lay, a, &x0, &y0), x0 += FXL_W;
+            fxl_xy(lay, a, &x0, &y0), x0 += FXL_W(lay);
         if (b < 4u)
             fxl_xy(lay, b, &x1, &y1);
         m = a == 4u ? (x1 > 6 ? x1 - 5 : 0) : b == 4u ? (x0 < 233 ? x0 + 4 : 239) : (x0 + x1) / 2;
-        cv_rect(x0, y0, m - x0 + 1, 1, C_GRAY);
-        cv_rect(m, y0 < y1 ? y0 : y1, 1, (y0 < y1 ? y1 - y0 : y0 - y1) + 1, C_GRAY);
-        cv_rect(m, y1, x1 - m, 1, C_GRAY);
+        cv_rect(x0, y0, m - x0 + 1, 2, C_GRAY);
+        cv_rect(m, y0 < y1 ? y0 : y1, 2, (y0 < y1 ? y1 - y0 : y0 - y1) + 2, C_GRAY);
+        cv_rect(m, y1, x1 - m, 2, C_GRAY);
     }
     if (lay == FL_LOOP || lay == FL_DUB) {            /* what goes round again */
         int32_t x0, x1, y;
-        uint16_t c = song.g[G_FXFB] ? C_HI : C_DIM;
+        uint16_t c = song.g[G_FXFB] ? C_WHERE : C_DIM;
         fxl_xy(lay, 1, &x0, &y), fxl_xy(lay, lay == FL_LOOP ? 2 : 3, &x1, &y);
-        x0 -= 4, x1 += FXL_W + (lay == FL_DUB ? 0 : 2);
-        cv_rect(x0, 72, x1 - x0 + 1, 2, c);
-        cv_rect(x0, y, 2, 73 - y, c);
-        cv_rect(x1, y, 2, 74 - y, c);
+        x0 -= 3, x1 += 57;
+        x1 = x1 > 238 ? 238 : x1;
+        cv_rect(x0, 95, x1 - x0 + 2, 2, c);
+        cv_rect(x0, y, 2, 96 - y, c);
+        cv_rect(x1, y, 2, 97 - y, c);
         for (i = 0; i < 4u; i++)                      /* (it goes this way) */
-            cv_rect((x0 + x1) / 2 - 2 + (int32_t)i, 73 - (int32_t)i, 1, 2 * i + 1, c);
+            cv_rect((x0 + x1) / 2 - 2 + (int32_t)i, 96 - (int32_t)i, 1, 2 * i + 1, c);
     }
     for (i = 0; i < FX_SLOTS; i++) {
-        int32_t x, y, ty = clamp(song.g[G_FXT(i)], 0, FT_N - 1), on = ty != FT_OFF && song.g[G_FXT(i) + 1u] && song.g[G_FXM(i)] != FM_BYPASS;
-        char nb[2] = {(char)('1' + i), 0};
-        const char *s = ty == FT_OFF ? "-" : N_FXT[ty];
+        int32_t x, y, h, ty = clamp(song.g[G_FXT(i)], 0, FT_N - 1), on = ty != FT_OFF && song.g[G_FXT(i) + 1u] && song.g[G_FXM(i)] != FM_BYPASS;
+        int32_t mix = song.g[G_FXT(i) + 1u], hot = i == ui.hot_col && ui.hot_t;
+        const char *s = N_FXT[ty];
+        uint16_t ink = on ? C_BLACK : C_GRAY;
         fxl_xy(lay, i, &x, &y);
-        if (FXL_AT[lay][0][1] == 3 && FXL_AT[lay][1][1] == 3 && FXL_AT[lay][2][1] == 3) {   /* all in a row: room for how it is mixed */
-            uint16_t e = i == ui.hot_col && ui.hot_t ? C_WHITE : on ? C_HI : C_LINE;
-            static const char *const M[FM_N] = {"INSERT", "SEND", "BYPASS"};
-            const char *m = ty == FT_OFF ? "EMPTY" : M[(uint32_t)song.g[G_FXM(i)] % FM_N];
-            int32_t mix = song.g[G_FXT(i) + 1u] * (FXL_W - 8) / 127;
-            cv_rr(x, 6, FXL_W, 62, e);
-            cv_rr(x + 1, 7, FXL_W - 2, 60, C_BLACK);
-            cv_text(x + 4, 8, &FONT_S, nb, on ? C_HI : C_DIM);
-            cv_disc(x + FXL_W - 8, 15, 3, on ? C_WHERE : C_LINE);
-            cv_text(x + (FXL_W - text_w(&FONT_S, s)) / 2, 25, &FONT_S, s, on ? C_WHITE : C_DIM);
-            cv_text(x + (FXL_W - text_w(&FONT_S, m)) / 2, 41, &FONT_S, m, C_DIM);
+        if (row) {                                    /* the pedal with its knobs as they stand, its name, its MIX */
+            if (ty == FT_OFF) {
+                cv_rr(x + 5, 0, 46, 68, C_LINE), cv_rr(x + 6, 1, 44, 66, C_BLACK);
+                cv_rect(x + 20, 33, 16, 2, C_DIM), cv_rect(x + 27, 26, 2, 16, C_DIM);
+                s = "EMPTY";
+            } else {
+                cv_rect(x, 0, 56, 68, C_BLACK);
+                fx_mach(i, x, 0, 68);
+            }
+            cv_text(x + 28 - text_w(&FONT_S, s) / 2, 69, &FONT_S, s, hot ? C_WHITE : on ? C_HI : C_DIM);
             if (ty != FT_OFF) {
-                cv_rr(x + 4, 60, FXL_W - 8, 4, C_LINE);
-                if (mix > 0)
-                    cv_rr(x + 4, 60, mix, 4, on ? e : C_DIM);
+                cv_rr(x + 4, 87, 48, 4, C_LINE);
+                if (mix)
+                    cv_rr(x + 4, 87, mix * 48 / 127, 4, hot ? C_WHITE : on ? C_HI : C_DIM);
             }
             continue;
         }
-        cv_rr(x, y - 9, FXL_W, 19, i == ui.hot_col && ui.hot_t ? C_WHITE : on ? C_HI : C_LINE);
-        cv_rr(x + 1, y - 8, FXL_W - 2, 17, C_BLACK);
-        cv_text(x + 3, y - 7, &FONT_S, nb, on ? C_HI : C_DIM);
-        cv_text(x + 12 + (FXL_W - 14 - text_w(&FONT_S, s)) / 2, y - 7, &FONT_S, s, on ? C_WHITE : C_DIM);
+        h = lay == FL_ALL || lay == FL_1_234 || lay == FL_123_4 ? 22 : 40;   /* a small one: its colour, two knobs, its lamp, its name */
+        cv_rr(x, y - h / 2 + 1, 72, h, hot ? C_WHITE : on ? TE_MID[0] : C_LINE);
+        if (hot && on)                                /* (being turned: framed) */
+            cv_rr(x + 1, y - h / 2 + 2, 70, h - 2, TE_MID[0]);
+        if (ty == FT_OFF)
+            cv_rr(x + 1, y - h / 2 + 2, 70, h - 2, C_BLACK);
+        if (ty == FT_OFF)
+            cv_rect(x + 31, y, 10, 2, C_DIM), cv_rect(x + 35, y - 4, 2, 10, C_DIM);
+        else
+            cv_text(x + 36 - text_w(&FONT_S, s) / 2, y + h / 2 - 16, &FONT_S, s, ink);
+        cv_disc(x + 66, y - h / 2 + 6, 2, ty == FT_OFF ? C_BLACK : on ? C_HI : C_DIM);
+        if (h == 40 && ty != FT_OFF)
+            fx_mini(i, x + 20, y - 8, ink);
+        cv_rect(x + 5, y + h / 2 - 2, 62, 2, C_BLACK);
+        cv_rect(x + 5, y + h / 2 - 2, mix * 62 / 127, 2, hot ? C_WHITE : on ? C_HI : C_DIM);
     }
 }
 UI_SMALL static void graph_matrix(void)

@@ -1243,6 +1243,7 @@ UI_SMALL static void side_fill(side2_t *s)                    /* what the side r
     s->th.magic = THEME_SIDE_MAGIC;
     s->th.t = theme;
     s->th.t.on = settings.palette == PAL_CUSTOM;
+    s->th.t.light = theme_light;
     s->th.crc = st_crc32(&s->th, sizeof s->th - 4u);
 #endif
 }
@@ -1277,12 +1278,14 @@ UI_SMALL static void side_take(const side2_t *s)              /* a side record r
         tune_cfg = s->tu.t;
         tune_build();
     }
+    if (s->th.magic == THEME_SIDE_MAGIC && s->th.crc == st_crc32(&s->th, sizeof s->th - 4u))
+        theme_light = s->th.t.light == 1u;
     if (s->th.magic == THEME_SIDE_MAGIC && s->th.crc == st_crc32(&s->th, sizeof s->th - 4u) && s->th.t.set &&
         rgb_readable(s->th.t.a) && (!s->th.t.two || rgb_readable(s->th.t.b))) {
         theme = s->th.t;
         if (theme.on)
             settings.palette = PAL_CUSTOM;             /* (palette_set: settings_init) */
-        theme.on = 0;
+        theme.on = theme.light = 0;
     }
 #endif
 }

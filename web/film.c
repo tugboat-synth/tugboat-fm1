@@ -8,15 +8,6 @@
 #define UI_PAGES_HARNESS_ONLY
 #include "../tests/ui_pages_test.c"
 
-/* the FM-1's wiring (hal/fm1_input.h), for the lights */
-static const int8_t FM1_KEYMAP[5][16] = {
-#define N5 -1, -1, -1, -1, -1
-    {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, N5},
-    { 5, 11,  4, 10,  3,  9,  2,  8, -1, -1, -1, N5},
-    {34, 35, 36, 37, 38, 40, 39, 13,  7,  6, 12, N5},
-    {23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, N5},
-    { 0,  1, 15, 14, 17, 16, 19, 18, 20, 21, 22, N5},
-};
 static FILE *out;
 static const char *clip = "";
 static int16_t pos[7];

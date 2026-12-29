@@ -1,0 +1,11 @@
+/node_modules/
+/.astro/
+/public/
+/src/content/docs/menus.md
+/src/content/docs/synths.md
+/src/content/docs/effect-list.md
+/src/content/docs/sound-list.md
+/src/content/docs/midi.md
+/src/content/docs/keyboards.md
+/src/content/docs/whats-new.md
+src/assets/mark-light.svg

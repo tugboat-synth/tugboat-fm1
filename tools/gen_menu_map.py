@@ -3,9 +3,10 @@
 # Copyright (C) 2026 3dSam (Tugboat)
 """The menus, from the firmware's own tables (tools/menu_map.c), into the pages that show them:
 
-  docs/guide.md         the table between <!--MENU MAP--> and <!--MENU MAP END-->
   web/site/index.html   the map between /*MENUS*/ and /*MENUS-END*/
   web/editor.html       the whole tree, down to every knob's values, between /*MENUTREE*/ and /*MENUTREE-END*/
+
+The manual (web/manual) reads the tree from web/editor.html.
 
 gen_menu_map.py [--check]     (needs build/gen: ./build.sh makes it)
 --check only compares: exit 1 when a page is out of date.
@@ -45,21 +46,6 @@ def read():
         return json.loads(subprocess.run([str(exe)], cwd=ROOT, check=True, capture_output=True, text=True).stdout)
 
 
-def table(menus):
-    rows = ["| Button | Tap: its pages, in order | Held + a white key |", "| --- | --- | --- |"]
-    for m in menus:
-        b = m["button"]
-        pages = " › ".join(p["title"] for p in m["pages"] if not p["fmx"])
-        extra = [p["title"] for p in m["pages"] if p["fmx"]]
-        if extra:
-            pages += ". FMX sounds: " + ", ".join(extra)
-        keyed = sorted([[p["key"], p["title"]] for p in m["pages"] if p["key"] and not p["fmx"]] + m["keys"])
-        keys = ", ".join(f"{k} {n}" for k, n in keyed) if keyed else ""
-        note = TEXT[b][1]
-        rows.append(f"| **{b}** | {pages} | {' '.join(x for x in (keys + ('.' if keys and note else ''), note) if x)} |")
-    return "\n".join(rows)
-
-
 def web(menus):
     out = []
     for m in menus:
@@ -81,15 +67,14 @@ def tree(data):
                 kind = 2
             pages.append([p["title"], p["key"], p["full"] or FIXED.get(p["title"], []), [x for x in p.get("algorithm", []) if x != "-"], kind])
         out.append([m["button"], TEXT[m["button"]][0], TEXT[m["button"]][1] or KEY_TEXT.get(m["button"], ""), m["keys"], pages])
-    d = {"menus": out, "synths": {x["name"]: [x["home"], x["edit"], x["filter"]] for x in data["synths"]}, "effects": data["effects"], "settings": data["settings"]}
+    d = {"menus": out, "synths": {x["name"]: [x["home"], x["edit"], x["filter"]] for x in data["synths"]}, "effects": data["effects"]}
     return "const MENUTREE = " + json.dumps(d, ensure_ascii=False, separators=(",", ":")) + ";"
 
 
 def main():
     data, stale = read(), []
     menus = data["menus"]
-    for path, a, z, new in ((ROOT / "docs" / "guide.md", "<!--MENU MAP-->", "<!--MENU MAP END-->", table(menus)),
-                            (ROOT / "web" / "site" / "index.html", "/*MENUS*/", "/*MENUS-END*/", web(menus)),
+    for path, a, z, new in ((ROOT / "web" / "site" / "index.html", "/*MENUS*/", "/*MENUS-END*/", web(menus)),
                             (ROOT / "web" / "editor.html", "/*MENUTREE*/", "/*MENUTREE-END*/", tree(data))):
         old = path.read_text(encoding="utf-8")
         text, n = re.subn(re.escape(a) + ".*?" + re.escape(z), lambda m: f"{a}\n{new}\n{z}", old, flags=re.S)

@@ -1,0 +1,634 @@
+{
+  "about": "What every menu page and knob does, in plain words. generate.mjs stops when the firmware has a page or knob that is not here.",
+  "pages": {
+    "FX/FX": ["How much of each of the four effects you hear, and how they are wired. ALGORITHM picks the wiring.", {
+        "*": "How much of this effect you hear."
+      }
+    ],
+    "FX/FX 1": ["The first effect. ALGORITHM picks which one. The knobs are the effect's own, the last is always MIX.", {
+        "*": "The effect's own setting.",
+        "MIX": "How much of the effect you hear."
+      }
+    ],
+    "FX/FX 2": ["The second effect, the same way.", {
+        "*": "The effect's own setting.",
+        "MIX": "How much of the effect you hear."
+      }
+    ],
+    "FX/FX 3": ["The third effect, the same way.", {
+        "*": "The effect's own setting.",
+        "MIX": "How much of the effect you hear."
+      }
+    ],
+    "FX/FX 4": ["The fourth effect, the same way.", {
+        "*": "The effect's own setting.",
+        "MIX": "How much of the effect you hear."
+      }
+    ],
+    "FX/FX MODE": ["How the sound goes through each effect. INSERT: through it. SEND: the sound stays and the effect is added. BYPASS: off.", {
+        "*": "The mode of this effect."
+      }
+    ],
+    "FX/FX MORE": ["Extra settings for the effects.", {
+        "*": "Shown by name on the screen.",
+        "FDBK": "How much goes round again in the LOOP and DUB layouts.",
+        "KEEP": "Keep the effects when you change the sound."
+      }
+    ],
+    "FX/FILTER": ["The synth's two main tone settings, usually cutoff and resonance. ALGORITHM picks the kind of filter.", {
+        "CUT": "Lower is darker, higher is brighter.",
+        "RES": "A stronger, whistling edge at the cutoff.",
+        "MOD": "How much this synth's own modulation does.",
+        "MODEL": "The kind of filter.",
+        "*": "The synth's own setting."
+      }
+    ],
+    "SEL/SCALE": ["Keeps what you play in a scale.", {
+        "ROOT": "The note the scale starts on.",
+        "SCALE": "The scale.",
+        "QUANT": "SNAP moves wrong notes to the nearest right one. WHITE puts the scale on the white keys.",
+        "TRANS": "Moves everything up or down in semitones."
+      }
+    ],
+    "SEL/CHORD": ["One key plays a chord.", {
+        "CHORD": "The kind of chord. BUILD lets you build it with the left hand.",
+        "STRUM": "Spreads the notes like a strum, up or down.",
+        "VLEAD": "Keeps each chord close to the last one."
+      }
+    ],
+    "ENV/ENV": ["How the volume moves over a note.", {
+        "ATK": "How long it takes to come in.",
+        "DEC": "How long it takes to fall to the sustain level.",
+        "SUS": "The level while you hold the key.",
+        "REL": "How long it rings after you let go."
+      }
+    ],
+    "ENV/ENV DEST": ["What the second envelope moves.", {
+        "CUT": "The filter.",
+        "PITCH": "The pitch.",
+        "SHAPE": "The waveform or the synth's own tone.",
+        "LOOP 2": "LOOP repeats the second envelope while you hold the key."
+      }
+    ],
+    "ENV/ENV 2": ["The second envelope. It moves what ENV DEST says.", {
+        "ATK": "How long it takes to rise.",
+        "DEC": "How long it takes to fall.",
+        "SUS": "Where it stays while you hold the key.",
+        "REL": "How long it takes to end."
+      }
+    ],
+    "LFO/LFO": ["The first LFO: a slow wave that moves the sound by itself.", {
+        "RATE": "Its speed.",
+        "WAVE": "Its shape. S&H jumps at random.",
+        "PHASE": "Where the wave starts.",
+        "FADE": "How long it takes to come in after you press a key."
+      }
+    ],
+    "LFO/LFO DEST": ["What the first LFO moves.", {
+        "PITCH": "The pitch: vibrato.",
+        "CUT": "The filter: wah.",
+        "SHAPE": "The waveform or the synth's own tone.",
+        "AMP": "The volume: tremolo."
+      }
+    ],
+    "LFO/LFO 2": ["The second LFO, for the matrix.", {
+        "RATE": "Its speed.",
+        "WAVE": "Its shape.",
+        "MODE": "KEY starts it again with every key."
+      }
+    ],
+    "LFO/LFO 3": ["The third LFO, for the matrix.", {
+        "RATE": "Its speed.",
+        "WAVE": "Its shape.",
+        "MODE": "KEY starts it again with every key."
+      }
+    ],
+    "LFO/TOUCH": ["What playing harder, the mod wheel and aftertouch do. The FM-1's own keys have no velocity or aftertouch, so this needs a connected keyboard.", {
+        "VEL>F": "How much a harder key opens the filter.",
+        "WHEEL": "What the mod wheel does.",
+        "AFTER": "What pressing into a key does."
+      }
+    ],
+    "LFO/MATRIX": ["Lets anything move anything, in 12 connections.", {
+        "SLOT": "Which of the 12 connections you see.",
+        "SOURCE": "What does the moving: an LFO, an envelope, a wheel.",
+        "DEST": "What gets moved: the pitch, the filter and so on.",
+        "AMOUNT": "How much, up or down."
+      }
+    ],
+    "LFO/MOD SEQ": ["A step sequencer that moves the sound instead of playing notes. It has four lanes; use them in the matrix.", {
+        "LANE": "Which of the four.",
+        "STEP": "Which step you change.",
+        "VALUE": "The value of that step.",
+        "SHAPE": "Fills the lane with a shape."
+      }
+    ],
+    "LFO/MOD SEQ 2": ["How the mod sequencer runs.", {
+        "RATE": "How long a step is.",
+        "LENGTH": "How many steps.",
+        "SMOOTH": "Slides from step to step.",
+        "START": "SYNC runs with the tempo. KEY starts again with every key."
+      }
+    ],
+    "EDIT/EDIT 1": ["The first settings of the synth. Every synth has its own: see Synths.", {}
+    ],
+    "EDIT/EDIT 2": ["The rest of them.", {}
+    ],
+    "EDIT/SYNTH": ["Which synth plays, and how loud.", {
+        "SYNTH": "The synth.",
+        "LEVEL": "The volume of the sound.",
+        "PAN": "Left or right."
+      }
+    ],
+    "EDIT/VOICE": ["One note at a time or many.", {
+        "VOICE": "POLY: chords. MONO: one note. LEG: one note, slides without a new attack. UNI: several voices on one note.",
+        "GLIDE": "How long a slide from note to note takes.",
+        "GLMOD": "RATE: far notes take longer. TIME: all take the same.",
+        "PRIO": "Which key wins in MONO."
+      }
+    ],
+    "EDIT/VOICE 2": ["Finer settings of the voices.", {
+        "ALLOC": "ROT gives each new note the next voice. REUSE plays the same key on the same voice.",
+        "DTUNE": "How far the UNI voices are out of tune.",
+        "WIDTH": "How wide they are spread.",
+        "VINTG": "Small differences from note to note, like an old synth."
+      }
+    ],
+    "EDIT/MACROS": ["Four knobs that change a lot at once, in every synth.", {
+        "BRITE": "Brighter or darker.",
+        "TIMBR": "The character.",
+        "MOVE": "More movement in the sound.",
+        "SPACE": "More room around it."
+      }
+    ],
+    "EDIT/LAYER": ["A second sound with the first.", {
+        "MODE": "LAYER: both on every key. SPLIT: one on each side of a key, for a connected keyboard. MULTI: the second on its own MIDI channel.",
+        "SOUND": "The second sound.",
+        "SPLIT": "The key where they meet. In MULTI, the channel.",
+        "LEVEL": "The volume of the second sound."
+      }
+    ],
+    "EDIT/LAYER 2": ["More for the second sound.", {
+        "OCT": "Its octave.",
+        "PAN": "Left or right.",
+        "SWAP": "Swaps the two sounds."
+      }
+    ],
+    "EDIT/PADS": ["Drums for a keyboard with pads.", {
+        "PADS": "On or off.",
+        "KIT": "The drum kit.",
+        "CH": "The MIDI channel of the pads. Most use 10.",
+        "LEVEL": "Their volume."
+      }
+    ],
+    "EDIT/MORPH": ["Goes smoothly between two versions of a sound.", {
+        "MORPH": "From A to B.",
+        "SET A": "Keeps the sound as it is now as A.",
+        "SET B": "The same for B."
+      }
+    ],
+    "EDIT/RANDOM": ["Changes the sound by chance.", {
+        "AMOUNT": "How far.",
+        "WHAT": "Which settings may change.",
+        "ROLL": "Rolls the dice.",
+        "BACK": "Takes the last roll back."
+      }
+    ],
+    "EDIT/UNDO": ["Takes changes back.", {
+        "UNDO": "Left goes back, right goes forward.",
+        "HEAR": "ORIG plays the sound as it was loaded, to compare."
+      }
+    ],
+    "EDIT/OP": ["FMX only: one of six operators.", {
+        "OP": "Which operator you change.",
+        "WAVE": "Its waveform.",
+        "MODE": "How it is changed by the others.",
+        "RATIO": "Its pitch against the note."
+      }
+    ],
+    "EDIT/OP 2": ["FMX only: more for the operator.", {
+        "FINE": "Fine pitch.",
+        "LEVEL": "How strong it is.",
+        "VEL": "How much playing harder adds.",
+        "KSC": "Makes high notes softer."
+      }
+    ],
+    "EDIT/OP ENV": ["FMX only: the operator's envelope.", {
+        "ATK": "How long it takes to come in.",
+        "DEC": "How long it takes to fall.",
+        "SUS": "Its level while you hold the key.",
+        "REL": "How long it rings."
+      }
+    ],
+    "EDIT/ROUTE": ["FMX only: which operator goes into which.", {
+        "TO": "The operator that is changed.",
+        "FROM": "The one that changes it.",
+        "AMOUNT": "How much.",
+        "OUT": "How much of it you hear."
+      }
+    ],
+    "EDIT/FMX": ["FMX only: pitch.", {
+        "DTUNE": "Slightly out of tune.",
+        "FREQ": "FIX keeps the same pitch on every key.",
+        "PEG": "A pitch slide at the start.",
+        "PTIM": "How long the slide takes."
+      }
+    ],
+    "EDIT/STORE": ["FMX only: keeps the patch.", {
+        "SLOT": "Where.",
+        "STORE": "Turn right to store."
+      }
+    ],
+    "GLO/TEMPO": ["The tempo.", {
+        "BPM": "Beats per minute.",
+        "CLICK": "A metronome: while recording, or always.",
+        "SYNC": "Where the clock comes from: the FM-1, USB or the MIDI jack.",
+        "MIDI": "CLOCK follows the clock only and ignores notes."
+      }
+    ],
+    "GLO/EQ+COMP": ["For everything you hear.", {
+        "LOW": "Bass.",
+        "MID": "Middle.",
+        "HIGH": "Treble.",
+        "COMP": "Makes it louder and more even."
+      }
+    ],
+    "GLO/MASTER": ["For everything you hear.", {
+        "DJ FLT": "Left cuts the highs, right cuts the lows.",
+        "LO-FI": "Dust and grain.",
+        "SPK EQ": "Makes basses audible on the small speaker. Turn it off with headphones or an amplifier.",
+        "CPU": "How hard the FM-1 works. It shows three things in turn: CPU, LATE (clicks since you switched it on) and PEAK (the hardest moment of the last seconds). Nothing to turn."
+      }
+    ],
+    "GLO/TUNING": ["Other tunings.", {
+        "TEMPER": "The tuning system.",
+        "ROOT": "The note it is built on.",
+        "A4": "The pitch of A.",
+        "FINE": "Fine tuning."
+      }
+    ],
+    "GLO/MIDI": ["MIDI in and out.", {
+        "IN CH": "The channel it listens on. OMNI: all.",
+        "OUT": "The channel it sends on.",
+        "BEND": "How far the pitch wheel bends, in semitones.",
+        "LOCAL": "OFF: the keys only send MIDI."
+      }
+    ],
+    "GLO/MIDI 2": ["More MIDI.", {
+        "PROG": "Program changes pick sounds.",
+        "SEND": "CC: knobs send MIDI too.",
+        "EWI": "For wind controllers.",
+        "NOTES": "+LOOP also sends what the looper and arpeggiator play."
+      }
+    ],
+    "GLO/BT+MPE": ["MIDI without a cable, and more for special keyboards.", {
+        "BLUETOOTH": "On, off, or PAIR for a new device.",
+        "BT DEVICES": "Turn right to forget every paired device.",
+        "MPE": "For keyboards that bend each note by itself.",
+        "CLOCK OUT": "Sends the tempo to other gear."
+      }
+    ],
+    "GLO/LOOK": ["How the screen looks.", {
+        "THEME": "A dark or a light screen. The color stays.",
+        "COLOR": "The color of the screen. CUSTOM appears once you save your own color in the editor."
+    }],
+    "GLO/LIGHTS": ["Lights in the buttons and keys.", {
+        "BUTTON LIGHTS": "How bright the buttons are.",
+        "KEY LIGHTS": "Lights the keys too. With +C every C stands out.",
+        "SHOW NOTES": "Shows the notes you play."
+      }
+    ],
+    "GLO/USB+CPU": ["For the computer connection.", {
+        "USB AUDIO": "MASTER follows the volume knob. FULL is always at full level.",
+        "USB RATE": "The sample rate. AUTO suits nearly every computer.",
+        "USB SERIAL": "For developers.",
+        "2ND CORE": "Leave this on. Off is for finding faults."
+      }
+    ],
+    "GLO/SYSTEM": ["The FM-1 itself.", {
+        "FAST KNOBS": "Turn faster, go further.",
+        "CALIBRATION": "Teaches the FM-1 its buttons again.",
+        "ABOUT": "The version.",
+        "FACTORY RESET": "Erases your settings and sounds."
+      }
+    ],
+    "SAVE/PRESETS": ["All sounds in one list.", {
+        "No.": "Goes through the list.",
+        "ENG": "Only one synth.",
+        "KIND": "Jumps to a kind of sound.",
+        "FAV": "Makes the sound a favourite."
+      }
+    ],
+    "SAVE/USER": ["Your own sounds.", {
+        "SLOT": "Which place.",
+        "LOAD": "Turn right twice to load.",
+        "ERASE": "Turn right twice to erase.",
+        "SAVE": "Turn right twice to save the current sound here."
+      }
+    ],
+    "SAVE/CLEAR": ["Starts again from nothing.", {
+        "LOOP": "Clears the loop.",
+        "SOUND": "Clears the sound.",
+        "ALL": "Both."
+      }
+    ],
+    "ARP/ARP": ["Plays the keys you hold one after another.", {
+        "MODE": "The order.",
+        "RATE": "The speed.",
+        "OCT": "Over how many octaves.",
+        "GATE": "How long each note is."
+      }
+    ],
+    "ARP/ARP 2": ["More for the arpeggiator.", {
+        "SWING": "Makes it swing.",
+        "CHANCE": "How often a note plays.",
+        "HOLD": "Goes on after you let go.",
+        "ORD": "PLAY keeps the order you pressed the keys in."
+      }
+    ],
+    "ARP/SPICE": ["Small random changes, so it does not get boring.", {
+        "SPICE": "How much.",
+        "DICE": "Another random pattern.",
+        "LOOP": "After how many steps it repeats."
+      }
+    ],
+    "SEQ/LOOP": ["The looper.", {
+        "LEVEL": "The volume of the loop.",
+        "QUANT": "Moves the notes to the beat as they play."
+      }
+    ]
+  },
+  "synths": {
+    "VECTOR": "four sounds in the corners, a joystick between them",
+    "VPS": "bends a sine wave in two directions",
+    "TERRAIN": "flies over a landscape of waves",
+    "MACRO": "many small oscillators in one",
+    "NOISE": "wind, sea, risers",
+    "LOFI": "80s game consoles"
+  },
+  "knobs": {
+    "CUT": "How bright: lower is darker.",
+    "RES": "A whistling edge at the point where CUT is.",
+    "DRIVE": "Warm to rough distortion.",
+    "WAVE": "The basic waveform.",
+    "DTUNE": "Two copies slightly out of tune: wider.",
+    "DETUN": "Copies slightly out of tune: wider.",
+    "NOISE": "Adds hiss.",
+    "SUB": "Adds a deep note an octave below.",
+    "PW": "The width of the pulse wave: square to thin and nasal.",
+    "TRACK": "How much brighter high keys get.",
+    "DECAY": "How long it rings.",
+    "DEC": "How long it takes to fall.",
+    "TONE": "Darker or brighter.",
+    "HPF": "Takes the bass away.",
+    "MODEL": "Which instrument or kind. Some of the other knobs change with it.",
+    "RATE": "The speed of the movement.",
+    "MIX": "The balance between the two parts.",
+    "ANALOG/MIX": "The balance between the two oscillators.",
+    "SUPER/MIX": "How loud the six outer saws are.",
+    "16'": "The low strings.",
+    "8'": "The middle strings.",
+    "4'": "The high strings.",
+    "ENS": "The shimmer of many players.",
+    "STRINGS/SHAPE": "The waveform: saw to square.",
+    "STRINGS/RATE": "How fast the ensemble moves.",
+    "VECTOR/A": "The wave at the top left.",
+    "VECTOR/B": "The wave at the top right.",
+    "VECTOR/C": "The wave at the bottom left.",
+    "VECTOR/D": "The wave at the bottom right.",
+    "VECTOR/X": "Left or right between the four waves.",
+    "VECTOR/Y": "Up or down between the four waves.",
+    "MOVE": "Moves between the four waves by itself.",
+    "ATTCK": "What you hear first: a bell, a pluck and so on.",
+    "A LEV": "How loud that attack is.",
+    "A DEC": "How long the attack lasts.",
+    "RING": "Adds a metallic clang.",
+    "ACC": "How much harder a strong note sounds.",
+    "AGE": "A worn tape: hiss and a narrow sound.",
+    "VOICE/AIR": "Breath in the voice.",
+    "ALG": "How the operators are wired together.",
+    "DIGITAL/ALG": "How the four operators are wired together.",
+    "FM6/ALG": "How the six operators are wired. PAT: as the patch has it.",
+    "ARP": "Plays fast chords, like old game music.",
+    "AUTO": "A wah on every note.",
+    "B PIT": "The pitch of the second oscillator.",
+    "B LEV": "How loud the second oscillator is.",
+    "FIVE/FINE": "Fine tuning of the second oscillator.",
+    "BARK": "How much hard notes growl.",
+    "BELL": "The bell at the start of each note.",
+    "BITS": "Fewer bits: rougher.",
+    "WHEEL/BODY": "More or less of the middle drawbars.",
+    "WHEEL/SUB": "More or less of the low drawbars.",
+    "TOP": "More or less of the high drawbars.",
+    "PHAT/BODY": "What the bass is made of.",
+    "TAPES/BODY": "The resonance of the instrument's body.",
+    "BREATH": "Air in the sound.",
+    "BRITE": "Darker or brighter.",
+    "BUZZ": "A buzzing edge.",
+    "CELST": "A second rank of pipes slightly out of tune: it floats.",
+    "CHIFF": "The puff of air when a pipe starts.",
+    "CHIP": "Which old sound chip.",
+    "CHOR": "The Juno's chorus: I is slow, II deeper, I+II fast.",
+    "CHRD": "What the extra strings are tuned to.",
+    "CLICK": "The click of the key.",
+    "COLOR": "White, pink or brown noise: bright to dark.",
+    "CRUSH": "Rougher, like an old sampler.",
+    "LOFI/CRUSH": "Rougher. With STEP: how the volume falls.",
+    "VPS/D": "Where the wave bends. Changes the tone.",
+    "VPS/V": "How far the wave bends. Like a moving vowel.",
+    "VENV": "How much each note sweeps V.",
+    "OSC2": "Adds a second, mirrored oscillator.",
+    "DAMP": "How long it rings.",
+    "DCW": "How bright: the wave bends from a sine to its full shape.",
+    "DENS": "How many grains or drops a second.",
+    "DRIFT": "A slow, random wander.",
+    "DUTY": "The width of the pulse. With WRAM: which wave.",
+    "END": "ON: the tape runs out after eight seconds, as on the real one.",
+    "PHASE/ENV": "How much the envelope opens the tone.",
+    "ACID/ENV": "How far each note opens the filter. The squelch.",
+    "ACID/DEC": "How long the filter stays open.",
+    "ACID/SWEEP": "Accents in a row open the filter further.",
+    "MACRO/DEC": "How long the plucked gate stays open.",
+    "EXC": "How much of the pick or the mallet itself you hear.",
+    "FAT": "Two or four oscillators.",
+    "FDBK": "Feedback: from soft to harsh.",
+    "FENV": "How much the envelope opens the filter.",
+    "FLUTE": "The flute pipes: soft.",
+    "PRINC": "The main organ pipes: clear.",
+    "MIXTR": "High, bright pipes on top.",
+    "REED": "The reed pipes: loud and nasal.",
+    "16FT": "The deep pedal pipes.",
+    "WIND": "How steady the air is.",
+    "FREQ": "Where the filter sits.",
+    "HAMMR": "A soft or a hard hammer.",
+    "KNOCK": "The thump of the key.",
+    "STIFF": "How stiff the strings are: stiffer is more metallic.",
+    "GRAND/LOW": "How strong the bass is.",
+    "PIANO": "Which piano.",
+    "HARM": "Changes with the MODEL: the chord, the spread, the tone or the word.",
+    "TIMBR": "Changes with the MODEL: another side of its tone.",
+    "MACRO/MORPH": "Changes with the MODEL: from one shape to another.",
+    "OBIE/MORPH": "The kind of filter: from low-pass to high-pass.",
+    "KICK": "How loud the kick is.",
+    "SNARE": "How loud the snare is.",
+    "HATS": "How loud the hi-hats are.",
+    "DRUMS/PERC": "How loud the other drums are.",
+    "KIT": "Which drum kit.",
+    "DRUMS/TUNE": "Higher or lower drums.",
+    "DRUMS/DECAY": "Shorter or longer drums.",
+    "IDX": "How much FM: from soft to bright.",
+    "MDEC": "How long the brightness lasts.",
+    "R2": "The pitch of operator 2.",
+    "R3": "The pitch of operator 3.",
+    "R4": "The pitch of operator 4.",
+    "INT2": "The pitch of the second oscillator.",
+    "INT3": "The pitch of the third oscillator.",
+    "INTVL": "The pitch of the second oscillator.",
+    "LINE": "How the two oscillators meet: mixed or ringing.",
+    "LOOP": "How it repeats.",
+    "SAMPLE/LOOP": "ON: holds as long as you hold the key.",
+    "LPG": "How much each note closes by itself, like a pluck.",
+    "M1": "One of the patch's own four knobs.",
+    "M2": "One of the patch's own four knobs.",
+    "M3": "One of the patch's own four knobs.",
+    "M4": "One of the patch's own four knobs.",
+    "MALET": "A soft or a hard mallet.",
+    "MEG": "How long the brightness lasts.",
+    "MLVL": "How bright: the level of the operators you don't hear directly.",
+    "MRAT": "The pitch of those operators. Whole steps change the tone.",
+    "VMOD": "How much brighter hard notes are.",
+    "FMX/MOD": "How bright: the level of the operators you don't hear directly.",
+    "FMX/TIME": "All envelopes shorter or longer.",
+    "FMX/DTUNE": "Operators slightly out of tune.",
+    "VEL": "How much playing harder does.",
+    "TRIO/MODE": "The kind of filter.",
+    "NOISE/MODE": "The kind of noise.",
+    "TREM": "How much the volume or the sides wobble.",
+    "MOTOR": "The vibraphone's motor: how much it pulses.",
+    "TUBE": "How strong the tubes under the bars are.",
+    "MALLET/POS": "Where you strike the bar.",
+    "MALLET/RATE": "How fast the motor turns.",
+    "TINES/RATE": "How fast the tremolo is.",
+    "MUTE": "Damps the strings, like a palm on them.",
+    "TWANG": "A nasal, plucked edge.",
+    "PATCH": "Which patch.",
+    "WHEEL/PERC": "A short ping at the start: which note, how loud, how long.",
+    "WHEEL/DRIVE": "An overdriven organ amplifier.",
+    "GRAIN/PITCH": "Higher or lower grains.",
+    "WSEQ/PITCH": "How far the steps go up and down.",
+    "PLAYR": "How different the three players are.",
+    "PMOD": "The second oscillator and the envelope bend the first.",
+    "WAVE/POS": "Where in the table: the tone changes as you turn.",
+    "GRAIN/POS": "Where in the sample.",
+    "PULSE": "How loud the pulse wave is.",
+    "SAW": "How loud the saw wave is.",
+    "MONO1/SUB": "How loud the octave below is.",
+    "MONO1/NOISE": "How loud the hiss is.",
+    "SUB W": "Which wave an octave or two below.",
+    "PUNCH": "A hard hit at the start.",
+    "PHAT/SWEEP": "How far the filter falls at the start.",
+    "PHAT/TIME": "How long that fall takes.",
+    "Q": "How sharp the vowel is.",
+    "RAD": "How wide it circles: wider is brighter.",
+    "ORB": "The path it takes: flat, round or a figure eight.",
+    "TERR": "Which landscape.",
+    "TERRAIN/X": "Where on the landscape, left to right.",
+    "TERRAIN/Y": "Where on the landscape, front to back.",
+    "GRAIN/RAND": "How much the grains differ.",
+    "VOICE/RAND": "How much each note's vowel differs.",
+    "REG": "A ready setting of the drawbars.",
+    "ROTOR": "The rotating speaker: off, slow or fast.",
+    "SEQ": "Which sequence.",
+    "START": "Which step comes first.",
+    "WSEQ/RATE": "How long a step is.",
+    "WSEQ/LOOP": "Forward, back, both ways or once.",
+    "XFADE": "How smoothly one step goes into the next.",
+    "SET": "Which sounds.",
+    "SRC": "Which sample.",
+    "SAMPLE/TUNE": "Fine tuning.",
+    "SHIFT": "A smaller or a bigger person.",
+    "SINE": "Adds a pure tone the filter does not touch.",
+    "SIZE": "How long a grain is.",
+    "WIDTH": "How far left and right it spreads.",
+    "SWELL": "The brass swell: the filter rises, then settles.",
+    "LOFI/SWEEP": "The pitch falls at the start.",
+    "SYMP": "How much the extra strings ring along.",
+    "TABLE": "Which wavetable.",
+    "TALK": "How fast it goes from the first vowel to the second.",
+    "TAPE": "Which instrument.",
+    "VIB": "Wobbles the pitch.",
+    "VOWEL": "The first vowel.",
+    "VOWL2": "The second vowel.",
+    "WAVE2": "A second waveform, in turn with the first.",
+    "WOW": "The tape's pitch wavers."
+  },
+  "fxKnobs": {
+    "MIX": "How much of the effect you hear.",
+    "AGE": "How worn it is.",
+    "AIR": "How much sparkle is added at the top.",
+    "AMOUNT": "How often it stutters.",
+    "BASE": "Where the wah starts.",
+    "BASS": "How much of the bass stays in the middle.",
+    "BIAS": "The character of the tube.",
+    "BITS": "Fewer is rougher.",
+    "BODY": "How much warmth is added.",
+    "BRITE": "Darker or brighter.",
+    "BUMP": "More bass, as tape adds.",
+    "COLOR": "Darker or brighter repeats.",
+    "CUT": "How bright: lower is darker.",
+    "DAMP": "How fast the highs fade.",
+    "DECAY": "How long it rings.",
+    "DEPTH": "How strong it is.",
+    "DETUNE": "How far out of tune.",
+    "DIST": "How much distortion.",
+    "DRIP": "The splash of the springs.",
+    "DRIVE": "How much distortion.",
+    "DRY": "How loud the played note stays.",
+    "DUST": "The crackle of a record.",
+    "FADE": "The repeats get quieter.",
+    "FDBK": "How much goes round again: more repeats or a stronger effect.",
+    "FILTER": "Takes the highs away.",
+    "FREQ": "Where it starts to work.",
+    "FUZZ": "How much fuzz.",
+    "GAIN": "How loud it goes in, or how much it lifts.",
+    "HEADS": "Which of the tape heads play.",
+    "HIGH": "More or less treble.",
+    "HOLD": "How long until it is cut off.",
+    "LENGTH": "How long each pulse is.",
+    "LEVEL": "How loud it comes out.",
+    "LOW": "More or less bass.",
+    "LPF": "Takes the highs away.",
+    "MIC": "Near or far from the speaker.",
+    "MOD": "The repeats waver.",
+    "MODE": "Which of its buttons is pressed.",
+    "MODEL": "Which one.",
+    "NOISE": "The hiss of the old one.",
+    "NOTE": "The note it rings at.",
+    "OCT -1": "How loud one octave below is.",
+    "OCT -2": "How loud two octaves below is.",
+    "OCTAVE": "How much of the octave you hear.",
+    "PATTRN": "The rhythm.",
+    "PEAK": "How much it evens out.",
+    "PITCH": "The pitch of the ring.",
+    "PRE": "A short wait before the reverb.",
+    "RATE": "How fast it moves.",
+    "RES": "A whistling edge at the point where CUT is.",
+    "RING": "How long it rings.",
+    "SENS": "How easily playing opens it.",
+    "SHAPE": "Smooth or hard steps.",
+    "SHARP": "How clear the vowel is.",
+    "SHIFT": "How far the pitch moves.",
+    "SIZE": "How big the room, the voice or the grains are.",
+    "SPEED": "How fast it works.",
+    "SPREAD": "How different left and right are.",
+    "STEPS": "How far away the second voice is.",
+    "SUST": "How long notes sing.",
+    "SWEEP": "How far it moves by itself.",
+    "TIME": "How long until the repeat, or how fast it works.",
+    "TONE": "Darker or brighter.",
+    "VOWEL": "Which vowel.",
+    "WARM": "Warmth from the tubes.",
+    "WIDTH": "How far left and right it spreads.",
+    "WOW": "The pitch wavers."
+  }
+}

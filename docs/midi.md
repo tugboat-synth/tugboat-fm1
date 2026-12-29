@@ -17,13 +17,13 @@ They are settings of the FM-1: they stay after a power-off, whatever sound is lo
 | MIDI 2 | **EWI** | OFF, VOL, V+AT | For a breath controller (an EWI, a TEC, a Yamaha BC with an adapter) sending CC 2. VOL: the breath is the volume (0 silent, 127 as set). V+AT: the aftertouch too, so the TOUCH page's AFTER destination (CUT: the filter opens as you blow; VIB, WAH, TREM) and the matrix's AT source follow it. OFF (the default): CC 2 does nothing. Set the sound's VOICE to MONO or LEGATO, with a little GLIDE. |
 | MIDI 2 | **NOTES** | KEYS, +LOOP | What goes out: the keys only, or the loop and the arpeggiator too. |
 
-GLO > TEMPO has **SYNC** (the clock: internal, USB, TRS) and **MIDI** (NOTES, or CLOCK: the notes that come in are ignored). GLO + white key 10 has **CLOCK OUT**. GLO + white key 10 also has **MPE** and **BLUETOOTH**.
+GLO > TEMPO has **SYNC** (the clock: internal, USB, TRS) and **MIDI** (NOTES, or CLOCK: the notes that come in are ignored). GLO + white key 7 (BT+MPE) has **CLOCK OUT**, **MPE** and **BLUETOOTH**.
 
 ## Received
 
 | Message | What it does |
 |---|---|
-| Note on / off | Plays the sound, with velocity. On the NOTES page, writes the step under edit. |
+| Note on / off | Plays the sound, with velocity. |
 | Pitch bend | Over the BEND range (above). |
 | Channel pressure, polyphonic pressure | Every factory sound answers it, and LFO lights up while it does. The FM-1's own keys only know on and off, so it takes a keyboard that sends it. Aftertouch: the TOUCH page's AFTER destination, and the matrix's AT source. AT = ROLL (the DRUMS sounds): a note held and pressed in repeats on the grid at GLO > ROLL. |
 | **Program change** | Loads the sound at that place of the PRESETS list: program 0 is the first factory sound. The favourites are not counted; the factory sounds come in the list's order (as SAVE > PRESETS shows them with the filter on ALL), then your user presets. With a bank (CC 0), program *p* of bank *b* is place *b* × 128 + *p*. |
@@ -60,7 +60,7 @@ GLO > TEMPO has **SYNC** (the clock: internal, USB, TRS) and **MIDI** (NOTES, or
 | Clock, start, continue, stop | With GLO > TEMPO > SYNC = USB (Bluetooth too) or TRS: the loop, the arpeggiator and the delay follow the master's tempo, start and stop. |
 | MMC stop, play | `F0 7F <id> 06 01 F7` stops, `... 02 ...` and `... 03 ...` (deferred play) start, `... 06 ...` is REC: the transport buttons of controllers. With SYNC on INT from any port; with SYNC on USB or TRS, stop and start only from that port. |
 | Notes | SEL's chord mode and QUANT apply to MIDI notes on Tugboat's channel too (a note snapped down to the scale, then its chord). Not with MPE on, not on the MULTI layer's channel. |
-| MPE | GLO + white key 10 > MPE: each note's own bend, pressure and CC 74 on channels 2..16. |
+| MPE | GLO + white key 7 > MPE: each note's own bend, pressure and CC 74 on channels 2..16. |
 | **Identity request** | `F0 7E 7F 06 01 F7` (any device ID): Tugboat answers `F0 7E 7F 06 02 7D 43 4C 46 31 01 01 00 00 F7` (7D, non-commercial; family "CL", model "F1", version 1.1). |
 | SysEx | The web editor's and the updater's own commands. |
 
@@ -72,12 +72,12 @@ A CC sets its value as the knob would: 0..127 over the whole range, 64 the middl
 |---|---|
 | Note on / off | The keys (always, on OUT), and the loop and the arpeggiator with GLO > MIDI 2 > NOTES = +LOOP. |
 | Control change | With MIDI 2 > SEND = CC: a knob turned on a value the CCs above set (EDIT, ENV, FX..., and the HOME knobs), when the value it stands for changes. A sound loaded sends nothing, and a CC received is never sent back. |
-| Clock, start, stop | GLO + white key 10 > CLOCK OUT. |
+| Clock, start, stop | GLO + white key 7 > CLOCK OUT. |
 | Identity reply | To an identity request. |
 
 ## Bluetooth
 
-GLO + white key 10 > **BLUETOOTH**: ON. The FM-1 restarts by itself and shows its name (TUGBOAT and four digits), then
+GLO + white key 7 > **BLUETOOTH**: ON. The FM-1 restarts by itself and shows its name (TUGBOAT and four digits), then
 CONNECTED. A new device connects within a minute after **PAIR** (KNOB 3 right). **BT DEVICES**: OCT+ forgets every device. What goes over USB goes over Bluetooth, both ways, both at once: notes, controls, clock, the web editor. Never
 a firmware update. How it works: [bluetooth.md](bluetooth.md).
 

@@ -115,7 +115,7 @@ UI_SMALL static void draw_head(void)
 UI_SMALL static void scr_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     scr_drawn(x, y, w, h);
-    lcd_fill(x, y, w, h, scr_p < SCR_END ? mix565(C_BLACK, c, (int32_t)scr_k(y)) : c);
+    lcd_fill(x, y, w, h, c);
 }
 /* the end of a frame: what was to be cleared and nothing was drawn on turns black (gfx.c scr_clear), band by band */
 UI_SMALL static void scr_end(void)
@@ -153,6 +153,12 @@ UI_SMALL static void scr_end(void)
 }
 /* full redraw: the strips (head, columns, graph, foot) cover the rest, so only
  * the space between them is cleared, then the rules are drawn */
+UI_SMALL static void sep_draw(void)                       /* the lines between the columns (the settings: none) */
+{
+    uint32_t i;
+    for (i = 1; i < 4u && (ui.home || cur_page()->scope != SC_SET); i++)
+        scr_fill(i * 60u - 1u, Y_LABEL + 2, 1, Y_SEP_END - Y_LABEL - 2, C_LINE);
+}
 UI_SMALL static void draw_frame(void)
 {
     uint32_t i;
@@ -164,6 +170,10 @@ UI_SMALL static void draw_frame(void)
     scr_fill(0, H_HEAD, 240, 1, C_LINE);
     if (!TUGBOAT_SYNTH)                                 /* (ui_frame.c: the pages' line) */
         scr_fill(0, Y_FOOT - 2, 240, 1, C_LINE);
+    if (TUGBOAT_SYNTH) {
+        sep_draw();
+        return;
+    }
     for (i = 1; i < 4u; i++)
         scr_fill(i * 60u - 1u, TUGBOAT_SYNTH ? Y_LABEL + 2 : H_HEAD + 4, 1, Y_SEP_END - (TUGBOAT_SYNTH ? Y_LABEL + 2 : H_HEAD + 4), C_LINE);
 }
@@ -184,7 +194,7 @@ static void frame_foot(uint32_t n, uint32_t at, const uint16_t *ic, const char *
  * out as the new one comes in: both are drawn, the old one with the state it had. Pictures that are (nearly) the same stay */
 #define SLIDE_MS 200u
 static struct {
-    uint8_t home, page, hg, on, still, look, full, cols;            /* .. the page shown; sliding; its picture stays; drawing columns */
+    uint8_t home, page, hg, on, still, look, full, cols, lines;            /* .. the page shown; sliding; its picture stays; drawing columns */
     uint8_t o_home, o_page, o_hg;                       /* the one going out */
     int8_t dir;
     uint32_t frame, t0, t1;                             /* the last frame that drew a page; since when the columns slide, the picture */
@@ -562,6 +572,9 @@ UI_SMALL static uint32_t str_hash(uint32_t h, const char *s)
 static uint32_t loop_sig(void);                       /* ui_frame.c */
 static void graph_loop(void);
 static uint32_t build_sig(void);
+static uint32_t set_sig(void);                        /* ui_menu.c: the settings' pages */
+static void set_columns(void);
+static void graph_set(void);
 static void graph_build(void);
 static void loop_screen(const char *title, const char *hint);   /* ui_keys.c */
 #endif
@@ -610,6 +623,8 @@ UI_SMALL static uint32_t graph_signature(void)
         h ^= syn_sig() * 2246822519u;
 #endif
 #if TUGBOAT_SYNTH
+    if (pg->graph == GR_SET)
+        h ^= set_sig();
     if (pg->graph == GR_SCALE)
         h ^= fm1_in.notes * 40503u;
     if (pg->graph == GR_SCALE && chord_build(t))
@@ -1123,6 +1138,10 @@ UI_SMALL static void graph_content(void)
             cv_oy = 0;
             graph_loop();
             break;
+        case GR_SET:
+            cv_oy = 0;
+            graph_set();
+            break;
         case GR_PADS:
             graph_pads();
             break;
@@ -1162,7 +1181,7 @@ UI_SMALL static void graph_content(void)
         }
     }
 #if TUGBOAT_SYNTH                                       /* (26.1) the value turned last: always there, always in its place */
-    if (!ui.home && !ui.brw_t && pg->graph != GR_BROWSE && pg->graph != GR_SLOTS && pg->graph != GR_USER && pg->graph != GR_ROLL && pg->graph != GR_LOOP && pg->graph != GR_ENGS) {
+    if (!ui.home && !ui.brw_t && pg->graph != GR_BROWSE && pg->graph != GR_SLOTS && pg->graph != GR_USER && pg->graph != GR_ROLL && pg->graph != GR_LOOP && pg->graph != GR_ENGS && pg->graph != GR_SET) {
         cv_oy = 0;
         readout();
     }
@@ -1189,17 +1208,8 @@ UI_SMALL static void draw_graph(void)
     if (!(ui.force && scr_zone(Y_GRAPH, H_GRAPH)) && sig == ui.graph_sig)
         return;
     ui.graph_sig = sig;
-    if (TUGBOAT_SYNTH && scr_p < SCR_END) {             /* (the first screen rises: what the wave has reached) */
-        for (top = 0; top < H_GRAPH && scr_p > (Y_GRAPH + top) * 3u; top += CV_BAND) {
-            cv_band(top, CV_BAND);
-            graph_content();
-            cv_oy = 0;
-            cv_blit(0, Y_GRAPH + top);
-        }
-        return;
-    }
 #if TUGBOAT_SYNTH
-    if (!ui.home) {                                     /* two halves: one is on its way to the display while the next is drawn */
+    if (!ui.home || scr_p < SCR_END) {                  /* two halves: one is on its way to the display while the next is drawn */
         for (top = 0; top < H_GRAPH; top += CV_BAND) {
             cv_band(top, CV_BAND);
             graph_content();
@@ -1321,6 +1331,11 @@ UI_SMALL static void column_of(uint32_t c, const param_desc_t *d, const int16_t 
 {
     int32_t r = RATIO(d, *vp);
     uint32_t icon = param_icon(d, *vp);
+    if (fx_empty(vp)) {
+        if (val)
+            draw_column(c, d->label, "EMPTY", "", C_DIM, -1, ICON_NONE);
+        return;
+    }
     kp_n = d->fmt == F_ENUM || d->fmt == F_ONOFF ? (uint32_t)(d->max - d->min + 1) : 0u;
     kp_zero = kp_n == 2u ? *vp != d->min : d->min < 0 && d->max > 0 ? -d->min * 1000 / (d->max - d->min) : d->fmt == F_CDB ? 500 : 0;
     kp_bar = (uint8_t)home_col_bar(vp);
@@ -1346,6 +1361,17 @@ UI_SMALL static void draw_columns(void)
     char val[12];
     const char *unit;
 #if TUGBOAT_SYNTH
+    if (!ui.home && cur_page()->scope == SC_SET) {
+        set_columns();
+        return;
+    }
+    if (!slide.cols && ui.col[0][0] == 1)               /* (after the settings' lines: what is between the columns) */
+        scr_clear(0, Y_LABEL, 240, Y_SEP_END - Y_LABEL), sep_draw();
+    if (slide.cols && slide.lines) {
+        slide_clip(0, 240);
+        for (c = 1; c < 4u; c++)
+            cv_rect((int32_t)c * 60 - 1, 2, 1, Y_SEP_END - Y_LABEL - 2, C_LINE);
+    }
     for (c = 0; c < 4u; c++) {
         int16_t *vp = 0;
         const param_desc_t *d = ui.home ? home_param(c, &vp) : page_desc(cur_page(), c, &vp);
@@ -1602,7 +1628,7 @@ UI_SMALL static void slide_ink(uint32_t *n)
 UI_SMALL static uint32_t slide_full(void)
 {
     uint32_t g = cur_page()->graph;
-    return !ui.home && (g == GR_BROWSE || g == GR_SLOTS || g == GR_USER || g == GR_ROLL || g == GR_ENGS || g == GR_LOOP);
+    return !ui.home && (g == GR_BROWSE || g == GR_SLOTS || g == GR_USER || g == GR_ROLL || g == GR_ENGS || g == GR_LOOP || g == GR_SET);
 }
 /* does the page change with this frame, and by a tab? */
 UI_SMALL static int32_t slide_way(uint32_t t)            /* 0 .. 240, t ms after it began: quick off, slow in */
@@ -1638,6 +1664,7 @@ UI_SMALL static void cols_strip(void)                    /* the four columns in 
     uint32_t i;
     int old;
     slide.cols = 1;
+    slide.lines = slide.on && !slide.o_home && !ui.home && (PAGES[slide.o_page].scope == SC_SET || cur_page()->scope == SC_SET);   /* (each page brings its own) */
     cv_begin(240, Y_SEP_END - Y_LABEL, C_BLACK);
     FT0;
     if (!slide.on)
@@ -1655,7 +1682,7 @@ UI_SMALL static void cols_strip(void)                    /* the four columns in 
     FT1(5);
     slide.cols = 0;
     cv_ox = cv_x0 = 0, cv_x1 = 240;
-    for (i = 1; i < 4u; i++)
+    for (i = 1; i < 4u && !slide.lines && (ui.home || cur_page()->scope != SC_SET); i++)
         cv_rect((int32_t)i * 60 - 1, 2, 1, Y_SEP_END - Y_LABEL - 2, C_LINE);
     cv_blit(0, Y_LABEL);
 }
@@ -1718,8 +1745,10 @@ UI_SMALL static void ui_timers(void)
         ui.msg_t--;
     if (ui.bpm_t)
         ui.bpm_t--;
-    if (TUGBOAT_SYNTH && ui.brw_t)
-        ui.brw_t--;
+#if TUGBOAT_SYNTH
+    if (ui.brw_t && !--ui.brw_t)
+        find_left();
+#endif
     if (ui.arm_t && !--ui.arm_t)
         ui.arm = 0;
     if (ui.hot_t)
@@ -1734,9 +1763,6 @@ static void km_key(uint32_t layer, uint32_t k, uint32_t down);
 static void km_knobs(uint32_t layer);
 static uint32_t km_mask(uint32_t layer, uint32_t *on);
 static void km_begin(void);
-static void map_open(void);
-static void map_input(uint32_t pressed);
-static void map_draw(void);
 static void km_undo(int redo, int loop);
 static void vis_draw(void);                     /* ui_vis.c */
 static int vis_shown(void);
@@ -1744,6 +1770,22 @@ static uint8_t vis_on, vis_shown_last, vis_name_t;   /* the visualiser (ui_vis.c
 #if TUGBOAT_SYNTH
 #include "vg.c"                                         /* the logo's vectors */
 #include "ui_frame.c"                                   /* 26.1: the frame every screen shares */
+#endif
+#if TUGBOAT_SYNTH
+UI_SMALL static void home_foot(const char *hint)        /* HOME's tabs and foot */
+{
+    uint8_t id[4];
+    const char *nm = "";
+    uint16_t ic[HG_MAX];
+    uint32_t g, n = home_groups(255u, id, &nm);
+    for (g = 0; g < n; g++) {                           /* (the engine's own groups: its icon, numbered) */
+        home_groups(g, id, &nm);
+        ic[g] = (uint16_t)(!g || str_eq(nm, "ENV") || str_eq(nm, "FX") ? tab_icon(nm)
+                                                                       : engine_icon(ENGINES[home_eng()]->name) + (uint32_t)('0' + g) * 256u);
+    }
+    home_groups(home_group(), id, &nm);
+    frame_foot(n, home_group(), ic, home_group() ? nm : "MAIN", hint);
+}
 #endif
 UI_SMALL static void ui_draw_all(void)
 {
@@ -1795,7 +1837,7 @@ UI_SMALL static void ui_draw_all(void)
     }
 #if TUGBOAT_SYNTH
     if ((rec_wait || ft_on || lp_first) && !ui.menu) {  /* REC: the loop, until the take is closed */
-        loop_screen("REC", ft_on ? "REC: LOOP IT  PLAY: DROP" : lp_first ? "REC: LOOP IT" : "PLAY: GO   REC: CANCEL");
+        loop_screen("REC", ui.brw_t ? "" /* (another sound: its name) */ : ft_on ? "REC: LOOP IT  PLAY: DROP" : lp_first ? "REC: LOOP IT" : "PLAY: GO   REC: CANCEL");
         ui_timers();
         ui.force = 0;
         return;
@@ -1866,8 +1908,8 @@ UI_SMALL static void ui_draw_all(void)
 #endif
     if (ui.force && scr_pp >= SCR_END)
         draw_frame();
-    else if (ui.force)
-        scr_fill(0, H_HEAD, 240, 1, C_LINE);
+    else if (scr_zone(Y_HEAD, H_HEAD))                  /* (the line under the title, from the left) */
+        scr_fill(0, H_HEAD, (uint32_t)(240 - 240 * scr_left(SCR_HEAD, scr_p) / 256), 1, C_LINE);
     felucca_dbg.stage = 3;
     FT0;
 #if TUGBOAT_SYNTH
@@ -1913,17 +1955,7 @@ UI_SMALL static void ui_draw_all(void)
         const uint16_t ic[FB_N] = {ICON_KEYS, (uint16_t)kind_icon("BASS"), (uint16_t)kind_icon("FAV")};
         frame_foot(find_tabs(), find_by, ic, T[find_by], "");
     } else if (ui.home) {
-        uint8_t id[4];
-        const char *nm = "";
-        uint16_t ic[HG_MAX];
-        uint32_t g, n = home_groups(255u, id, &nm);
-        for (g = 0; g < n; g++) {                     /* (the engine's own groups: its icon, numbered) */
-            home_groups(g, id, &nm);
-            ic[g] = (uint16_t)(!g || str_eq(nm, "ENV") || str_eq(nm, "FX") ? tab_icon(nm)
-                                                                           : engine_icon(ENGINES[home_eng()]->name) + (uint32_t)('0' + g) * 256u);
-        }
-        home_groups(home_group(), id, &nm);
-        frame_foot(n, home_group(), ic, home_group() ? nm : "MAIN", "");
+        home_foot("");
     } else {
         uint8_t idx[24];
         uint32_t at = 0, n = fam_pages(cur_page()->fam, idx, NELEM(idx), &at);
@@ -1946,10 +1978,12 @@ UI_SMALL static void ui_draw(void)
 #if TUGBOAT_SYNTH
     uint32_t forced;
     scr_pp = scr_p;
-    if (scr_p < SCR_END) {                              /* the first screen rises from the dark (main.c); a slow frame does not make it jump */
+    if (scr_p < SCR_END && (!ui.home || ui.menu || ui.brw_t || ui.layer != LY_PLAY || ui.hold_kind || home_group() || rec_wait || ft_on || lp_first))
+        scr_p = scr_pp = SCR_END, ui.force = 1, scr_clear(0, 0, 240, 240);   /* (already busy with it: another screen, at once) */
+    if (scr_p < SCR_END) {                              /* from the logo to the first screen (main.c, gfx.c); a slow frame does not make it jump */
         uint32_t t = fm1_ms - scr_ms;
         scr_ms = fm1_ms;
-        scr_p += (t > 20u ? 20u : t) * SCR_END / SCR_RISE + 1u;
+        scr_p += t > 20u ? 17u : t;
         scr_p = scr_p < SCR_END ? scr_p : SCR_END;
         ui.force = 1;
     }

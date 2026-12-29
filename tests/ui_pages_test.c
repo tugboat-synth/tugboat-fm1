@@ -47,7 +47,13 @@ static uint8_t fm1_led[16], fm1_led_dim[16], fm1_led_bg[16];
 static volatile uint16_t fm1_led_bg_ns;
 static void fm1_led_level(uint32_t p, uint32_t r, uint32_t level) { (void)p; (void)r; (void)level; }
 #define FM1_NCOL 16u
-static const int8_t FM1_KEYMAP[5][16];
+static const int8_t FM1_KEYMAP[5][16] = {                /* (hal/fm1_input.h; its 11 columns) */
+    {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+    {5, 11, 4, 10, 3, 9, 2, 8, -1, -1, -1, -1, -1, -1, -1, -1},
+    {34, 35, 36, 37, 38, 40, 39, 13, 7, 6, 12, -1, -1, -1, -1, -1},
+    {23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, -1, -1, -1, -1, -1},
+    {0, 1, 15, 14, 17, 16, 19, 18, 20, 21, 22, -1, -1, -1, -1, -1},
+};
 static void fm1_led_key(uint32_t id, int on) { (void)id; (void)on; }
 static uint32_t edges_btn, notes_seen;
 static uint32_t fm1_input_edges(int x) { uint32_t e = edges_btn; (void)x; edges_btn = 0; return e; }

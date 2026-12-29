@@ -547,11 +547,12 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
         *len = loop_backup();
         return st_buf;
     }
-    if (id == 16u) {                                      /* (26.1) the colours CUSTOM (gfx.c theme_t); after the settings */
+    if (id == 16u) {                                      /* (26.1) the colours CUSTOM and THEME (gfx.c theme_t); after the settings */
         static theme_t t;
         t = theme;
         t.on = settings.palette == PAL_CUSTOM;
-        *len = t.set ? sizeof t : 0u;
+        t.light = theme_light;
+        *len = t.set || t.light ? sizeof t : 0u;
         return (const uint8_t *)&t;
     }
     if (id == 17u) {                                      /* (26.1) HOME's knobs (ui.c home_cfg) */
@@ -769,9 +770,12 @@ UI_SMALL static uint32_t ed_bk_commit(void)
         if (n && n != sizeof t)
             return 2;
         memcpy(&t, raw, n);
-        if (n && (t.set != 1u || t.on > 1u || t.two > 1u || !rgb_readable(t.a) || (t.two && !rgb_readable(t.b))))
+        if (n && (t.set > 1u || t.light > 1u || t.set + t.light == 0u || t.on > t.set || t.two > 1u ||
+                  (t.set && (!rgb_readable(t.a) || (t.two && !rgb_readable(t.b))))))
             return 2;
         theme = t;
+        theme.light = 0;
+        theme_light = t.light;
         if (t.on)
             settings.palette = PAL_CUSTOM;
         else if (settings.palette >= PAL_N)

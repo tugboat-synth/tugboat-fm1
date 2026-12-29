@@ -819,6 +819,9 @@ async function screenColours() {
   const dark = await ask(E.req.themePut(3, { two: 1, a: "#ff60c0", b: "#200020" })), keep = await ask(E.req.themePut(3, { two: 1, a: "#ff60c0", b: "#60e0ff" })), r2 = await ask(E.req.themeGet());
   ok(dark.rc === 2 && !keep.rc && r2.set === 1 && r2.sel === 5 && js(r2.custom) === js({ two: 1, a: "#ff60c0", b: "#60e0ff" }) && !(await ask(E.req.themeUse(4))).rc
     && (await ask(E.req.themeGet())).sel === 4, "colours: too dark refused (rc 2); two kept as CUSTOM and read back; TUGBOAT again");
+  const day = await ask(E.req.themeLight(1)), r3 = await ask(E.req.themeGet());
+  ok(r0.light === 0 && !day.rc && r3.light === 1 && r3.sel === 4 && !(await ask(E.req.themeLight(0))).rc && (await ask(E.req.themeGet())).light === 0,
+    "colours: light and dark, the colour stays");
   const th = readFileSync(join(HERE, "../firmware/src/editor_theme.c"), "utf8"), gfx = readFileSync(join(HERE, "../firmware/src/gfx.c"), "utf8");
   const fw = [...gfx.slice(gfx.indexOf("static const palette_t PALETTES[]")).matchAll(/\{"(\w+)", \{.*?\n\s+\{RGB\((\d+), (\d+), (\d+)\)[^}]*\}, RGB\((\d+), (\d+), (\d+)\)/g)].slice(0, 5);
   const near = (h, v) => T.rgb(h).every((x, i) => Math.abs(x - v[i]) < 9);
@@ -1748,7 +1751,7 @@ function editorTugboatPages() {
     else if (keep.every(Boolean)) lines.push(l);
   }
   const pages = [...lines.join("\n").matchAll(/\{"([^"]+)", [\w ?:]+, (SC_TRACK|SC_GLOBAL), GR_\w+, \{([^}]*)\}(?:, ALG\((\w+)\))?\}/g)]
-    .map(([, t, sc, ids, alg]) => [t, sc, (alg ? `${alg},${ids}` : ids).split(",").map((x) => x.trim()).filter((x) => x !== "0xFF" && !/^ID_/.test(x)).map((x) => (sc === "SC_TRACK" ? P : G)[x])]);
+    .map(([, t, sc, ids, alg]) => [t, sc, (alg ? `${alg},${ids}` : ids).split(",").map((x) => x.trim()).filter((x) => x !== "0xFF" && x !== "G_SPKEQ" && !/^ID_/.test(x)).map((x) => (sc === "SC_TRACK" ? P : G)[x])]);
   const L = X.LAYOUT(P.P_E0, G.G_COUNT), on = (s) => new Set(L.flatMap((g) => g.pages.filter((x) => x[1] === s).flatMap((x) => x[2])));
   const p0 = on(0), g1 = on(1), all0 = L.flatMap((g) => g.pages.filter((x) => !x[1]).flatMap((x) => x[2]));
   const devP = new Set(pages.filter((x) => x[1] === "SC_TRACK").flatMap((x) => x[2]));

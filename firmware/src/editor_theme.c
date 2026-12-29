@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Matej Pevec and Tugboat contributors */
 /* The screen's colours from the web editor (26.1; menu COLOR, gfx.c PALETTES and theme). Included by editor.c.
- *   THEME 0                    -> 0, rc, the one in use, n, n x (name, accent, second), CUSTOM set, its two, accent, second
+ *   THEME 0                    -> 0, rc, the one in use, n, n x (name, accent, second), CUSTOM set, its two, accent, second, light
  *   THEME 1 i                  -> 1, rc    use theme i (n: CUSTOM, when it is set); kept
  *   THEME 2 two accent second  -> 2, rc    show these now, not kept: back to the theme in use after THEME 4, a turn of
  *                                          COLOR, or 3 s without a request
  *   THEME 3 two accent second  -> 3, rc    these are CUSTOM now, and it is the one in use; kept
  *   THEME 4                    -> 4, rc    the end of showing
+ *   THEME 5 light              -> 5, rc    0 dark, 1 light: whichever colours; kept
  * A colour: red, green, blue, each as two bytes (bit 7, bits 0..6). two 0: no second colour, the FM-1 picks one (the
  * bytes are there all the same). rc: 0 ok, 1 bad request, 2 too dark to read on black (nothing changed) */
 #if TUGBOAT_SYNTH
@@ -68,6 +69,11 @@ UI_SMALL static int ed_theme_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
         if (theme_shown)
             palette_set(settings.palette);
         rc = 0;
+    } else if (op == 5u && n == 2u && a[1] < 2u) {
+        theme_light = a[1];
+        palette_set(settings.palette);
+        settings_later = 1;
+        rc = 0;
     }
     if (op && !rc)
         ui.force = 1;
@@ -86,6 +92,7 @@ UI_SMALL static int ed_theme_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
     ed_b(theme.two);
     ed_rgb(theme.a);
     ed_rgb(theme.b);
+    ed_b(theme_light);
     return 1;
 }
 UI_SMALL static void theme_tick(void)                         /* the editor went away: the theme in use again */

@@ -1,14 +1,14 @@
 <p align="center"><img src="assets/brand/family/tugboat-fm1-banner.svg" alt="Tugboat FM-1" width="640"></p>
 
 <p align="center"><b>Free synthesizer firmware for the M-VAVE FM-1.</b><br>
-31 synths, 258 sounds, a web editor. Install it from your browser, and go back any time.</p>
+37 synths, 304 sounds, a web editor. Install it from your browser, and go back any time.</p>
 
 <p align="center">
 <a href="https://tugboat-synth.github.io/tugboat-fm1/"><b>Website</b></a> ·
 <a href="https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/#install">Install</a> ·
 <a href="https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/">Editor</a> ·
 <a href="https://tugboat-synth.github.io/tugboat-fm1/#app">Desktop app</a> ·
-<a href="docs/guide.md">Guide</a> ·
+<a href="https://tugboat-synth.github.io/tugboat-fm1/manual/">Manual</a> ·
 <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -37,7 +37,7 @@ To go back to the official firmware, use "Go back to the official firmware" on t
 - **Editor**: change sounds on your computer, load DX7 banks, add your own wavetables and make backups. It runs in your browser or as a
   [desktop app](https://tugboat-synth.github.io/tugboat-fm1/#app).
 
-The [guide](docs/guide.md) explains the buttons and menus. Found a bug? [Tell us](https://github.com/tugboat-synth/tugboat-fm1/issues).
+The [manual](https://tugboat-synth.github.io/tugboat-fm1/manual/) explains the buttons and menus. Found a bug? [Tell us](https://github.com/tugboat-synth/tugboat-fm1/issues).
 
 ## Build it yourself
 

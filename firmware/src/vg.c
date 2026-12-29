@@ -114,6 +114,8 @@ static const uint8_t *vg_contour(int e, const uint8_t *p, const int32_t *m, int3
     return p;
 }
 
+#define VG_WHITE 0xF7BEu
+static uint16_t vg_white = VG_WHITE;                    /* what the pictures' white is drawn in: another colour on paper (palette_use) */
 static void vg_draw_n(const uint8_t *d, const int32_t *m, uint32_t ns)
 {
     FT0;
@@ -122,6 +124,8 @@ static void vg_draw_n(const uint8_t *d, const int32_t *m, uint32_t ns)
     d++;
     while (ns--) {
         uint32_t col = (uint32_t)d[0] | (uint32_t)d[1] << 8, nc = d[2], k, s;
+        if (col == VG_WHITE)
+            col = vg_white;
         const uint8_t *c0 = d + 3, *p = c0;
         int32_t bb[4] = {0x7FFFFFFF, 0x7FFFFFFF, -0x7FFFFFFF, -0x7FFFFFFF}, y, ya, yb, xa, xb, to, band, from = 0, all;
         vg_row_t r;

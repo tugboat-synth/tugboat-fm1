@@ -17,7 +17,7 @@ command -v rsvg-convert >/dev/null || [ -f $OUT/icon.ico ] || { echo "app.sh: rs
 mkdir -p "$OUT"
 rm -rf "$OUT/site"
 cp -R build/site "$OUT/site"
-rm -rf "$OUT/site/webapp/editor/t.html" "$OUT/site/webapp/editor/tugboat-editor.html" "$OUT/site/webapp/installer" "$OUT/site/index.html"   # (the editor only)
+rm -rf "$OUT/site/webapp/editor/t.html" "$OUT/site/webapp/editor/tugboat-editor.html" "$OUT/site/webapp/installer" "$OUT/site/manual" "$OUT/site/index.html"   # (the editor only)
 if command -v rsvg-convert >/dev/null; then
     rsvg-convert -w 512 -h 512 assets/brand/icon.svg -o "$OUT/icon.png"
     python3 tools/app_ico.py assets/brand/icon.svg "$OUT/icon.ico"

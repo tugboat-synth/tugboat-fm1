@@ -33,6 +33,7 @@ static void hold(int on)                                /* HOME */
     uint32_t b = 1u << panel.btn[B_HOME];
     if (on) edges_btn |= b, fm1_in.buttons |= b; else fm1_in.buttons &= ~b;
     fr(1);
+    if (!on) fr(30);                                    /* (a layer let go: the knobs rest a moment) */
 }
 static void page(uint32_t fam, const char *t)
 {
@@ -131,7 +132,7 @@ int main(int argc, char **argv)
     check(home_at(2) == i && !ui.menu, "two: the value is on KNOB 3");
     ppm("message");
     fr(80);
-    check(!ui.menu, "HOME still held: no map after it");
+    check(!ui.menu && ui.layer == LY_HOME, "HOME still held: its keys");
     hold(0); fr(1);
     check(!ui.home && ui.page == k && !ui.menu, "let go: still on the page, not a tap");
     go_home(); fr(1); ppm("mapped");
@@ -139,10 +140,10 @@ int main(int argc, char **argv)
     turn(EN_K1 + 2, 1);
     check(song.g[i - 128u] != v0, "KNOB 3 on HOME turns it");
     hold(1); fr(80);
-    check(ui.menu == 4, "HOME held alone: the map, as ever");
-    ppm("map");
+    check(ui.layer == LY_HOME && !ui.menu, "HOME held alone: its groups on the keys");
+    ppm("keys");
     turn(EN_K1, 1); turn(EN_K1, 1);
-    check(home_at(0) == i && !ui.menu, "from the map too; it closes");
+    check(home_at(0) == i && !ui.menu, "a knob there: the value is on it too");
     hold(0);
     hold(1); turn(EN_K1, -1); turn(EN_K1, -1); hold(0);
     check(home_at(0) == own[0] && home_at(2) == i, "left: the engine's own again, the other stays");
@@ -183,7 +184,7 @@ int main(int argc, char **argv)
         turn(EN_SELECT, 1); fr(2);
         check(!strcmp(home_param(0, &vp)->label, "ATK") && vp == &TSEL->p[P_ATK], "then the envelope");
         turn(EN_SELECT, 1); turn(EN_SELECT, 1); turn(EN_SELECT, 1); fr(2);
-        check(home_group() == n - 1u && !strcmp(home_param(3, &vp)->label, "ROOM") && !strcmp(home_param(1, &vp)->label, "CHOR") && song.g[G_BPM] == (int)bpm, "then the effects, and no further; the tempo stays");
+        check(home_group() == n - 1u && !strcmp(home_param(3, &vp)->label, song.g[G_FXT(3)] ? N_FXT[song.g[G_FXT(3)]] : "FX 4") && !strcmp(home_param(1, &vp)->label, song.g[G_FXT(1)] ? N_FXT[song.g[G_FXT(1)]] : "FX 2") && song.g[G_BPM] == (int)bpm, "then the effects, and no further; the tempo stays");
         ppm("fx");
         hold(1); hold(0); fr(3);
         check(!home_group() && ui.home, "HOME: its own four again");

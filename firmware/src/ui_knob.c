@@ -71,6 +71,30 @@ UI_SMALL static int32_t kp_turn(int32_t v)               /* .. of the value v, 0
     return kp_angle(osc_sine(t) >> 4, -(osc_sine(t + 0x40000000u) >> 4));
 }
 
+/* a knob from above: a grip with n teeth (r in 1/256 px), its cap lit from the upper left */
+UI_SMALL static void cv_knob(int32_t cx, int32_t cy, int32_t r, uint32_t n, uint16_t grip, uint16_t cap)
+{
+    int32_t x, y, e = (r >> 8) + 1;
+    for (y = -e; y <= e; y++)
+        for (x = -e; x <= e; x++) {
+            int32_t d = (int32_t)cv_sqrt((uint32_t)(x * x + y * y) << 16), in = r - 400;
+            int32_t tooth = (int32_t)(((uint32_t)kp_angle(x, y) * n) & 1023u);
+            tooth = tooth < 512 ? tooth : 1023 - tooth;    /* 0 a gap .. 511 a tooth */
+            cv_mix(cx + x, cy + y, grip, r + 128 - 230 + tooth * 230 / 512 - d);
+            cv_mix(cx + x, cy + y, cap, in + 128 - d);
+            if (d > in - 300 && d < in + 100 && x + y < 0)  /* the edge that has the light */
+                cv_mix(cx + x, cy + y, 0xFFFFu, -(x + y) * 9);
+        }
+}
+#define KN_CAP (C_WHITE ? RGB(44, 44, 50) : TE_G1)              /* (light on paper: what is on it is dark there) */
+/* which knob does it: that knob, 15 high, its letter or number on it; icon ICON_KNOB_* */
+UI_SMALL static void knob_badge(int32_t x, int32_t y, uint32_t icon, uint16_t c)
+{
+    cv_knob(x + 7, y + 7, 7 * 256 + 100, 16, RGB(120, 120, 130), KN_CAP);
+    cv_icon(x + 2, y + 3, icon, c);
+    cv_rect(x + 7, y, 1, 3, c);                             /* its pointer */
+}
+
 /* the picture, its upper left corner at 0, oy of the canvas; v 0..1000, c the lit colour */
 UI_SMALL static void knob_pic(int32_t oy, uint32_t icon, const char *label, int32_t v, uint16_t c)
 {
@@ -94,6 +118,7 @@ UI_SMALL static void knob_pic(int32_t oy, uint32_t icon, const char *label, int3
         }
         if (icon >= FELUCCA_ICONS_N || icon == ICON_GENERIC)
             return;
+        c = INK_LINE(c);
         for (p = ICON_DATA[icon], i = 0; i < ICON_CELL * ICON_CELL; i++) {   /* its icon, twice the size */
             uint32_t a = (p[i >> 2] >> (6u - 2u * ((uint32_t)i & 3u))) & 3u;
             if (a)
@@ -269,7 +294,7 @@ UI_SMALL static void knob_pic(int32_t oy, uint32_t icon, const char *label, int3
                 if (t >= 128 && t <= 896)
                     cv_mix(26 + x, mid + y, t >= lo - 8 && t <= hi + 8 ? c : C_LINE, 384 - (d < 0 ? -d : d));
             }
-        cv_disc(26, mid, 7, TE_G1);
-        face_hand(26, mid, v * 1024 / 1000, 2, 6, 512, c);
+        cv_knob(26, mid, 8 * 256, 14, RGB(84, 84, 92), KN_CAP);
+        face_hand(26, mid, v * 1024 / 1000, 1, 7, 512, c);
     }
 }

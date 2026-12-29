@@ -86,6 +86,13 @@ struct { uint32_t magic, palette, lowcut, zoom; } settings __attribute__((sectio
 enum { LIGHTS_OFF, LIGHTS_LOW, LIGHTS_MID, LIGHTS_HIGH, LIGHTS_N };
 enum { KEYS_OFF, KEYS_C, KEYS_WHITE, KEYS_ALL, KEYS_N };   /* (ALL: SLOOP 2.4; an older SLOOP reads it as OFF) */
 static uint8_t lights_lvl, lights_keys;
+#if TUGBOAT_SYNTH
+static uint8_t lights_c;                       /* 26.1: MARK C: the Cs much brighter than the rest. With no keys lit it is KEYS_C, with
+                                                * them 4 (WHITE), 5 (ALL) in the settings word */
+#define KEYS_WORD (lights_c ? (lights_keys == KEYS_OFF ? KEYS_C : lights_keys + 2u) : lights_keys)
+#else
+#define KEYS_WORD lights_keys
+#endif
 static uint8_t lights_notes;                   /* 1: on a synth track the sounding notes light their keys */
 static uint8_t lights_sync;                    /* GLO > TEMPO > SYNC (G_SYNC), kept here: 0 INT, 1 USB, 2 TRS */
 static uint8_t lights_mout;                    /* GLO > MIDI 2 > NOTES (G_MIDI): 1 = the sequencer goes to MIDI OUT too */
@@ -110,7 +117,7 @@ static uint8_t usb_rate;                        /* (0.7) menu USB RATE: 0 AUTO, 
 #include "bt_cfg.h"
 static uint32_t lights_word(void)
 {
-    return (uint32_t)lights_lvl | (uint32_t)lights_keys << 4 | (uint32_t)(lights_notes != 0u) << 8 |
+    return (uint32_t)lights_lvl | (uint32_t)KEYS_WORD << 4 | (uint32_t)(lights_notes != 0u) << 8 |
            (uint32_t)(rec_tempo != 0u) << 9 | (uint32_t)(rec_count != 0u) << 10 | (uint32_t)(usb_full != 0u) << 11 |
            (uint32_t)(lights_sync % 3u) << 12 | (uint32_t)(lights_mout != 0u) << 14 | (uint32_t)(lights_min != 0u) << 15 |
            (uint32_t)(usb_serial != 0u) << 16 | (uint32_t)(vis_style % 12u) << 17 | lights_keep |
@@ -124,6 +131,13 @@ static void lights_from_word(uint32_t w)
 {
     lights_lvl = (uint8_t)((w & 15u) < LIGHTS_N ? (w & 15u) : LIGHTS_OFF);
     lights_keys = (uint8_t)(((w >> 4) & 15u) < KEYS_N ? ((w >> 4) & 15u) : KEYS_OFF);
+#if TUGBOAT_SYNTH
+    {
+        uint32_t k = (w >> 4) & 15u;
+        lights_c = k == KEYS_C || k == 4u || k == 5u;
+        lights_keys = (uint8_t)(k == KEYS_C || k > 5u ? KEYS_OFF : k > KEYS_ALL ? k - 2u : k);
+    }
+#endif
     lights_notes = (uint8_t)((w >> 8) & 1u);
     rec_tempo = TUGBOAT_SYNTH ? 0u : (uint8_t)((w >> 9) & 1u);   /* the REC screen: MODE, START (seq.c); the looper has */
     rec_count = TUGBOAT_SYNTH ? 0u : (uint8_t)((w >> 10) & 1u);  /* neither: one saved before 26.1 would stay for good */

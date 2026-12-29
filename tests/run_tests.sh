@@ -432,6 +432,7 @@ if command -v node >/dev/null 2>&1; then
     run "keyboards and pads: layout, messages, sizes" python3 tools/check_controllers.py
     run "web pages: editor protocol, samples, packages, update protocol" node web/test_web.mjs
     run "the menu map in the guide and on the website is the firmware's (tools/gen_menu_map.py)" python3 tools/gen_menu_map.py --check
+    run "the manual explains every page, knob and synth (web/manual/words.json)" node web/manual/generate.mjs --check
     run "web pages: colours and logo from assets/brand (tools/gen_brand.py)" python3 tools/gen_brand.py --check
 else
     echo "== skip web tests (no node)"

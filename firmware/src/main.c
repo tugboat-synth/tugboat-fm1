@@ -308,6 +308,9 @@ static void fm1_main(void)
             uint32_t from = fm1_ticks(), due;
             fm1_wdt_feed();
             audio_open();
+#if TUGBOAT_SYNTH
+            led_sea(t, SPL_MS);
+#endif
             lcd_frame();
             sloop_splash_at(t);
 #if FELUCCA_BENCH
@@ -317,18 +320,22 @@ static void fm1_main(void)
             for (due = lcd_frame_due(from); (int32_t)(due - fm1_ticks()) > 0;)
                 ;                                       /* (a picture a refresh: an even pace) */
         }
-        if (t >= SPL_MS)
-            sloop_splash_at(SPL_MS);                    /* (all dark) */
-        else
+        if (t >= SPL_MS) {                              /* (only its sea; HOME's first picture is the next refresh's) */
+            t = fm1_ticks();
+            lcd_frame();
+            sloop_splash_at(SPL_MS);
+            for (t = lcd_frame_due(t); (int32_t)(t - fm1_ticks()) > 0;)
+                ;
+        } else
             lcd_fill(0, 0, 240, 240, C_BLACK);
     }
     while (!audio_open())
         fm1_wdt_feed();
-    scr_p = scr_pp = 0u, scr_ms = 0;                    /* the first screen rises from the dark: ui_draw */
+    scr_p = scr_pp = 0u, scr_ms = 0;                    /* the sea becomes HOME's wave, the rest slides in: ui_draw */
 
 #if FELUCCA_BT
     if (bt_came_back())
-        km_menu(MI_BT);
+        km_open_id(FAM_GLO, SC_SET, MI_BT);
 #endif
     healthy_since = fm1_ms;
     uint32_t slot = fm1_ticks();                        /* when this frame's turn began */

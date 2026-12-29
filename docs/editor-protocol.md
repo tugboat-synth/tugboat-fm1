@@ -291,7 +291,7 @@ empty). Numbers are 5 × 7 bit (u35, LSB first); data is pack7.
 | 36 BK_PUT | op 0 begin: id 0..9 (8: v9, 9: v10), length u35, CRC-32 u35 · op 1 data: id, offset u35, pack7 (≤ 256 bytes, in order) · op 2 commit: id · op 3 abort: id | op, id, rc: 0 ok, 1 arguments, 2 not a valid object (CRC, magic, sizes, ranges), 3 stop the song first (projects and preset banks; since 2.5 the settings too when their song order differs), 4 flash, 5 no begin for this object (or more than 15 s ago) |
 
 Tugboat 26.1 adds **15**, the loop (`firmware/src/loop_store.c`: a 32-byte header, then 6 bytes a note; length 0 = no loop; rc 3
-while it plays or records), and **16**, the colours of CUSTOM (`theme_t` in `gfx.c`; length 0 = none; restore it after the
+while it plays or records), and **16**, the colours of CUSTOM and whether THEME is LIGHT (`theme_t` in `gfx.c`; length 0 = none; restore it after the
 settings, which turn CUSTOM off). Bluetooth's keys are never in a backup.
 
 A restore stages one object in RAM (the project load buffer), checks it at the commit as a load checks it
@@ -639,11 +639,12 @@ shorter ones are still taken. Older firmware shows a user preset stored by this 
 
 | Cmd | Name | Request | Reply |
 |---|---|---|---|
-| 104 | THEME | 0 | 0, rc, the one in use, n, n × (name, accent, second), CUSTOM set (0/1), two, accent, second |
+| 104 | THEME | 0 | 0, rc, the one in use, n, n × (name, accent, second), CUSTOM set (0/1), two, accent, second, light (0/1) |
 | 104 | THEME | 1, i | 1, rc: use theme i (n: CUSTOM, once it is set) |
 | 104 | THEME | 2, two, accent, second | 2, rc: show these now, keep nothing |
 | 104 | THEME | 3, two, accent, second | 3, rc: keep these as CUSTOM and use it |
 | 104 | THEME | 4 | 4, rc: the end of showing |
+| 104 | THEME | 5, light | 5, rc: 0 the dark theme, 1 the light one; the colours stay |
 
 - A colour is red, green, blue, each two bytes: bit 7, then bits 0–6. *accent*: what you can turn. *second*: where you are.
 - *two* 0: no second colour, the FM-1 picks one. The bytes are sent all the same.

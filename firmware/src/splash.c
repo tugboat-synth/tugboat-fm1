@@ -2,11 +2,10 @@
 /* The boot screen: the Tugboat logo (26.1: vectors, tools/gen_logo.py -> vg_logo.h, drawn by vg.c) and the version.
  * The sea under the boat is a wavetable: it scrolls and goes once through sine, triangle, saw
  * and square, back to the sine, and the boat rides on it. The web pages draw the same (assets/brand/sea.js). */
-#define SPL_MS 1600u                                    /* once through the wavetable */
+#define SPL_MS 2000u                                    /* once through the wavetable */
 #define SPL_IN 460u                                     /* until here the boat sails in from the left */
-#define SPL_OFF 1240u                                   /* from here the boat sails off to the right and the rest goes dark */
+#define SPL_OFF 1600u                                   /* from here the boat sails off to the right and the name goes dark; the sea stays (ui_frame.c) */
 #define SPL_ROWS 124u                                   /* the boat and the sea (one canvas); the wordmark below */
-#define SPL_WAVE 2386u                                  /* phase per column x 100 (1024 a turn): a wave is 43 pixels */
 
 /* the frames: harmonics 1..8, Q12, softened at the top (sigma factors) so the edges do not ring */
 static const int16_t SPL_WT[4][8] = {
@@ -32,16 +31,17 @@ static int32_t spl_wave(uint32_t a, uint32_t pos)
 static void sloop_logo_draw(uint32_t y0, uint32_t t, int32_t in)
 {
     static const int16_t MK[3] = VG_SPLASH_MARK;
-    uint32_t b, pos = t * 1023u / SPL_MS, ph = 721u + t * 1024u / 1100u;
+    uint32_t b, pos = t * 1023u / SPL_MS, ph = 721u + SEA_SPEED(t);
     int32_t x, ys[242], m[6], amp = 10 * MK[2] * 256 / 240, sea = (MK[1] * 240 + 190 * MK[2]) * 256 / 240;
     int32_t th = 11 * MK[2] * 128 / 240, gap = 6 * 256;
-    uint32_t mid = ph + 121u * SPL_WAVE / 100u;         /* the boat floats on the wave's fundamental: heave and pitch */
+    uint32_t mid = ph + 121u * SEA_WAVE / 100u;         /* the boat floats on the wave's fundamental: heave and pitch */
     int32_t fade = t < 200u ? (int32_t)t : 200, up = (SINE[mid & 1023u] * fade / 200) >> 7;
     int32_t out = t > SPL_OFF ? (int32_t)((t - SPL_OFF) * 256u / (SPL_MS - SPL_OFF)) : 0;   /* 0..256 */
     int32_t tilt = -(SINE[(mid + 256u) & 1023u] * 9 * fade / 200) >> 15;
     for (x = 0; x < 242; x++)
-        ys[x] = sea - ((spl_wave(ph + (uint32_t)x * SPL_WAVE / 100u, pos) * amp) >> 12);
-    uint16_t sea_c = mix565(RGB(40, 124, 255), C_BLACK, out < 128 ? 0 : out * 2 - 256);
+        ys[x] = sea - ((spl_wave(ph + (uint32_t)x * SEA_WAVE / 100u, pos) * amp) >> 12);
+    uint16_t sea_c = RGB(40, 124, 255);
+    sea_ph = ph;
     vg_xform(m, (MK[2] << 16) / 240, SINE[(uint32_t)tilt & 1023u], SINE[((uint32_t)tilt + 256u) & 1023u],
              120 * 4, 176 * 4, (MK[0] + MK[2] / 2) * 16 + out * out * 200 / 4096 - in * 14, (MK[1] * 240 + 176 * MK[2]) / 15 - up / 6);
     for (b = 0; b < SPL_ROWS; b += 42u) {
@@ -77,10 +77,13 @@ static void sloop_word_draw(uint32_t going)
     if (v[0] == 'T' && v[1] == 'U' && v[7] == ' ')
         v += 8;                                         /* "TUGBOAT 26.1" -> "26.1" under the wordmark */
     cv_begin(240, CV_BAND, C_BLACK);                    /* rows 134 .. 195 */
+    uint16_t white = vg_white;
+    vg_white = C_WHITE ? white : C_WHITE;               /* (the wordmark on paper: ink) */
     vg_place(VG_WORD, VG_WORD_BOX, WD[0], WD[1] - 128, WD[2], 0, 32768);
+    vg_white = white;
     word_sink(134, going);
     cv_begin(240, 16, C_BLACK);
-    cv_text(120 - text_w(&FONT_S, v) / 2, 0, &FONT_S, v, RGB(196, 196, 204));
+    cv_text(120 - text_w(&FONT_S, v) / 2, 0, &FONT_S, v, C_WHITE ? RGB(196, 196, 204) : C_GRAY);
     word_sink(206, going);
 }
 /* the boot screen: the logo, the version */

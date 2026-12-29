@@ -74,12 +74,13 @@ int main(int argc, char **argv)
     fm1_in.buttons |= BT(B_SEQ); ui_input(); fm1_ms += 400; go("SEQ held", 0); fm1_in.buttons &= ~BT(B_SEQ); go("SEQ let go", 0); go_home(); frames(2);
     fm1_in.buttons |= BT(B_SEQ); ui_input(); fm1_ms += 400; go("SEQ held", 0); fm1_in.buttons ^= BT(B_SEQ) | BT(B_SCL); go("from SEQ to SEL", 0); fm1_ms += 400;
     go("SEL held", 0); fm1_in.buttons |= BT(B_SEQ); go("and SEQ", 0); fm1_in.buttons &= ~(BT(B_SEQ) | BT(B_SCL)); go("both let go", 0); go_home(); frames(2);
-    map_open(); step("the map", 0);
-    for (k = 0; k < 11u; k++) { encs[panel.enc[EN_SELECT]] = 1; go("the map's next line", 0); }
-    menu_close(); step("the map closed", 0); go_home(); frames(2);
-    km_menu(MI_BT); step("the settings", 0);
-    for (k = 0; k < 24u; k++) { encs[panel.enc[EN_SELECT]] = 1; go("the settings' next line", 0); }
-    menu_close(); step("the settings closed", 0); go_home(); frames(2);
+    fm1_in.buttons |= BT(B_HOME); ui_input(); fm1_ms += 400; go("HOME held", 0); fm1_in.buttons &= ~BT(B_HOME); go("HOME let go", 0); go_home(); frames(2);
+    km_open_id(FAM_GLO, SC_SET, MI_BT); go("the settings", 0);
+    for (k = 0; k < 12u; k++) { encs[panel.enc[EN_SELECT]] = 1; go("the settings' next page", 0); }
+    km_open_id(FAM_GLO, SC_SET, MI_LIGHTS); frames(30);
+    for (k = 0; k < 6u; k++) { encs[panel.enc[EN_K1]] = k < 3u ? 1 : -1; go("BUTTON LIGHTS", 0); }
+    km_open_id(FAM_GLO, SC_SET, MI_ABOUT); frames(30);
+    encs[panel.enc[EN_K1 + 2u]] = 1; step("ABOUT", 0); ui.menu = 0; ui.force = 1; go_home(); frames(2);
     printf("flicker: %u screen changes, %u with something in between or left over (worst %u px: %s); sent at most %u ms, %u ms on average\n", steps, flicks, worst,
            worst_at, most * 8u / 30000u, sum_bytes / steps * 8u / 30000u);
     return flicks != 0;

@@ -184,7 +184,7 @@ UI_SMALL static void frame_head1(const char *a, const char *b)
     gauge_draw(GAUGE_X, 4);
     for (i = 0; a[i] && a[i] == b[i]; i++)
         ;
-    if ((ui.home || ui.brw_t) && !ui.menu && ui.layer == LY_PLAY) {    /* HOME, the list of sounds: the tug */
+    if (((ui.home || ui.brw_t) && !ui.menu && ui.layer == LY_PLAY) || ui.layer == LY_HOME) {    /* HOME, the list of sounds: the tug */
         int32_t m[6];
         vg_xform(m, (25 << 16) / 240, 0, 32768, 120 * 4, 176 * 4, 14 * 16, 17 * 16);
         vg_draw_n(VG_MARK, m, VG_MARK_BOAT);
@@ -224,20 +224,20 @@ UI_SMALL static void frame_head1(const char *a, const char *b)
     cv_blit(0, Y_HEAD);
 }
 
-/* a button's pages under the title, an icon a page, the one shown lit and with its name: how far SELECT is and what comes next. Four or
- * fewer: a column each; over TABS_MAX (FMX): the first or the last ones, an arrow where there are more. ic: tab_icon; 0: a number each */
+/* a button's pages under the title, an icon a page, the one shown lit and with its name: how far SELECT is and what comes next. They
+ * share the whole width; the S on the left: SELECT turns them. Over TABS_MAX (FMX): the first or the last ones, an arrow where there are more. ic: tab_icon; 0: a number each */
 #define TABS_MAX 12u
-static struct { uint16_t ic[24]; char nm[16]; uint32_t n, at; int32_t pos, w; uint8_t num, go, drawn; } tabs;   /* as shown; pos: where the lit one is, Q8; w: its width, Q8 */
+static struct { uint16_t ic[24]; char nm[16]; uint32_t n, at; int32_t pos, w; uint8_t num, go, drawn, sel; } tabs;   /* as shown; pos: where the lit one is, Q8; w: its width, Q8 */
 UI_SMALL static int32_t glide(int32_t d, int32_t end) { return d > end || d < -end ? d / 2 : 0; }   /* what is left of a way after a frame */
 UI_SMALL static void tabs_draw(uint32_t n, uint32_t at, const uint16_t *ic, const char *nm);
 UI_SMALL static void frame_tabs(uint32_t n, uint32_t at, const uint16_t *ic, const char *nm)
 {
-    uint32_t i, same = tabs.n == n && tabs.num == (ic == 0) && n > 1u && n <= TABS_MAX;
+    uint32_t i, sel = n > 1u && ui.layer == LY_PLAY && !(rec_wait || ft_on || lp_first), same = tabs.n == n && tabs.num == (ic == 0) && n > 1u && n <= TABS_MAX && tabs.sel == sel;
     for (i = 0; ic && i < n && i < NELEM(tabs.ic); i++)
         same &= tabs.ic[i] == ic[i], tabs.ic[i] = ic[i];
     if (!same)
         tabs.pos = (int32_t)at * 256, tabs.w = 0;       /* another button's: there at once */
-    tabs.n = n, tabs.at = at, tabs.num = ic == 0, tabs.drawn = 1;
+    tabs.n = n, tabs.at = at, tabs.num = ic == 0, tabs.drawn = 1, tabs.sel = (uint8_t)sel;
     str_cpy(tabs.nm, nm, sizeof tabs.nm);
     tabs_draw(n, at, ic, nm);
 }
@@ -252,20 +252,21 @@ UI_SMALL static void tabs_tick(uint32_t forced)
 }
 UI_SMALL static void tabs_draw(uint32_t n, uint32_t at, const uint16_t *ic, const char *nm)
 {
-    uint32_t i, all = ic || n > 1u ? n : 0u, from = 0, x0 = 0, room, w0, lit, rest;
+    uint32_t i, all = ic || n > 1u ? n : 0u, from = 0, right = tabs.sel ? 17u : 0u, x0 = 0, room, w0, lit, rest;
     n = all > TABS_MAX ? TABS_MAX - 1u : all;
     if (all > n)
-        from = at < n ? 0u : all - n, x0 = from ? 8u : 0u;
-    room = all > n ? 232u : 240u;
-    w0 = n > 4u ? room / n : 60u;
+        from = at < n ? 0u : all - n, x0 += from ? 8u : 0u;
+    room = (all > n ? 232u : 240u) - right;
+    w0 = n ? room / n : room;
     lit = nm[0] ? (uint32_t)text_w(&FONT_S, nm) + 24u : 0u;
     lit = lit > w0 ? lit : w0;
     rest = n > 1u ? (room - lit) * 16u / (n - 1u) : 0u;                              /* the others: as wide as each other, Q4 */
-    rest = rest > 60u * 16u ? 60u * 16u : rest;
     tabs.pos = (int32_t)at * 256 + (all > n ? 0 : glide(tabs.pos - (int32_t)at * 256, 12));
     tabs.w = (int32_t)lit * 256 + (tabs.w ? glide(tabs.w - (int32_t)lit * 256, 256) : 0);
     tabs.go = tabs.pos != (int32_t)at * 256 || tabs.w != (int32_t)lit * 256;
     cv_begin(240, H_TABS, C_BLACK);
+    if (right)                                          /* (SELECT is at the right) */
+        knob_badge(225, 0, ICON_KNOB_S, C_HI);
     for (i = 0; i <= n; i++) {                          /* the others where they are now, then the lit one over them */
         uint32_t p = i < n ? from + i : at, on = i == n, icon = ic ? ic[p] & 255u : 255u;
         int32_t f = tabs.pos - (int32_t)from * 256, l = (int32_t)(rest >> 4), q = clamp((int32_t)i * 256 - f, 0, 256), a, w, x, in;
@@ -289,7 +290,7 @@ UI_SMALL static void tabs_draw(uint32_t n, uint32_t at, const uint16_t *ic, cons
             cv_text(x + (icon != 255u ? 3 : 0), 0, &FONT_S, nm, c);
     }
     for (i = 0; all > n && i < 4u; i++)                 /* more this way */
-        cv_rect(from ? 5 - (int32_t)i : 234 + (int32_t)i, 4 + (int32_t)i, 1, 7 - 2 * (int32_t)i, C_HI);
+        cv_rect(from ? 5 - (int32_t)i : 234 - (int32_t)right + (int32_t)i, 4 + (int32_t)i, 1, 7 - 2 * (int32_t)i, C_HI);
     cv_blit(0, H_HEAD + 1);
 }
 /* a page's name in its tab: "DEST", not "ENV DEST": the title says which button's it is */
@@ -313,38 +314,73 @@ UI_SMALL static const uint16_t *page_tabs(const uint8_t *idx, uint32_t n)
     }
     return ic;
 }
+static const char *fx_long_name(int32_t ty);             /* ui_panel.c; 0: none */
+/* what ALGORITHM turns on this page: the effect, the layout, the filter, the operator ..; else the synth, or the list's group. Its
+ * name (short: when the whole one is too wide), its picture (ICON_NONE: none) */
+UI_SMALL static uint32_t alg_what(char *b, uint32_t size, uint32_t whole)
+{
+    const page_t *pg = cur_page();
+    const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
+    int16_t *vp = 0;
+    uint32_t id = 0;
+    const param_desc_t *d = ui.home || ui.brw_t ? 0 : page_alg(pg, &vp, &id);
+    b[0] = 0;
+    if (d && vp && d->max > d->min) {
+        char v[12];
+        const char *u, *nm;
+        if (pg->scope == SC_GLOBAL && id >= G_FX1T && id <= G_FX4T) {   /* an effect */
+            nm = *vp == FT_OFF ? "EMPTY" : whole && fx_long_name(*vp) ? fx_long_name(*vp) : N_FXT[clamp(*vp, 0, FT_N - 1)];
+            str_cpy(b, nm, size);
+            return *vp == FT_OFF ? (uint32_t)ICON_NONE : icon_for_label(N_FXT[clamp(*vp, 0, FT_N - 1)]);
+        }
+        param_format(d, *vp, v, &u);
+        if (d->fmt != F_ENUM || !d->names)              /* (a number: of what) */
+            str_cpy(b, d->label, size), str_cpy(b + str_len(b), " ", 2);
+        str_cpy(b + str_len(b), d->fmt == F_ENUM && d->names ? desc_name(d, *vp) : v, size - str_len(b));
+        return d->fmt == F_ENUM && d->names && id != G_FXLAY ? param_icon(d, *vp) : (uint32_t)ICON_NONE;
+    }
+    if (find_by != FB_SYNTH) {
+        uint32_t total, cur = preset_pos(&total);
+        str_cpy(b, find_name(find_group()), size);
+        return kind_icon(find_by == FB_KIND ? preset_kind(cur) : "FAV");
+    }
+    str_cpy(b, e->name, size);
+    return engine_icon(e->name);
+}
+/* the foot: at the left end what PRESETS turns: the sound, at the right end what ALGORITHM turns (HOME has its name large: which one of how many) */
 UI_SMALL static void frame_foot(uint32_t n, uint32_t at, const uint16_t *ic, const char *tab, const char *hint)
 {
-    char nm[24], fl[16];
+    char nm[24], al[20], oc[4];
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
-    uint32_t sig, total, cur = 0, hk = ui.brw_t || (ui.home && find_by != FB_SYNTH), fg = find_group(), home = (ui.home || ui.brw_t) && ui.layer == LY_PLAY && !hint[0], mark = home ? hist_cmp_on ? 2u : hist_edited != 0 : 0u;
-    int32_t x;
-    nm[0] = fl[0] = 0;
-    cur = preset_pos(&total);
+    uint32_t sig, i, icon, home = (ui.home || ui.brw_t) && ui.layer == LY_PLAY && !hint[0] && !rec_wait, mark = hist_cmp_on ? 2u : hist_edited != 0;
+    uint32_t fl = home ? (uint32_t)(TSEL->p[P_AMODE] != 0) | (uint32_t)(TSEL->p[P_AHOLD] != 0) << 1 | (uint32_t)(TSEL->p[P_CHORD] != 0) << 2 : 0u;
+    int32_t x, r;
+    nm[0] = oc[0] = 0;
     if (home) {
-        uint32_t at, pos, own = find_sounds(~0u, &at, &pos);   /* (26.1: among its group's, as PRESETS turns them) */
+        uint32_t k, pos, own = find_sounds(~0u, &k, &pos);   /* (26.1: among its group's, as PRESETS turns them) */
         if (pos < own)
             fmt_int(nm, (int32_t)pos + 1);
         else
             str_cpy(nm, "-", 2);                        /* (a new sound: none of them) */
         str_cpy(nm + str_len(nm), "/", 2);
         fmt_int(nm + str_len(nm), (int32_t)own);
+        if (song.octave)
+            oc[0] = song.octave > 0 ? '+' : '-', oc[1] = (char)('0' + (song.octave < 0 ? -song.octave : song.octave)), oc[2] = 0;
     } else if (user_of(TSEL) < UP_SLOTS)
         up_name(user_of(TSEL), nm);
     else if (e->npresets)
         str_cpy(nm, preset_name(TSEL->eng_req, TSEL->preset), sizeof nm);
-    if (TSEL->p[P_AMODE])
-        str_cpy(fl, TSEL->p[P_AHOLD] ? "ARP H " : "ARP ", sizeof fl);
-    else if (TSEL->p[P_AHOLD])
-        str_cpy(fl, "HOLD ", sizeof fl);
-    if (TSEL->p[P_CHORD])
-        str_cpy(fl + str_len(fl), "CH ", 4);
-    if (song.octave) {
-        str_cpy(fl + str_len(fl), "OCT", 4);
-        str_cpy(fl + str_len(fl), song.octave > 0 ? "+" : "", 2);
-        fmt_int(fl + str_len(fl), song.octave);
-    }
-    sig = str_hash(str_hash(str_hash(str_hash(n * 31u + at + TSEL->eng_req * 1009u + mark * 65537u + hk * (fg + 1u) * 3001u + kind_icon(preset_kind(cur)) * 8191u, tab), hint), nm), fl) + (ic ? ic[0] + ic[n - 1u] * 257u : 0u) + (ui.msg_t ? str_hash(7u, ui.msg) : 0u);
+    /* as the knobs are: PRESETS at the left with the sound and what else there is to say, ALGORITHM at the right */
+    if (home && mark == 2u)
+        str_cpy(nm, "ORIGINAL", sizeof nm);
+    r = 23 + text_w(&FONT_S, nm) + (oc[0] ? text_w(&FONT_S, oc) + 6 : 0);
+    for (i = 0; i < 3u; i++)
+        r += fl >> i & 1u ? 14 : 0;
+    icon = alg_what(al, sizeof al, 1u);
+    if (!ui.alg_t && text_w(&FONT_S, al) > 200 - r)     /* (turned: the whole foot is its) */
+        icon = alg_what(al, sizeof al, 0u);
+    sig = str_hash(str_hash(str_hash(str_hash(str_hash(n * 31u + at + icon * 1009u + mark * 65537u + fl * 3001u + (ui.alg_t != 0) * 8191u + (ui.vol_t != 0) * 77u, tab), hint), nm), al), oc) +
+          (ic && n ? ic[0] + ic[n - 1u] * 257u : 0u) + (ui.msg_t ? str_hash(7u, ui.msg) : 0u);
     int chg = sig != ui.foot_sig;
     if (chg && frame_later(1))
         return;
@@ -355,38 +391,42 @@ UI_SMALL static void frame_foot(uint32_t n, uint32_t at, const uint16_t *ic, con
         return;
     cv_begin(240, H_FOOT, C_BLACK);
     if (ui.msg_t) {
-        cv_text(4, 1, &FONT_S, ui.msg, C_WHITE);
+        x = 4;
+        if (ui.vol_t && ui.msg[0] == 'V' && ui.msg[1] == 'O' && ui.msg[2] == 'L')
+            knob_badge(0, 1, ICON_KNOB_M, C_WHITE), x = 20;
+        cv_text(x, 1, &FONT_S, ui.msg, C_WHITE);
     } else if (hint[0]) {
         cv_text(4, 1, &FONT_S, hint, C_DIM);
     } else {
-        int32_t r = 236 - text_w(&FONT_S, fl);       /* every part has its place: nothing moves when the sound changes */
-        cv_icon(4, 3, engine_icon(e->name), C_GRAY);
-        if (kind_icon(preset_kind(cur)) != engine_icon(e->name))   /* (drums: once) */
-            cv_icon(21, 3, kind_icon(preset_kind(cur)), C_GRAY);
-        x = 40;
-        if (home) {                                     /* 46 /441: the number up to the same line, always */
-            char *q = nm;
-            while (*q != '/')
-                q++;
-            *q = 0;
-            text_r(x + 24, 1, nm, C_HI);
-            *q = '/';
-            cv_text(x + 24, 1, &FONT_S, q, C_DIM);
-            str_cpy(nm, hk ? find_name(fg) : "", sizeof nm);   /* (BASS: PRESETS goes through those; the synth's name while the list is open, then its icon says it) */
-            x += 60;
-        }
-        while (nm[0] && text_w(&FONT_S, nm) > r - x - 6)
+        uint16_t c = ui.alg_t ? C_WHITE : C_HI;
+        knob_badge(225, 1, ICON_KNOB_A, c);
+        r = 221 - text_w(&FONT_S, al);
+        cv_text(r, 1, &FONT_S, al, c);
+        if (icon != ICON_NONE)
+            r -= 15, cv_icon(r, 3, icon, c);
+        while (nm[0] && !home && 23 + text_w(&FONT_S, nm) > r - 6 && !ui.alg_t)
             nm[str_len(nm) - 1u] = 0;
-        if (nm[0])
-            x = cv_text(x, 1, &FONT_S, nm, C_GRAY) + 8;
-        if (mark) {                                     /* (0.7) COMPARE: the sound as loaded; else edited since */
-            const char *m = mark == 2u ? "ORIGINAL" : "EDITED";
-            if (x + text_w(&FONT_S, m) < r - 4)
-                cv_text(x, 1, &FONT_S, m, C_WHERE);
-            else
-                cv_disc(x + 2, 9, 2, C_WHERE);
+        if (nm[0] && 23 + text_w(&FONT_S, nm) < r - 3) {
+            char *q = nm;
+            knob_badge(0, 1, ICON_KNOB_P, C_HI);
+            if (mark)                                   /* changed since it was loaded (COMPARE: the sound as loaded) */
+                cv_disc(19, 9, 2, C_WHERE);
+            while (home && *q && *q != '/')
+                q++;
+            if (home && *q == '/') {                    /* 46/441 */
+                *q = 0;
+                x = cv_text(23, 1, &FONT_S, nm, C_HI);
+                *q = '/';
+                x = cv_text(x, 1, &FONT_S, q, C_DIM);
+            } else {
+                x = cv_text(23, 1, &FONT_S, nm, home ? C_WHERE : C_HI);
+            }
+            for (i = 0; i < 3u; i++)                    /* the arp, HOLD, the chords, the octave */
+                if ((fl >> i & 1u) && x + 14 < r)
+                    cv_icon(x + 3, 3, i == 0u ? ICON_ARP : i == 1u ? ICON_HOLD : ICON_SCALE, C_HI), x += 14;
+            if (oc[0] && x + 6 + text_w(&FONT_S, oc) < r)
+                cv_text(x + 6, 1, &FONT_S, oc, C_HI);
         }
-        cv_text(r, 1, &FONT_S, fl, C_HI);
     }
     cv_blit(0, Y_FOOT);
 }
@@ -572,30 +612,15 @@ UI_SMALL static int std_master(const page_t *pg)
 UI_SMALL static void graph_std(const page_t *pg)
 {
     int16_t *vp;
-    uint32_t c, id = 0, i;
-    const param_desc_t *d = page_alg(pg, &vp, &id);
+    uint32_t c, i;
+    const param_desc_t *d;
     int32_t y0 = 2, slot = pg->scope == SC_GLOBAL && pg->alg && pg->alg - 1u >= G_FX1T && pg->alg - 1u <= G_FX4T ? (int32_t)((pg->alg - 1u - G_FX1T) / 5u) : -1;
     uint32_t knob = pg->fam == FAM_FX || (pg->scope == SC_ENGINE && !face_fader(ENGINES[TSEL->eng_req % NENGINES]->name));
-    for (c = 0; d && c < 4u; c++)
-        if (page_id(pg, c) == id)
-            d = 0;                                      /* (on a knob already: its list shows it) */
-    if (d) {                                            /* ALGORITHM: what it turns here, and where that stands */
-        char v[12];
-        const char *u;
-        int32_t x = cv_text(4, 2, &FONT_S, "ALGORITHM", C_DIM);
-        param_format(d, *vp, v, &u);
-        x += 8;
-        if (slot < 0 && d->label && !(d->label[0] == 'A' && d->label[1] == 'L'))
-            x = cv_text(x, 2, &FONT_S, d->label, C_GRAY) + 6;
-        cv_text(x, 2, &FONT_S, slot >= 0 && pn_fx_known(*vp) ? FXP[*vp].name : d->fmt == F_ENUM && d->names ? desc_name(d, *vp) : v,
-                ui.alg_t ? C_WHITE : C_HI);
-        y0 = 22;
-    }
     if (slot >= 0 && song.g[G_FXT((uint32_t)slot)] == FT_OFF) {   /* an empty slot: how to fill it */
-        int32_t x = 92;
-        cv_rr(x, 26, 56, 40, C_LINE), cv_rr(x + 1, 27, 54, 38, C_BLACK);
-        cv_rect(x + 18, 45, 20, 3, C_HI), cv_rect(x + 27, 36, 3, 20, C_HI);
-        cv_text(120 - text_w(&FONT_S, "TURN ALGORITHM") / 2, 74, &FONT_S, "TURN ALGORITHM", C_GRAY);
+        cv_rr(92, 16, 56, 40, C_LINE), cv_rr(93, 17, 54, 38, C_BLACK);
+        cv_rect(110, 35, 20, 3, C_HI), cv_rect(119, 26, 3, 20, C_HI);
+        knob_badge(54, 67, ICON_KNOB_A, C_HI);
+        cv_text(74, 66, &FONT_S, "PICK AN EFFECT", C_GRAY);
         return;
     }
     if (std_master(pg))
@@ -700,7 +725,9 @@ UI_SMALL static void home_title(void)
         cv_ox = ox, cv_x0 = x0, cv_x1 = x1;
         return;
     }
+    cv_ox -= (text_w(f, name) + 8) * scr_left(SCR_NAME, scr_p) >> 8;   /* (after the logo: from the left) */
     cv_text(4, f == &FONT_L ? -2 : 8, f, name, C_WHITE);
+    cv_ox = 0;
 }
 /* HOME's other groups (SELECT): the engine's page, the envelope or the effects, as on their own pages; 0: HOME's own */
 UI_SMALL static int home_panel(void)
@@ -734,7 +761,31 @@ UI_SMALL static int home_panel(void)
 }
 /* HOME's picture: the scope as the sea. cv_oy 0. A calm line: of the rising zero crossings the one that looks most like the
  * picture before, its height following the sound's slowly down, half the way to the new picture each frame, and its edges
- * anti-aliased */
+ * anti-aliased. After the logo it is the logo's sea first (splash.c): that opens up, its upper edge the line, its body the water,
+ * and goes down to its place and over into the sound */
+UI_SMALL static void sea_opens(const int16_t *ys)
+{
+    static const int16_t MK[3] = VG_SPLASH_MARK;
+    int32_t u = scr_p < SCR_SEA ? (int32_t)(scr_p * 1024u / SCR_SEA) : 1024, e = (u * u >> 10) * (3 * 1024 - 2 * u) >> 10;   /* 0 .. 1024, slow at both ends */
+    int32_t y0 = (MK[1] * 240 + 190 * MK[2]) * 256 / 240 + (6 - Y_GRAPH) * 256, amp = 10 * MK[2] * 256 / 240, th = 11 * MK[2] * 128 / 240;
+    int32_t x, y, was, next = 0, half = th + ((200 - th) * e >> 10), near = 256 - (e >> 3);
+    uint32_t ph = sea_ph + SEA_SPEED(scr_p);
+    uint16_t line = mix565(RGB(40, 124, 255), C_SEA, e >> 2);
+#define SEA_AT(q, i) (q = y0 - ((SINE[(ph + (uint32_t)((i) + 1) * SEA_WAVE / 100u) & 1023u] >> 3) * amp >> 12), q + ((78 * 256 - ys[(i) < 0 ? 0 : (i) > 239 ? 239 : (i)] * 36 - q) * e >> 10))
+    was = SEA_AT(next, -1), y = SEA_AT(next, 0);
+    for (x = 0; x < 240; x++) {
+        int32_t q, l, r, lo, hi, a = x < 120 ? x : 239 - x;
+        next = SEA_AT(q, x + 1);
+        l = y + ((was - y) * near >> 8), r = y + ((next - y) * near >> 8);
+        lo = l < r ? l : r, hi = l < r ? r : l;
+        lo = (y < lo ? y : lo) - half, hi = (y > hi ? y : hi) + half;
+        a = a < 48 ? a * 256 / 48 : 256, a += (256 - a) * (e < 256 ? e * 4 : 1024) >> 10;   /* (the logo's fades out at the sides) */
+        cv_col(x, hi - 128, hi + ((124 * 256 - hi) * e >> 10), mix565(C_BLACK, C_DEEP, a));
+        cv_col(x, lo, hi, mix565(C_BLACK, line, a));
+        was = y, y = next;
+    }
+#undef SEA_AT
+}
 UI_SMALL static void graph_sea(void)
 {
     static int16_t snap[SCOPE_N];
@@ -742,6 +793,8 @@ UI_SMALL static void graph_sea(void)
     static int32_t top;
     uint32_t i, at, best = 0xFFFFFFFFu;
     int32_t x, peak = 1500;
+    if (cv_by)                                          /* (drawn in bands: the same wave in all of them) */
+        goto draw;
     scope_snap(snap, 0);
     for (i = 0; i < SCOPE_N; i++) {
         int32_t a = snap[i] < 0 ? -snap[i] : snap[i];
@@ -762,6 +815,11 @@ UI_SMALL static void graph_sea(void)
     for (x = 0; x < 240; x++) {
         int32_t to = snap[at + (uint32_t)x] * 256 / top;
         ys[x] = (int16_t)(ys[x] + (to - ys[x]) / 2);
+    }
+draw:
+    if (scr_p < SCR_END) {
+        sea_opens(ys);
+        return;
     }
 #define SEA_Y(q) (78 * 256 - ys[q] * 36)
     for (x = 0; x < 240; x++) {
@@ -833,9 +891,9 @@ UI_SMALL static uint32_t loop_sig(void)
 }
 UI_SMALL static void graph_loop(void)
 {
-    static const char *const ST[6] = {"EMPTY", "READY", "TAKE", "LAYER", "PLAYS", "STOPPED"};
-    static const char *const HOW[2][3] = {{"PRESS REC AND PLAY.", "REC AGAIN, ON THE ONE:", "IT LOOPS, IN YOUR TEMPO."},
-                                          {"PLAY: THE FIRST NOTE", "STARTS IT. REC ON THE ONE", "CLOSES IT."}};
+    static const char *const ST[6] = {"EMPTY", "READY", "RECORDING", "LAYER", "PLAYS", "STOPPED"};
+    static const char *const HOW[2][3] = {{"PRESS REC AND PLAY.", "PRESS REC AGAIN WHERE", "IT SHOULD START OVER."},
+                                          {"YOUR FIRST NOTE STARTS IT.", "PRESS REC AGAIN WHERE", "IT SHOULD START OVER."}};
     uint32_t st = loop_state(), n = lp_n, i, l;
     int32_t h, px;
     char b[16];
@@ -879,7 +937,7 @@ UI_SMALL static void graph_loop(void)
             str_cpy(b + str_len(b), " S", 3);
             text_r(236, 12, b, C_GRAY);
         }
-        cv_text(4, 104, &FONT_S, "REC ON THE ONE CLOSES IT", C_HI);
+        cv_text(4, 104, &FONT_S, "REC WHERE IT STARTS OVER", C_HI);
         return;
     }
     h = n > 4u ? 88 / (int32_t)n : 22;

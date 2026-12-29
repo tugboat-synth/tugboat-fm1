@@ -205,6 +205,10 @@ UI_SMALL static const char *engine_title(const char *name)   /* (a module of som
 UI_SMALL static void cv_icon_on(int32_t x, int32_t y, uint32_t id, uint16_t c, uint16_t bg)
 {
     uint16_t ramp[4];
+#if TUGBOAT_SYNTH
+    if (!C_WHITE)
+        c = ink_text(c, x, y), bg = cv_under(x, y);
+#endif
     int32_t r = c >> 11, g = (c >> 5) & 63, b = c & 31, r0 = bg >> 11, g0 = (bg >> 5) & 63, b0 = bg & 31;
     uint32_t i, j;
     const uint8_t *p;
@@ -240,7 +244,7 @@ UI_SMALL static uint32_t tab_icon(const char *title)
         {"TEMPO", ICON_TEMPO}, {"EQ+COMP", ICON_CONSOLE}, {"MASTER", ICON_LEVEL}, {"TUNING", ICON_TUNE}, {"MIDI", ICON_MIDI}, {"MIDI 2", TAB(ICON_MIDI, '2')},
         {"PRESETS", ICON_LIST}, {"USER", ICON_K_USER}, {"CLEAR", ICON_CLEAR},
         {"ARP", ICON_ARP}, {"ARP 2", ICON_SWING}, {"SPICE", ICON_DICE}, {"LOOP", ICON_LOOP},
-        {"SCREEN", ICON_SCREEN}, {"LIGHTS", ICON_LIGHT}, {"AUDIO", ICON_LEVEL}, {"SYS", ICON_CHIP}};
+        {"LOOK", ICON_SCREEN}, {"LIGHTS", ICON_LIGHT}, {"USB+CPU", ICON_CHIP}, {"SYSTEM", ICON_DIAL}, {"BT+MPE", ICON_BT}};
     uint32_t i;
     for (i = 0; i < NELEM(T); i++)
         if (str_eq(title, T[i].t))

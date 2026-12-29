@@ -40,6 +40,19 @@ int main(int argc, char **argv)
     song.playing = 0, panic_req = 1, ui.menu = 0, vis_on = 0;
     go_home(), ui.force = 1, frames(200);
     memset(scope_buf, 0, sizeof scope_buf), memset(scope_bufr, 0, sizeof scope_bufr);
+    for (k = 0; k < 40u; k++) {                         /* from the logo to HOME: the sea opens, the parts slide in; left alone, or a button in between */
+        lcd_fill(0, 0, 240, 240, 0);
+        sloop_splash_at(SPL_MS);
+        scr_p = scr_pp = 0, scr_ms = 0, ui.msg_t = 0;
+        run_on(k), fm1_in.buttons |= k & 1u ? BT(B[k / 2u % 10u]) : 0u;
+        run_on(2), fm1_in.buttons = 0, ui.msg_t = 0, run_on(k & 1u ? 150 : 60);
+        lcd_sync();
+        memcpy(was, screen, sizeof was);
+        lcd_fill(0, 0, 240, 240, 0x1234);
+        layer_shown = 0, vis_shown_last = 0, ui.force = 1, run_on(3);
+        bad += differ(0, 240, "from the logo, frame", k);
+        go_home(), ui.force = 1, run_on(20);
+    }
     for (k = 0; k < 1500u; k++) {
         for (m = rnd(12) + 1u; m; m--)
             if (!rnd(4)) {

@@ -152,7 +152,7 @@ static uint32_t scale_mask(const track_t *t)
 }
 
 /* ---------------------------------------------------------- layers --- */
-enum { LY_PLAY, LY_FX, LY_ERASE, LY_ROLL, LY_STEP, LY_SCALE, LY_MIX, LY_SONG, LY_ENV, LY_LFO, LY_COUNT };   /* (26.1: ENV, LFO: Tugboat) */
+enum { LY_PLAY, LY_FX, LY_ERASE, LY_ROLL, LY_STEP, LY_SCALE, LY_MIX, LY_SONG, LY_ENV, LY_LFO, LY_HOME, LY_COUNT };   /* (26.1: ENV, LFO, HOME: Tugboat) */
 static uint32_t ly_bit[LY_COUNT];        /* the button (fm1_in.buttons bit) of each layer: the UI sets them */
 static uint32_t dyn_bit[2];              /* OCT- / OCT+: ghost / hard on the drum track */
 /* a layer locked open (its button held + HOME tapped: ui_input.c), LY_PLAY = none: the keys and knobs
@@ -175,7 +175,6 @@ static uint32_t layer_now(void)
  * events of lk_q, ui_studio.c grid_key) and play nothing */
 #define KB_GRID LY_COUNT
 static volatile uint8_t kb_grid;
-static volatile uint8_t kb_menu;                     /* (26.1) the settings: so many white keys are its rows, and play nothing */
 /* the keys of the layers the UI handles (steps, key, mix): key k down / up, in order */
 #define LKQ 16u
 static volatile uint16_t lk_q[LKQ];
@@ -2670,16 +2669,6 @@ static void key_down(uint32_t k)
     default:
         break;
     }
-#if TUGBOAT_SYNTH
-    if (kb_menu && layer == LY_PLAY)
-        for (i = 0; i < kb_menu; i++)
-            if (k == key_of_lane(i)) {
-                kb_kind[k] = KS_UI;
-                kb_nt[k][0] = (uint8_t)KB_GRID;
-                lk_push(KB_GRID, k, 1);
-                return;
-            }
-#endif
     if (is_drum(t) && layer == LY_PLAY && kb_grid) {   /* the DRUMS grid page: a step key */
         kb_kind[k] = KS_UI;
         kb_nt[k][0] = (uint8_t)KB_GRID;

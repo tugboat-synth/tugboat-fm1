@@ -41,7 +41,7 @@ static uint32_t col(uint32_t op, uint32_t two, uint32_t a, uint32_t b)
 #define C565(h) RGB((h) >> 16 & 255, (h) >> 8 & 255, (h) & 255)
 static void power_cycle(void)
 {
-    memset(&theme, 0, sizeof theme), memset(&settings, 0xA5, sizeof settings);
+    memset(&theme, 0, sizeof theme), theme_light = 0, memset(&settings, 0xA5, sizeof settings);
     settings.magic = 0;
     persist_boot(), settings_init();
 }
@@ -68,6 +68,7 @@ static double wcag(uint32_t h)                          /* the contrast on black
     return (l + .05) / .05;
 }
 
+static double lum(uint32_t c) { return (wcag((c >> 11) * 255 / 31 << 16 | (c >> 5 & 63) * 255 / 63 << 8 | (c & 31) * 255 / 31)) * .05 - .05; }
 int main(int argc, char **argv)
 {
     uint32_t i, k, bad, e;
@@ -77,7 +78,7 @@ int main(int argc, char **argv)
 
     check(ASK(0) == 0 && ans[2] == 4 && ans[3] == 5 && !strcmp((char *)ans + 4, "HARBOR"), "the list: five, TUGBOAT in use");
     { uint32_t at = 4, n; for (n = 0; n < 4; n++) at += (uint32_t)strlen((char *)ans + at) + 1u + 12u;
-      check(!strcmp((char *)ans + at, "TUGBOAT") && ans_n == at + 8u + 12u + 2u + 12u && !ans[at + 20u], "the list: whole, CUSTOM not set"); }
+      check(!strcmp((char *)ans + at, "TUGBOAT") && ans_n == at + 20u + 2u + 12u + 1u && !ans[at + 20u] && !ans[ans_n - 1], "the list: whole, CUSTOM not set"); }
     ui.menu_sel = MI_COLOR;
     for (k = 0, i = 0; i < 5u; i++) mi_set(MI_COLOR, 1), k |= 1u << settings.palette;
     check(k == 31u && settings.palette == 4u, "menu COLOR: the five, no CUSTOM before there is one");
@@ -85,7 +86,32 @@ int main(int argc, char **argv)
     check(ASK(1, 2) == 0 && settings.palette == 2u && C_HI == PALETTES[2].c[4], "a theme chosen from the editor: SEA");
     quiet(); power_cycle();
     check(settings.palette == 2u, ".. kept");
-    ASK(1, 4); quiet();
+    /* THEME: dark or light, whichever the colour */
+    ui.menu_sel = MI_THEME; mi_set(MI_THEME, 1); settings_save(); quiet();
+    { persist_t p; st_load(OBJ_SETTINGS, &p, sizeof p);
+      check(C_BLACK == PAPER && !C_WHITE && settings.palette == 2u && p.palette == 2u, "THEME LIGHT: ink on paper, the colour stays SEA"); }
+    power_cycle();
+    check(theme_light && settings.palette == 2u && C_BLACK == PAPER && !theme.set && !theme.light, ".. kept over a power cycle, without a CUSTOM");
+    for (bad = 0, i = 0; i < 100005u; i++) {            /* the five, then any colour CUSTOM may have */
+        uint32_t h = (i * 2654435761u) >> 8; theme_t t = {1, 0, 0, {(uint8_t)(h >> 16), (uint8_t)(h >> 8), (uint8_t)h}}; palette_t p, q;
+        double a = lum(PAPER) + .05;
+        if (i < 5u) p = PALETTES[i]; else if (rgb_readable(t.a)) theme_make(&p, &t); else continue;
+        palette_paper(&q, &p);
+        #define ON(c) (a / (lum(c) + .05))
+        bad |= (ON(ink_hi[INK_TYPE]) < 4.5 || ON(ink_at[INK_TYPE]) < 4.5 || ON(q.c[1]) < 4.4 || ON(q.c[2]) < 4.5) << 0;
+        bad |= (ON(ink_hi[INK_THIN]) < 3 || ON(ink_at[INK_THIN]) < 2.4) << 1;
+        bad |= ((lum(q.t[0]) + .05) / .05 < 4.1 || (lum(q.where) + .05) / .05 < 4.1) << 2;
+        bad |= (ON(q.t[0]) < 1.25) << 3;
+        bad |= (q.where == q.t[0]) << 4;
+    }
+    if (bad) printf("light: %x\n", bad);
+    check(!bad, ".. every colour: texts readable on the paper, thin lines seen, black readable on it");
+    palette_set(4);
+    check(C_HI == PALETTES[4].c[4] && C_WHERE == PALETTES[4].where, ".. TUGBOAT's own yellow and orange");
+    cv_begin(40, 40, C_BLACK); cv_rect(0, 0, 20, 40, C_HI); cv_rect(20, 0, 20, 40, C_WHITE);
+    check(ink_text(C_BLACK, 2, 2) == 0u && ink_text(C_BLACK, 22, 2) == C_BLACK && ink_text(C_HI, 2, 2) == ink_hi[INK_TYPE], ".. on yellow black, on black the paper's colour");
+    ASK(1, 4); ppm("light-home");
+    check(ASK(5, 2) == 1 && theme_light && ASK(5, 0) == 0 && !C_BLACK && C_WHITE == 0xFFFFu && settings.palette == 4u, ".. from the editor: dark again"); quiet();
 
     /* showing */
     e = fl_erases;
@@ -112,7 +138,7 @@ int main(int argc, char **argv)
     power_cycle();
     check(settings.palette == PAL_CUSTOM && C_HI == C565(0xFF60C0) && C_WHERE == C565(0x60E0FF), "a power cycle: the same two colours");
     ASK(0);
-    check(ans[2] == 5 && ans[ans_n - 14] == 1 && ans[ans_n - 13] == 1 && ans[ans_n - 12] == 1 && ans[ans_n - 11] == 127 && ans[ans_n - 1] == 127, "the list has it");
+    check(ans[2] == 5 && ans[ans_n - 15] == 1 && ans[ans_n - 14] == 1 && ans[ans_n - 13] == 1 && ans[ans_n - 12] == 127 && ans[ans_n - 2] == 127, "the list has it");
     for (k = 0, i = 0; i < 6u; i++) mi_set(MI_COLOR, 1), k |= 1u << settings.palette;
     check(k == 63u && settings.palette == PAL_CUSTOM && !strcmp(palette_name(5), "CUSTOM"), "menu COLOR: six now");
     mi_set(MI_COLOR, 1); settings_save(); power_cycle();
@@ -181,7 +207,7 @@ int main(int argc, char **argv)
     for (bad = 0, i = 0; i < 20000u; i++) {
         uint8_t m[20]; uint32_t n = i % 20u;
         for (k = 0; k < n; k++) m[k] = (uint8_t)((i * 2654435761u >> (k + 3)) & 127u);
-        if (n) m[0] = (uint8_t)(i / 20u % 6u);
+        if (n) m[0] = (uint8_t)(i / 20u % 7u);
         ask(m, n);
         bad |= settings.palette >= PAL_N || (theme.set && !rgb_readable(theme.a)) || theme.two > 1u;
     }
@@ -191,7 +217,7 @@ int main(int argc, char **argv)
     ASK(1, 4); col(3, 1, 0xFF60C0, 0x60E0FF);
     for (i = 0; i < 20u; i++) ui_frame();
     ppm("custom-home");
-    ui.menu = 1, ui.menu_sel = MI_COLOR; ppm("custom-menu"); ui.menu = 0, ui.force = 1;
+    km_open_id(FAM_GLO, SC_SET, MI_COLOR); ppm("custom-menu"); go_home(), ui.force = 1;
     for (k = 0; k < 2u; k++) {
         edges_btn |= 1u << panel.btn[B_ENV], fm1_in.buttons = 1u << panel.btn[B_ENV]; ui_frame();
         fm1_in.buttons = 0; ui_frame();
@@ -208,9 +234,16 @@ int main(int argc, char **argv)
         check(!bad && !memcmp(theme.a, a.a, 3), ".. a wrong or unreadable one is refused");
         check(!PUT16(0) && !theme.set && settings.palette == 4u, ".. one without: no CUSTOM");
     }
+    {
+        theme_t x; uint32_t n = 0; const uint8_t *p;
+        theme_light = 1, settings.palette = 2; p = ed_bk_obj(16, &n); memcpy(&x, p, sizeof x), theme_light = 0;
+        check(n == sizeof x && !PUT16(n) && theme_light && settings.palette == 2u && C_BLACK == PAPER && !theme.set, "a backup brings the light theme back, the colour its own");
+        x.light = 2; check(PUT16(n) == 2u && !PUT16(0) && !theme_light, ".. a wrong one refused; one without: dark");
+        theme_light = 1; settings_save(); quiet();
+    }
     check(factory_reset() == 0, "FACTORY RESET");
     power_cycle();
-    check(settings.palette == 4u && !theme.set, ".. TUGBOAT, no CUSTOM");
+    check(settings.palette == 4u && !theme.set && !theme_light, ".. TUGBOAT, dark, no CUSTOM");
     printf("theme: %d failed\n", fails);
     return fails != 0;
 }

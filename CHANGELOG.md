@@ -10,7 +10,7 @@ In beta (26.1-beta1 and on) until it is stable. It has bugs and there is no warr
 **New name, new home.** [github.com/tugboat-synth/tugboat-fm1](https://github.com/tugboat-synth/tugboat-fm1). The
 FM-1 shows TUGBOAT on its boot screen and in ABOUT; the HYBRID patch CLIPPER is now TUGBOAT. A new logo: a yellow tug
 with a big orange funnel. At power-on its sea goes once through a wavetable (sine, triangle, saw, square) with the boat riding on
-it, 1.6 s; any key or button skips it. The web pages show the same. ABOUT
+it, 2 s; any key or button skips it. The web pages show the same. ABOUT
 shows just the logo, the version, the licence and the GitHub address; the credits are on the website.
 
 **One web page for the FM-1.** The installer is now the editor's Install tab (the old address still works). The
@@ -20,7 +20,7 @@ knobs and presses its keys. Its screens and lights are recorded from the firmwar
 control map is the same FM-1 from above: point at a control and it does its thing. Every engine has an icon of what it
 is. Colours and the logo come from one place (`assets/brand`) for the pages and the device.
 
-**The sounds, gone through one by one.** 258 now. New basses: NIGHT DRIVE, RUBBER BASS, TUBE BASS (through a tube preamp), PICK BASS,
+**The sounds, gone through one by one.** 304 now. New basses: NIGHT DRIVE, RUBBER BASS, TUBE BASS (through a tube preamp), PICK BASS,
 UPRIGHT BASS, DEEP HOUSE, NEW WAVE, SLOW GROWL. New besides: ROCK GUITAR (through the amp), 80S ARP, FUTURE CHORD, FILM BRAAM. DEEP GROWL and
 FM WOBBLE growl now; they were nearly plain sines. Gone, as a better one sounds the same: OMNI STR, MIN7 STAB, FM SOLID, FM BASS, ACID HOUSE,
 TRANCE and one of three hoovers. Names are whole words: GLOCKENSPIEL, STEEL GUITAR, HOUSE ORGAN; FAT BASS is OCTAVE BASS.
@@ -56,17 +56,38 @@ out of tune when its note was turned down.
 sounds or press Init. Undoing a sound brings its name back, here and on the FM-1, and comparing never loses an edit. The button says what it
 would undo. In the sound list the arrow keys go from sound to sound. The app's window stays open while it writes to the FM-1.
 
-**SPEAKER EQ** (settings, AUDIO) instead of SPEAKER LOWCUT: takes the lows the FM-1's small speaker can't play and adds their overtones, so
+**SPEAKER EQ** (GLO, MASTER) instead of SPEAKER LOWCUT: takes the lows the FM-1's small speaker can't play and adds their overtones, so
 that basses are heard on it. Turn it off with headphones or an amplifier: then the sound is as it always was. USB AUDIO at FULL is recorded without it.
 
 **The Juno's lever.** On JUNO sounds a keyboard's stick (the Akai's) works as the lever did: sideways the filter, up the vibrato. Pressing
 into the keys opens the filter, as on every sound.
 
 **Icons show where you are.** Every page of a button has an icon under the title; the one shown is lit and has its name: you see how many
-there are and how far to turn SELECT. The title says which button you are in. HOME and the settings have the same row, and the editor's FM-1 menus page shows the same icons.
+there are and how far to turn SELECT. The title says which button you are in. HOME has the same row, and the editor's FM-1 menus page shows the same icons.
 
-**The settings are a proper menu.** One line a setting, with its value at the right and a word on what it does. Knobs 1 to 4 change the lines,
-and so do the first white keys, drawn on the screen with their numbers.
+**The settings are pages like all others.** Tap GLO and turn SELECT: after TEMPO, TUNING and MIDI come BT+MPE, LOOK, LIGHTS, USB+CPU and SYSTEM, in the same row
+of tabs. One line a setting, its value at the right, and what it does in words. Knobs 1 to 4 change the lines. OCT− and OCT+ stay the octave, everywhere.
+
+**A manual on the website.** [All of it](https://tugboat-synth.github.io/tugboat-fm1/manual/), with search: first steps, sounds, effects, looper, Bluetooth, the editor, what
+to do when something is wrong, and every page of the FM-1 with its picture and what each knob does.
+
+**The start on the keys.** While the boat sails over the screen, a wave of light runs up over the keys to the buttons and draws back, like on a beach.
+
+**Lights for the keys.** LIGHTS has KEY LIGHTS: none, the Cs only, the white keys or all, and WHITE+C and ALL+C, where the Cs stand out. The
+screen should no longer flash white before the start screen.
+
+**A light screen.** GLO, LOOK has THEME: DARK or LIGHT. Every color works in both, also your own. The editor's settings have it too.
+
+**Plainer words.** The looper says when to press REC, in plain words. While it waits for your first note, HOME leaves it and the screen shows the sound you pick. LOAD, ERASE and SAVE say TURN AGAIN for as long as they wait. After a look at
+MINE or KIND without picking a sound, PRESETS goes on from the sound that plays. The manual says what every knob of every synth and effect does.
+
+**Which knob does it.** Small S, A, P and M badges stand for SELECT, ALGORITHM, PRESETS and MASTER, 1 to 4 for the four knobs. They sit where the
+knobs are: SELECT at the right of the tabs, the sound (PRESETS) at the bottom left, what ALGORITHM turns on this page at the bottom right; an orange dot before the sound means you changed it. An empty effect says EMPTY. Tabs fill the whole width, however few there are.
+
+**The pedals, all four at once.** FX shows the four effects as the pedals they are, with their knobs as they stand, in the way they are wired.
+
+**HOME held is like every button held**: its groups of four on the white keys. Let go and you are back. The map is gone from the FM-1; the website and the
+editor have it.
 
 **ALGORITHM picks the synth, PRESETS its sounds.** On every page, with the list on the screen while you turn. A synth comes back with the
 sound you last had on it. Only where a page is about something else does ALGORITHM pick that: the effect in an FX slot, the effects' layout, the
@@ -108,8 +129,8 @@ electric bass now work the way the real ones do, and were set by measuring recor
 measured on the FM-1. The sound itself is the same, bit for bit. The code that makes the sound now runs from RAM, both
 processor cores take the next note from one list, and the FM-1 no longer lets go of a note for a load it can carry.
 
-**A smoother display.** The FM-1 now sends its picture twice as fast and in step with the panel, about 60 times a second. At power-on the boat sails in and the first
-screen rises from the dark. Pages slide into each other, lists glide, the waveform is calm, and the volume shows the moment you turn it. Curves, dials and
+**A smoother display.** The FM-1 now sends its picture twice as fast and in step with the panel, about 60 times a second. At power-on the boat sails in and out again.
+Its sea stays, thins out and becomes the wave on HOME, while the rest of the screen slides into place. Pages slide into each other, lists glide, the waveform is calm, and the volume shows the moment you turn it. Curves, dials and
 needles have soft edges; text and icons stay pixel for pixel. Lights fade instead of blinking, and no longer flash while the FM-1 saves.
 
 **Keyboards like the real ones.** Every keyboard on the Controllers page was matched with photos of it, part by part: rubber, frosted and lit rims, metal,
@@ -137,7 +158,7 @@ busy the processor is: orange from 85 %, red from 95 %.
 - **LFO** has its three LFOs side by side, each with its wave drawn. MOD is now TOUCH: what velocity, the wheel and aftertouch do.
 - **EDIT** has the synth with its level and pan on one page, SYNTH. ENGINE and MIX are gone.
 - **GLO** starts with TEMPO: BPM, click, sync, and whether MIDI in brings notes or only the clock. The fine tuning is under TUNING, what goes
-  to MIDI OUT under MIDI 2, the processor load under MASTER. The old SYSTEM page is gone; key 11 opens SYSTEM, the settings.
+  to MIDI OUT under MIDI 2, the processor load under MASTER.
 - **SAVE**: TOOLS is CLEAR, and says what it clears: LOOP, SOUND or ALL.
 
 Hold a button and the names of its pages no longer touch. The settings look like every other page. An empty effect says how to fill it. MASTER
@@ -390,8 +411,7 @@ CUSTOM, one colour or two, and the FM-1 shows it while you pick. Colours too dar
 
 **One way to use every button.** Tap: its first page. Hold: the white keys are its menu, named on the screen: pages (FX, ENV,
 LFO, EDIT, GLO), the 16 arpeggiator modes (ARP), the root (SEL), 16 favourites (SAVE). With any button held, OCT− is undo
-and OCT+ redo, of the sound or the loop, whichever changed last. Hold HOME for the map of all of it.
-The settings are GLO + white key 7 to 11.
+and OCT+ redo, of the sound or the loop, whichever changed last.
 
 **Fewer pages, more on the keys.** With EDIT held the black keys do what is printed on them: OP1 to OP6
 pick an FMX sound's operators, PIT its pitch, GLO its level and pan, MONO and POLY the voices. PRESETS now changes the sound from any page. FX → FILTER is the

@@ -1,0 +1,31 @@
+---
+title: Tugboat manual
+description: How to use Tugboat on the M-VAVE FM-1.
+template: splash
+hero:
+  tagline: Everything about playing the FM-1 with Tugboat.
+  image:
+    dark: ../../../../../assets/brand/mark.svg
+    light: ../../assets/mark-light.svg
+    alt: Tugboat
+  actions:
+    - text: Install it
+      link: /tugboat-fm1/manual/install/
+      icon: right-arrow
+    - text: First steps
+      link: /tugboat-fm1/manual/first-steps/
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<CardGrid>
+  <LinkCard title="Sounds" href="./sounds/" description="Find, change and save them." />
+  <LinkCard title="Effects" href="./effects/" description="Four per sound, wired your way." />
+  <LinkCard title="Looper" href="./looper/" description="Record, loop, layer." />
+  <LinkCard title="Every menu page" href="./menus/" description="What each knob does, with pictures." />
+  <LinkCard title="Synths" href="./synths/" description="All of them, with their sounds." />
+  <LinkCard title="The editor" href="./editor/" description="Edit sounds on your computer." />
+  <LinkCard title="Keyboards and pads" href="./keyboards/" description="Akai, Arturia, Novation and others." />
+  <LinkCard title="Something is wrong" href="./problems/" description="What to try first." />
+</CardGrid>

@@ -184,6 +184,38 @@ fn wait(app: &tauri::AppHandle) {
     }
 }
 
+/// The page fills the window, also where macOS left it at an older size: a strip beside it, and its end out of reach.
+/// Once the size has settled; `lay` also has the page laid out anew where its frame is right.
+#[cfg(target_os = "macos")]
+fn refit(w: &tauri::Window, lay: bool) {
+    use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+    static LAST: AtomicU32 = AtomicU32::new(0);
+    static LAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    LAY.fetch_or(lay, Relaxed);
+    let (me, app) = (LAST.fetch_add(1, Relaxed) + 1, w.app_handle().clone());
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        if LAST.load(Relaxed) != me {
+            return;
+        }
+        let lay = LAY.swap(false, Relaxed);
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.with_webview(move |v| {
+                // (on the main thread; the web view lives as long as its window)
+                let v = unsafe { &*v.inner().cast::<objc2_app_kit::NSView>() };
+                let Some(up) = (unsafe { v.superview() }) else { return };
+                let full = up.bounds();
+                if lay || v.frame() != full {
+                    let mut less = full;
+                    less.size.height -= 1.0;
+                    v.setFrame(less);
+                    v.setFrame(full);
+                }
+            });
+        }
+    });
+}
+
 fn main() {
     // the flasher's administrator helper: it starts this program again as that
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -206,7 +238,14 @@ fn main() {
         app.plugin(tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED).build())
     };
     app
-        .on_window_event(|w, e| if let tauri::WindowEvent::CloseRequested { api, .. } = e && flash::writing() { api.prevent_close(); wait(w.app_handle()) })
+        .on_window_event(|w, e| match e {
+            tauri::WindowEvent::CloseRequested { api, .. } if flash::writing() => { api.prevent_close(); wait(w.app_handle()) }
+            #[cfg(target_os = "macos")]
+            tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } => refit(w, true),
+            #[cfg(target_os = "macos")]
+            tauri::WindowEvent::Focused(true) => refit(w, false),
+            _ => {}
+        })
         .invoke_handler(tauri::generate_handler![midi_start, midi_ports, midi_open, midi_close, midi_send, drive_say,
             flash::flash_watch, flash::flash_page, flash::flash_download_mode, flash::flash_connect, flash::flash_choose, flash::flash_file, flash::flash_bundled,
             flash::flash_start, flash::flash_dismiss, flash::flash_restart, flash::flash_folder])

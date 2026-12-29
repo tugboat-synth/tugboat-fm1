@@ -67,7 +67,7 @@ own keys always play your main sound. These settings stay when you turn the FM-1
 In the editor, **Controllers > Controls** shows this for the current synth. You can change what any control or pedal does. Your changes are saved in
 the browser and work while the editor is open. (The defaults are in `assets/controls.json`.)
 
-Rolls follow the tempo. Set their speed under GLO > ROLL. Pressing harder rolls when the sound's AT is set to ROLL.
+Rolls follow the tempo. Pressing harder rolls when the sound's AT is set to ROLL.
 
 **Use a wheel for any setting:** on the FM-1, turn the setting, then hold HOME and move the wheel (or press a key harder). Do it again to remove
 it. In the editor: Synth, **Wheels and pressure**, **Map**. To stop the pitch wheel from bending: GLO > MIDI > BEND: OFF.

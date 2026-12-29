@@ -3602,6 +3602,7 @@ name = "tugboat-editor"
 version = "0.1.0"
 dependencies = [
  "midir",
+ "objc2-app-kit",
  "rfd",
  "serde_json",
  "tauri",

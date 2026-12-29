@@ -68,6 +68,7 @@ static void more(void)
             return;
         set_engine_of(&trk[0], e);
         apply_preset_to(&trk[0], 0);
+    set_engine_of(PADS, ENGI_DRUMS);                     /* (its kits by name) */
         trk[0].engine = trk[0].eng_req;
         printf("%s\n {\"name\": ", first ? "" : ",");
         first = 0;
@@ -124,17 +125,41 @@ static void more(void)
         knobs_full(&PAGES[i]);
         printf("]");
     }
-    printf("],\n\"settings\": [");
-    for (e = 0; e < MS_COUNT; e++) {
-        printf("%s[", e ? ", " : "");
-        str(MS_NAME[e]);
-        printf(", [");
-        for (i = MS_FIRST[e]; i < MS_FIRST[e + 1u]; i++) {
-            printf("%s", i > MS_FIRST[e] ? ", " : "");
-            str(MI_NAME[i]);
+    printf("]");
+}
+/* a page of the settings: its lines, the first and the last choice (an action: none) */
+static void set_lines(const page_t *pg, int full)
+{
+    uint32_t k, q = 0, at;
+    printf("[");
+    for (k = 0; k < 4u; k++)
+        if (pg->id[k] != 0xFFu) {
+            printf("%s", q++ ? ", " : "");
+            if (full)
+                printf("[");
+            str(MI_NAME[pg->id[k]]);
+            if (full) {
+                uint16_t c;
+                uint32_t i = pg->id[k], n = mi_choices(i, &at), v;
+                printf(", [");
+                for (v = 0; v < n && i != MI_BT; v++) {
+                    if (i == MI_COLOR) settings.palette = v;
+                    if (i == MI_THEME) theme_light = (uint8_t)v;
+                    if (i == MI_LIGHTS) lights_lvl = (uint8_t)v;
+                    if (i == MI_KEYS) keys_look_set(v);
+                    if (i == MI_RATE) usb_rate = (uint8_t)v;
+                    if (i == MI_MPE) mpe_mode = (uint8_t)v;
+                    printf("%s", v ? ", " : "");
+                    str(n == 2u ? (i == MI_USB ? (v ? "FULL" : "MASTER") : i == MI_THEME ? (v ? "LIGHT" : "DARK") : v ? "ON" : "OFF") : mi_value(i, &c));
+                }
+                if (i == MI_BT)
+                    printf("\"OFF\", \"ON\", \"PAIR\"");
+                else if (!n)
+                    str("TURN RIGHT");
+                printf("]]");
+                settings.palette = 0, theme_light = 0, lights_lvl = 0, keys_look_set(0), usb_rate = 0, mpe_mode = 0;
+            }
         }
-        printf("]]");
-    }
     printf("]");
 }
 int main(void)
@@ -146,14 +171,16 @@ int main(void)
     host_tracks_init();
     set_engine_of(&trk[0], ENGI_FMX);                    /* (the one engine with pages of its own) */
     apply_preset_to(&trk[0], 0);
+    set_engine_of(PADS, ENGI_DRUMS);                     /* (its kits by name) */
     fx_set_type(0, FT_DRIVE), fx_set_type(1, FT_CHORUS), fx_set_type(2, FT_DELAY), fx_set_type(3, FT_ROOM);   /* (the FX pages with the usual four) */
     trk[0].engine = trk[0].eng_req;
     printf("{\"menus\": [");
-    for (b = 1; b < 10u; b++) {
-        uint32_t layer = MAP_LAYER[b], fam = km_fam(layer), at, n, first = 1;
+    static const uint8_t LAYERS[] = {LY_FX, LY_SCALE, LY_ENV, LY_LFO, LY_ERASE, LY_MIX, LY_SONG, LY_ROLL, LY_STEP};
+    for (b = 0; b < NELEM(LAYERS); b++) {
+        uint32_t layer = LAYERS[b], fam = km_fam(layer), at, n, first = 1;
         uint8_t idx[16];
         n = km_pages(layer, idx, &at);
-        printf("%s\n {\"button\": ", b > 1u ? "," : "");
+        printf("%s\n {\"button\": ", b ? "," : "");
         str(FAM_NAME[fam]);
         printf(", \"pages\": [");
         for (i = 0; i < NPAGES; i++) {
@@ -166,14 +193,20 @@ int main(void)
             for (q = 0; q < n; q++)
                 if (idx[q] == i)
                     key = q + 1u;
-            if (layer == LY_MIX && key > KM_SET)
-                key = 0;                                /* (from there on the keys are the settings') */
             if (layer == LY_ROLL || layer == LY_SCALE || layer == LY_SONG || layer == LY_STEP)
                 key = 0;
             printf("%s\n  {\"title\": ", first ? "" : ",");
             first = 0;
             str(pg->title);
-            printf(", \"key\": %u, \"fmx\": %d, \"knobs\": [", key, pg->graph == GR_FMX);
+            printf(", \"key\": %u, \"fmx\": %d, \"knobs\": ", key, pg->graph == GR_FMX);
+            if (pg->scope == SC_SET) {
+                set_lines(pg, 0);
+                printf(", \"full\": ");
+                set_lines(pg, 1);
+                printf("}");
+                continue;
+            }
+            printf("[");
             for (k = 0, q = 0; k < 4u && pg->scope != SC_ENGINE; k++) {
                 d = page_desc(pg, k, &vp);
                 if (d && d->label && d->label[0] != '-') {
@@ -210,7 +243,7 @@ int main(void)
                 printf("]");
             }
         }
-        for (i = n < KM_SET ? n : KM_SET; layer == LY_MIX && i < 16u; i++) {   /* (GLO: its other keys) */
+        for (i = n; layer == LY_MIX && i < 16u; i++) {   /* (GLO: its other keys) */
             char nm[14];
             int on;
             km_name(layer, i, nm, &on);

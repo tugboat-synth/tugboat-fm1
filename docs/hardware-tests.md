@@ -15,7 +15,7 @@ photo helps), and [report it](https://github.com/tugboat-synth/tugboat-fm1/issue
 5. macOS 15: the FM-1 is an audio input in Audio MIDI Setup and records. The MIDI port reads Tugboat. Windows,
    iPad and the installer / editor pages still connect.
 6. Turn LEVEL to 0 (EDIT → SYNTH), power-cycle: the sound is back.
-7. GLO + white key 11 > FACTORY RESET: OCT+, wait, OCT+: it restarts as new; samples stay.
+7. GLO + white key 10 > FACTORY RESET: KNOB 4 right, then KNOB 1 right: it restarts as new; samples stay.
 8. MIDI into the TRS jack from a keyboard (an Akai MPK mini): notes, pedal, bend; with SYNC on TRS, the clock sets
    the tempo and the transport buttons start and stop the arp / loop (MMC too). Hold a chord through a burst
    of CCs: no stuck notes.
@@ -31,7 +31,7 @@ photo helps), and [report it](https://github.com/tugboat-synth/tugboat-fm1/issue
 Steps 2 and 3 and notes from a Mac: done on one FM-1 (2026-12-22). Do these last, with a backup saved. If the FM-1 freezes at power-on it restarts by itself, without Bluetooth.
 
 1. BLUETOOTH OFF: power on and off three times: all as before.
-2. GLO + white key 10 → BLUETOOTH ON with a loop recorded and playing: STARTS WHEN YOU STOP. Stop: the FM-1 restarts by itself, with no
+2. GLO + white key 7 → BLUETOOTH ON with a loop recorded and playing: STARTS WHEN YOU STOP. Stop: the FM-1 restarts by itself, with no
    pop, and shows this page with TUGBOAT, four digits and PAIR counting down. The sound and the loop are still there. Do it five times
    (OFF, power off and on, ON), then check it also starts with a normal power-on. Let the minute run out.
 3. Without PAIR, connect from a phone or Mac: no CONNECTED in the menu, no notes, and it is put out after about 10 s.
@@ -42,7 +42,7 @@ Steps 2 and 3 and notes from a Mac: done on one FM-1 (2026-12-22). Do these last
 6. Switch both off and on: it connects again. Leave it connected for an hour.
 7. The web editor over Bluetooth, without the cable: Connect, turn some knobs, save a backup.
 8. Save a sound while connected: the link holds.
-9. **BT DEVICES**, OCT+: ALL FORGOTTEN, the link ends. The device cannot come back without PAIR (remove it on the computer or phone too).
+9. **BT DEVICES**, turn right twice: ALL FORGOTTEN, the link ends. The device cannot come back without PAIR (remove it on the computer or phone too).
 
 10. In the web editor over the cable: Settings → **Pair a new device**. With Bluetooth OFF the FM-1 restarts, the page connects
     again by itself and PAIR counts down. Over Bluetooth the page offers no such button.
@@ -51,9 +51,14 @@ Steps 2 and 3 and notes from a Mac: done on one FM-1 (2026-12-22). Do these last
 
 1. FX → REVERB, turn SIZE. Hold **HOME**, turn KNOB 3 two steps right: "KNOB 3: SIZE". Let go: still on the page. On HOME, KNOB 3 turns it.
 2. Another engine: its own four. Back: as you put them. The same after power off and on.
-3. Hold **HOME**, turn KNOB 3 left: the engine's own. **HOME** held alone still opens the map.
+3. Hold **HOME**, turn KNOB 3 left: the engine's own. **HOME** held alone: its groups on the keys; let go: back.
 
 `tools/bench.py home` does this over USB, on a build with `FELUCCA_BENCH=1`.
+
+## The screen and the lights
+
+1. Switch on: dark, then the start screen. No white blink before it. One wave of light runs up over the keys to the buttons, a bright crest with dim water behind, then draws back down and leaves them dark, smoothly.
+2. GLO → LIGHTS: KEY LIGHTS WHITE+C, BUTTON LIGHTS at LOW, MID and HIGH: the Cs stand out.
 
 ## CPU load and both cores
 
@@ -63,9 +68,9 @@ Eight notes on every synth with FLANG, CRUSH, SHIMR and TAPE: `late`, `kills` an
 
 The FM-1 must be connected by USB, otherwise the CPU box shows the USB state.
 
-1. GLO + white key 11 → **2ND CORE**: it should read **ON**, without **NOT RUNNING**.
+1. GLO + white key 9 → **2ND CORE**: it should read **ON**, without **NOT RUNNING**.
 2. Pick the **VINTAGE POLY** sound, go to **GLO → MASTER**: the fourth box cycles **CPU**, **LATE** and **PEAK**.
-3. Hold 8 notes and note CPU and PEAK. Then GLO + white key 11 → **2ND CORE OFF** and measure again. Set it back **ON**.
+3. Hold 8 notes and note CPU and PEAK. Then GLO + white key 9 → **2ND CORE OFF** and measure again. Set it back **ON**.
 4. Repeat with **POLY PAD**, **SUPERSAW**, an FMX sound (**FMX PAD**) and **ENSEMBLE**.
 5. Turn SPREAD to 127 (EDIT → VOICE 3), the reverb to SHIMMER, the delay to TAPE; play 8 notes. Turn BRITE and SPACE
    (EDIT → MACROS) while a chord is held: no clicks.

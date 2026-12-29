@@ -267,11 +267,9 @@ static int lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16
 static const uint8_t LCD_SEQ[] = {
     0x01, 0,                     /* SWRESET */
     0x00, 1, 150,
-    0x11, 0,                     /* SLPOUT */
-    0x00, 1, 120,
+    0x21, 0,                     /* INVON: IPS panel */
     0x3A, 1, 0x55,               /* COLMOD: RGB565 */
     0x36, 1, 0x00,               /* MADCTL: top-left origin, RGB order */
-    0x21, 0,                     /* INVON: IPS panel */
     0x13, 0,                     /* NORON */
 };
 
@@ -295,8 +293,10 @@ static void lcd_init(void)
     fm1_lcd_baud(lcd_baud);
     lcd_fill(0, 0, 240, 240, 0);
     lcd_cmd(0x29);
+    lcd_cmd(0x11);                                      /* SLPOUT last (its memory works asleep): it wakes with a black picture, */
+    lcd_sync();                                         /* not with 0.3 s of a blank one, which flashed */
+    lcd_spin(3000000u);                                 /* 120 ms */
     if (lcd_baud < 4u) {
-        lcd_sync();
         lcd_spin(500000u);                              /* (it counts its lines only once it is on) */
         lcd_beam_init();
     }

@@ -1175,10 +1175,20 @@ UI_SMALL static void find_open(uint32_t groups)              /* a turn of ALGORI
         find_by = FB_SYNTH;
     ui.brw_t = FIND_T, ui.brw_eng = (uint8_t)groups;
 }
+UI_SMALL static void find_left(void)                         /* the list is gone: PRESETS goes on from the sound that plays, not from a group it is not in */
+{
+    uint32_t at, pos, n;
+    if (find_by == FB_SYNTH || is_drum(TSEL))
+        return;
+    n = find_sounds(~0u, &at, &pos);
+    if (!n || pos >= n)
+        find_by = FB_SYNTH, ui.force = 1;
+}
 UI_SMALL static void find_close(void)
 {
     ui.brw_t = 0;
     ui.force = 1;
+    find_left();
 }
 UI_SMALL static int find_walk(int32_t s)                     /* SELECT, the list on the screen: how it is grouped. The sound stays */
 {

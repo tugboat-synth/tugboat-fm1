@@ -42,12 +42,17 @@ static int32_t cv_by;            /* .. and the canvas's first row, of a picture 
 static int32_t cv_ox, cv_x0, cv_x1;   /* x offset, and the columns cv_x0 .. cv_x1 - 1 that may be drawn (a page sliding in: ui_draw.c) */
 
 #define RGB(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
-#define C_BLACK 0x0000u
-#define C_WHITE 0xFFFFu              /* accent only: what is being touched / where we are */
 /* The screen is five steps of one colour, darkest to brightest, plus white.
  * Palettes are picked in the HOME-hold menu (COLOR). */
 #ifndef TUGBOAT_SYNTH                             /* (as core.h, included later) */
 #define TUGBOAT_SYNTH 1
+#endif
+#if TUGBOAT_SYNTH
+/* what is drawn on and what stands out most on it: black and white, or paper and ink with a light theme (palette_use) */
+static uint16_t C_BLACK, C_WHITE = 0xFFFFu;
+#else
+#define C_BLACK 0x0000u
+#define C_WHITE 0xFFFFu              /* accent only: what is being touched / where we are */
 #endif
 #if TUGBOAT_SYNTH
 /* 26.1: one colour for what you can turn (hull yellow), white for what you are turning, WHERE (funnel orange) for the
@@ -93,6 +98,16 @@ static uint16_t pal[5];
 
 #if TUGBOAT_SYNTH
 static uint16_t TE_COL[4], TE_MID[4], TE_DIM[4], C_WHERE, C_SEA, C_DEEP;   /* (the four knobs: one colour) */
+static uint16_t TE_G1, TE_G2;
+static uint16_t vg_white;            /* (vg.c) */
+static uint8_t theme_light;      /* THEME: 0 dark, 1 light; every colour has both (palette_paper) */
+/* On paper a colour is for areas: a thin line of it is darker, a text darker still, and what is written on it is black */
+enum { INK_THIN, INK_TYPE };
+static uint16_t ink_hi[2], ink_at[2];                   /* .. of what you can turn; of where you are */
+static uint16_t on_paper(uint16_t c, uint32_t k)
+{
+    return C_WHITE ? c : c == TE_COL[0] || c == TE_MID[0] ? ink_hi[k] : c == C_WHERE ? ink_at[k] : c;
+}
 #else
 #define C_WHERE C_WHITE
 #define C_SEA pal[4]
@@ -105,7 +120,8 @@ static uint16_t TE_COL[4], TE_MID[4], TE_DIM[4], C_WHERE, C_SEA, C_DEEP;   /* (t
 typedef struct {
     uint8_t set, on, two;        /* there; the one in use (filled in when saved); a second colour chosen */
     uint8_t a[3], b[3];          /* red, green, blue: what you can turn; where you are */
-    uint8_t rsv[3];
+    uint8_t light;               /* theme_light (filled in when saved) */
+    uint8_t rsv[2];
 } theme_t;
 static theme_t theme;
 static uint8_t theme_shown;      /* the editor shows colours not kept yet (THEME preview) */
@@ -153,14 +169,56 @@ UI_SMALL static void theme_make(palette_t *p, const theme_t *t)
         p->sea[0] = RGB(40, 210, 190), p->sea[1] = RGB(8, 52, 56);
 }
 static const char *palette_name(uint32_t i) { return i < NPALETTES ? PALETTES[i].name : "CUSTOM"; }
+/* a colour, darker until its light is at most top (0..10000); warm ones go to amber, not to olive */
+UI_SMALL static uint16_t rgb_most(uint16_t c, uint32_t top, int amber)
+{
+    uint8_t x[3] = {(uint8_t)(c >> 11 << 3 | c >> 13), (uint8_t)((c >> 5 & 63u) << 2 | (c >> 9 & 3u)), (uint8_t)((c & 31u) << 3 | (c >> 2 & 7u))}, y[3];
+    uint32_t k, i;
+    if (amber && x[0] > x[1] && x[1] > x[2])
+        x[1] -= (uint8_t)((x[1] - x[2]) / 4);
+    for (k = 256u; k > 8u; k -= 4u) {
+        for (i = 0; i < 3u; i++)
+            y[i] = (uint8_t)(x[i] * k >> 8);
+        if (rgb_light(y) <= top)
+            break;
+    }
+    return rgb_dim(x, k);
+}
+#define PAPER RGB(244, 242, 234)
+static uint16_t mix565(uint16_t a, uint16_t b, int32_t k);
+/* palette p for the light theme: its own colours on paper. A grey or a pale one is darker there, to stand out */
+UI_SMALL static void palette_paper(palette_t *q, const palette_t *p)
+{
+    uint32_t c = p->t[0], r = c >> 10 & 62u, g = c >> 5 & 63u, b = c << 1 & 62u;
+    uint32_t hi = r > g ? r : g, lo = r < g ? r : g, top;
+    hi = b > hi ? b : hi, lo = b < lo ? b : lo;
+    top = 2400u + (hi - lo) * 160u;
+    q->name = p->name;
+    q->c[0] = RGB(214, 208, 192), q->c[1] = RGB(112, 110, 112), q->c[2] = RGB(76, 74, 78);
+    q->t[0] = q->c[3] = q->c[4] = rgb_most((uint16_t)c, top < 6500u ? top : 6500u, 0);
+    q->t[1] = mix565(q->t[0], 0, 12);
+    q->t[2] = mix565(q->t[0], PAPER, 128);
+    q->where = rgb_most(p->where, 6500u, 0);
+    q->sea[0] = rgb_most(p->sea[0], 3000u, 0);
+    q->sea[1] = mix565(q->sea[0], 0xFFFFu, 150);
+    ink_hi[INK_THIN] = rgb_most(q->t[0], 2200u, 1), ink_hi[INK_TYPE] = rgb_most(q->t[0], 1200u, 1);
+    ink_at[INK_THIN] = rgb_most(q->where, 3200u, 1), ink_at[INK_TYPE] = rgb_most(q->where, 1500u, 1);
+}
 static void palette_use(const palette_t *p)
 {
     uint32_t k;
+    palette_t q;
+    if (theme_light)
+        palette_paper(&q, p), p = &q;
     for (k = 0; k < 4u; k++)
         TE_COL[k] = p->t[0], TE_MID[k] = p->t[1], TE_DIM[k] = p->t[2];
     C_WHERE = p->where, C_SEA = p->sea[0], C_DEEP = p->sea[1];
     for (k = 0; k < 5u; k++)
         pal[k] = p->c[k];
+    k = theme_light;
+    C_BLACK = k ? PAPER : 0u, C_WHITE = k ? 0u : 0xFFFFu;
+    TE_G1 = k ? RGB(226, 222, 210) : RGB(26, 26, 30), TE_G2 = k ? RGB(192, 190, 182) : RGB(54, 54, 60);   /* tiles; empty steps, dial tracks */
+    vg_white = k ? RGB(186, 190, 204) : 0xF7BEu;         /* (VG_WHITE) */
 }
 static void theme_use(const theme_t *t)
 {
@@ -258,37 +316,76 @@ static void scr_drawn(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
     scr_d[scr_nd++] = (scr_rect_t){(uint8_t)x, (uint8_t)y, (uint8_t)w, (uint8_t)h};
 }
 
-/* The first screen after the logo rises from the dark as a wave from the top down (ui_draw.c ui_draw moves it): row y is
- * scr_k(y) / 256 as bright. A third of the rows change in a frame, what the display takes in one */
-#define SCR_RISE 340u                                   /* ms */
-#define SCR_END 976u                                    /* .. and it is through */
+/* From the logo to the first screen: the logo's sea becomes HOME's wave (ui_frame.c graph_sea) while the parts of the screen slide
+ * into their places: the title and the tabs down from the top edge, the four columns out from under them one after the other, the
+ * sound's name from the left, the foot from below. What a part has left of its way at p ms: 256 .. 0, quick first, then slow */
+enum { SCR_HEAD, SCR_TABS, SCR_COLS, SCR_NAME = SCR_COLS + 4, SCR_FOOT, SCR_PARTS };
+#define SCR_SEA 600u                                    /* ms: the sea is HOME's wave */
+#define SCR_END 700u                                    /* .. and all is in place */
 static uint32_t scr_p = SCR_END, scr_pp = SCR_END, scr_ms;   /* where it is; a frame ago; when */
-static uint32_t scr_k(uint32_t y) { return scr_p <= y * 3u ? 0u : scr_p - y * 3u > 256u ? 256u : scr_p - y * 3u; }
-static int scr_zone(uint32_t y, uint32_t h)             /* do rows y .. y + h - 1 look different from a frame ago? (always, but for the wave) */
+static int32_t scr_left(uint32_t part, uint32_t p)
 {
-    return scr_pp >= SCR_END || (scr_p > y * 3u && scr_pp < (y + h) * 3u + 256u);
+    static const uint16_t GO[SCR_PARTS][2] = {{40, 240}, {90, 240}, {120, 240}, {160, 240}, {200, 240}, {240, 240}, {420, 250}, {460, 230}};   /* from, for: ms (the columns, then the rest: no frame moves more than the display takes) */
+    int32_t q = (int32_t)(p - GO[part][0]) <= 0 ? 256 : p >= (uint32_t)GO[part][0] + GO[part][1] ? 0 : 256 - (int32_t)((p - GO[part][0]) * 256u / GO[part][1]);
+    return (q * q >> 8) * q >> 8;
+}
+static uint32_t sea_ph;                                 /* the logo's sea: its phase at column 0 when the logo ended, 1024 a turn */
+#define SEA_WAVE 2386u                                  /* .. a column x 100: a wave is 43 pixels */
+#define SEA_SPEED(ms) ((ms) * 1024u / 1100u)            /* .. in time */
+static uint32_t scr_part(uint32_t y) { return y < 21u ? SCR_HEAD : y < 37u ? SCR_TABS : y < 98u ? SCR_COLS : y < 222u ? SCR_NAME : SCR_FOOT; }   /* (ui.c's layout) */
+static int scr_zone(uint32_t y, uint32_t h)             /* do rows y .. y + h - 1 look different from a frame ago? (always, but on the way) */
+{
+    uint32_t i = scr_part(y), k = i == SCR_COLS ? SCR_COLS + 4u : i + 1u;
+    (void)h;
+    if (scr_pp >= SCR_END || i == SCR_NAME)
+        return 1;
+    for (; i < k; i++)
+        if (scr_left(i, scr_p) != scr_left(i, scr_pp))
+            return 1;
+    return 0;
 }
 static uint8_t scr_fast;                                /* the display takes a picture every frame (main.c, lcd.c) */
-static void cv_dim_row(uint32_t r, uint32_t k)          /* row r, k / 32 as bright (32 steps: all three colours in one multiplication) */
+static void cv_dim_row(uint32_t r, uint32_t k)          /* row r, k / 32 of it left (32 steps: all three colours in one multiplication) */
 {
-    uint32_t i;
+    uint32_t i, none = swap16(C_BLACK), back = (C_BLACK | (uint32_t)C_BLACK << 16) & 0x07E0F81Fu;
     for (i = r * cv_w; k < 32u && i < (r + 1u) * cv_w; i++)
-        if (cv_px[i]) {
+        if (cv_px[i] != none) {
             uint32_t c = swap16(cv_px[i]);
-            c = (((c | c << 16) & 0x07E0F81Fu) * k >> 5) & 0x07E0F81Fu;
+            c = (((c | c << 16) & 0x07E0F81Fu) * k + back * (32u - k)) >> 5 & 0x07E0F81Fu;
             cv_px[i] = swap16((c | c >> 16) & 0xFFFFu);
         }
 }
-static void cv_dim(uint32_t r, uint32_t y)              /* the canvas from row r on, that goes to screen row y + r */
+static void cv_shift(uint32_t x, uint32_t w, int32_t d)  /* columns x .. x + w - 1 of the canvas d rows up (d < 0: down), black behind them */
 {
-    for (; r < cv_h; r++)
-        cv_dim_row(r, (scr_k(y + r) + 4u) >> 3);
+    int32_t h = (int32_t)cv_h, r, k, s = d < 0 ? -1 : 1;
+    for (k = 0; d && k < h; k++) {
+        uint16_t *p = cv_px + (uint32_t)(r = d < 0 ? h - 1 - k : k) * cv_w + x;
+        uint32_t i;
+        if (k + d * s < h)
+            for (i = 0; i < w; i++)
+                p[i] = p[(int32_t)i + d * (int32_t)cv_w];
+        else
+            for (i = 0; i < w; i++)
+                p[i] = swap16(C_BLACK);
+    }
+}
+static int scr_slot(uint32_t y)                         /* the canvas, on its way to its place at row y; 0: not to be shown yet */
+{
+    uint32_t i = scr_part(y), k;
+    if (cv_w != 240u)
+        return !scr_left(i, scr_p);                     /* (a piece of a part: the part itself has it) */
+    if (i == SCR_COLS)
+        for (k = 0; k < 4u; k++)
+            cv_shift(k * 60u, 60u, (int32_t)cv_h * scr_left(SCR_COLS + k, scr_p) >> 8);
+    else if (i != SCR_NAME)
+        cv_shift(0, 240u, ((int32_t)cv_h * scr_left(i, scr_p) >> 8) * (i == SCR_FOOT ? -1 : 1));
+    return 1;
 }
 
 static void cv_blit(uint32_t x, uint32_t y)
 {
-    if (scr_p < SCR_END)
-        cv_dim(0, y);
+    if (scr_p < SCR_END && !scr_slot(y))
+        return;
     scr_drawn(x, y, cv_w, cv_h);
     cv_send(x, y, cv_h, cv_px);
 }
@@ -297,13 +394,29 @@ static void cv_blit(uint32_t x, uint32_t y)
 static void cv_blit_from(uint32_t x, uint32_t y, uint32_t r0)
 {
     if (r0 < cv_h) {
-        if (scr_p < SCR_END)
-            cv_dim(r0, y);
         scr_drawn(x, y + r0, cv_w, cv_h - r0);
         cv_send(x, y + r0, cv_h - r0, cv_px + r0 * cv_w);
     }
 }
 
+#if TUGBOAT_SYNTH
+#define INK_LINE(c) on_paper(c, INK_THIN)
+#define INK_TEXT(c, x, y) (C_WHITE ? (c) : ink_text(c, x, y))
+/* the colour of a text or an icon on paper; paper-coloured on something: black, but on ink */
+static uint16_t cv_under(int32_t x, int32_t y)          /* what is there on the canvas */
+{
+    y += cv_oy - cv_by, x += cv_ox;
+    x = x < 0 ? 0 : x < (int32_t)cv_w ? x : (int32_t)cv_w - 1, y = y < 0 ? 0 : y < (int32_t)cv_h ? y : (int32_t)cv_h - 1;
+    return swap16(cv_px[(uint32_t)y * cv_w + (uint32_t)x]);
+}
+static uint16_t ink_text(uint16_t c, int32_t x, int32_t y)
+{
+    return c == C_BLACK ? cv_under(x, y) ? 0u : c : on_paper(c, INK_TYPE);
+}
+#else
+#define INK_LINE(c) (c)
+#define INK_TEXT(c, x, y) (c)
+#endif
 static inline void cv_pset(int32_t x, int32_t y, uint16_t c)
 {
     y += cv_oy - cv_by, x += cv_ox;
@@ -391,6 +504,7 @@ static uint32_t cv_sqrt(uint32_t v)
 /* a straight stroke, w wide, all in 1/256; its ends reach w / 2 further */
 UI_SMALL static void cv_seg(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t w, uint16_t c)
 {
+    c = INK_LINE(c);
     int32_t dx = x1 - x0, dy = y1 - y0, up = (dy < 0 ? -dy : dy) > (dx < 0 ? -dx : dx), s, t, a, i, j;
     if (up)
         t = x0, x0 = y0, y0 = t, t = x1, x1 = y1, y1 = t, t = dx, dx = dy, dy = t;
@@ -411,6 +525,7 @@ UI_SMALL static void cv_seg(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int3
 }
 static void cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)   /* 1 pixel, from pixel to pixel */
 {
+    c = INK_LINE(c);
     if (x0 == x1)
         cv_rect(x0, y0 < y1 ? y0 : y1, 1, (y0 < y1 ? y1 - y0 : y0 - y1) + 1, c);
     else if (y0 == y1)
@@ -480,6 +595,7 @@ static void cu_column(const cv_curve_t *q)
 static void cu_to(cv_curve_t *q, int32_t x, int32_t y, uint16_t c)
 {
     int32_t i;
+    c = INK_LINE(c);
     y += q->fat ? 256 : 128;
     if (!q->n)
         for (i = 0; i < 5; i++)
@@ -509,6 +625,8 @@ static int32_t ell_cov(int32_t wo, int32_t wi, int32_t k, int32_t j)   /* of pix
 }
 UI_SMALL static void cv_ell(int32_t cx, int32_t cy, int32_t rx, int32_t ry, int32_t line, uint16_t c)
 {
+    if (line)
+        c = INK_LINE(c);
     int32_t y, j;
     for (y = 0; y * 256 - 128 < ry; y++) {
         int32_t v = y ? y * 256 - 128 : 0, wo = ell_half(rx, ry, v), wi = ell_half(rx, ry, y * 256 + 128);
@@ -563,6 +681,7 @@ static uint32_t glyph(const felucca_font_t *f, uint32_t ch)
 static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
 {
     uint16_t ramp[16];
+    c = INK_TEXT(c, x, y);
     uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u, a;
     for (a = 0; a < 16u; a++)
         ramp[a] = (uint16_t)(((r * a / 15u) << 11) | ((g * a / 15u) << 5) | (b * a / 15u));

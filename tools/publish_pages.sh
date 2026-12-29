@@ -5,6 +5,7 @@
 set -e
 cd "$(dirname "$0")/.."
 [ -f build/site/index.html ] || { echo "publish_pages.sh: no build/site (run tools/site.sh first)"; exit 1; }
+[ -f build/site/manual/index.html ] || { echo "publish_pages.sh: the site has no manual (Node.js missing when tools/site.sh ran?)"; exit 1; }
 REMOTE=$(git remote get-url origin)
 REV=$(git rev-parse --short HEAD)
 TMP=$(mktemp -d)

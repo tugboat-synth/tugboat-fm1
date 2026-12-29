@@ -1689,21 +1689,41 @@ UI_SMALL static int panel_synth(uint32_t page, int32_t x, int32_t w, int32_t y0)
     pn_x = x, pn_w = w, pn_y = y0, pn_h = 98 - y0;
     return pn_synth(e, page);
 }
+UI_SMALL static const char *fx_long_name(int32_t ty) { return pn_fx_known(ty) ? FXP[ty].name : 0; }
+/* slot k's pedal alone, 56 wide at x (FX, the layouts); fx_mini: its first three knobs, small */
+UI_SMALL static void fx_knobs(uint32_t k, int32_t *v)
+{
+    uint32_t i;
+    for (i = 0; i < 3u; i++)
+        v[i] = pn_norm(fx_desc(song.g[G_FXT(k)], i), song.g[G_FXT(k) + 2u + i]);
+    v[3] = pn_norm(&GP[G_FXT(k) + 1u], song.g[G_FXT(k) + 1u]);
+}
+UI_SMALL static void fx_mach(uint32_t k, int32_t x, int32_t y, int32_t h)
+{
+    int32_t v[4], ty = song.g[G_FXT(k)];
+    fx_knobs(k, v);
+    ph_hot = 0, pn_y = y, pn_h = h;
+    pn_machine(pn_fx_known(ty) ? FXP[ty].mach : PM_BOX, x, v, song.g[G_FXT(k) + 1u] > 0 && song.g[G_FXM(k)] != FM_BYPASS);
+}
+UI_SMALL static void fx_mini(uint32_t k, int32_t x, int32_t y, uint16_t c)
+{
+    int32_t v[4], i;
+    fx_knobs(k, v);
+    for (i = 0; i < 3; i++) {
+        cv_disc(x + i * 16, y, 6, c);
+        face_hand(x + i * 16, y, v[i], 1, 5, 384, C_HI);
+    }
+}
 UI_SMALL static int panel_fx(uint32_t k, int32_t y0)
 {
     int32_t ty = clamp(song.g[G_FXT(k)], 0, FT_N - 1);
-    uint32_t i;
     if (!pn_fx_known(ty) || !fx_have(ty))
         return 0;
-    for (i = 0; i < 3u; i++) {
-        const param_desc_t *d = fx_desc((uint32_t)ty, i);
-        pv[i] = pn_norm(d, song.g[G_FXT(k) + 2u + i]);
-    }
+    fx_knobs(k, pv);
     {
         const char *u;
         param_format(fx_desc(ty, 0), song.g[G_FXT(k) + 2u], pn_say, &u);
     }
-    pv[3] = pn_norm(&GP[G_FXT(k) + 1u], song.g[G_FXT(k) + 1u]);
     ph_hot = ui.hot_t ? 1u << (ui.hot_col & 3u) : 0u;
     pn_y = y0, pn_h = 98 - y0;
     pn_machine(FXP[ty].mach, 2, pv, song.g[G_FXT(k) + 1u] > 0 && song.g[G_FXM(k)] != FM_BYPASS);

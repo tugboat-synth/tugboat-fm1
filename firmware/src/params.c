@@ -568,12 +568,20 @@ UI_SMALL static void fx_wake(void)                 /* (ui_draw, once a pass) */
 UI_SMALL static const param_desc_t *fx_mix_desc(uint32_t k)
 {
     static param_desc_t d[FX_SLOTS];
+    static const char *const SLOT[FX_SLOTS] = {"FX 1", "FX 2", "FX 3", "FX 4"};
     int32_t ty = clamp(song.g[G_FXT(k)], 0, FT_N - 1);
-    if (ty == FT_OFF)
-        ty = fx_usual(k);
     d[k] = GP[G_FXT(k) + 1u];
-    d[k].label = N_FXT[ty];
+    d[k].label = ty == FT_OFF ? SLOT[k] : N_FXT[ty];
     return &d[k];
+}
+/* vp is the MIX or the mode of an empty slot: shown as EMPTY */
+UI_SMALL static int fx_empty(const int16_t *vp)
+{
+    uint32_t k;
+    for (k = 0; k < FX_SLOTS; k++)
+        if ((vp == &song.g[G_FXT(k) + 1u] || vp == &song.g[G_FXM(k)]) && song.g[G_FXT(k)] == FT_OFF)
+            return 1;
+    return 0;
 }
 #endif
 /* the organ's four values that can hold drawbars themselves (eng_drawbar.c DRW_OWN): which of them d is, or -1 */
@@ -802,9 +810,14 @@ enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE,
        FAM_COUNT };
 #define ID_CUT 0xFEu                          /* page_id: the engine's cutoff, its resonance */
 #define ID_RES 0xFDu
-enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM, SC_SYN };   /* SC_SYN: ui_synth.c */
+enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM, SC_SYN, SC_SET };   /* SC_SYN: ui_synth.c; SC_SET: settings of the FM-1, a line a knob (ui_menu.c) */
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
-       GR_SLCR, GR_LAYER, GR_MORPH, GR_MATRIX, GR_FMX, GR_HIST, GR_MSEQ, GR_LOOP, GR_ROUTE, GR_ENGS, GR_PADS };
+       GR_SLCR, GR_LAYER, GR_MORPH, GR_MATRIX, GR_FMX, GR_HIST, GR_MSEQ, GR_LOOP, GR_ROUTE, GR_ENGS, GR_PADS, GR_SET };
+#if TUGBOAT_SYNTH
+#define G_SPKEQ 0xFCu                                   /* GLO > MASTER: the small speaker's EQ */
+enum { MI_THEME, MI_COLOR, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_USB, MI_SERIAL, MI_RATE, MI_CLKOUT,
+       MI_MPE, MI_BT, MI_FORGET, MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
+#endif
 
 typedef struct {
     const char *title;
@@ -898,10 +911,15 @@ static const page_t PAGES[] = {
 #if TUGBOAT_SYNTH                                                        /* (no kick to duck to, no note repeat) */
     {"TEMPO", FAM_GLO, SC_GLOBAL, GR_NONE, {G_BPM, G_CLOCK, G_SYNC, G_ROUTE}},   /* (26.1: SWING is the arp's) */
     {"EQ+COMP", FAM_GLO, SC_GLOBAL, GR_NONE, {G_EQLOW, G_EQMID, G_EQHIGH, G_COMP}},   /* (the master bus: bus.c) */
-    {"MASTER", FAM_GLO, SC_GLOBAL, GR_NONE, {G_FILT, G_DUST, 0xFF, G_INFO}},
+    {"MASTER", FAM_GLO, SC_GLOBAL, GR_NONE, {G_FILT, G_DUST, G_SPKEQ, G_INFO}},
     {"TUNING", FAM_GLO, SC_SYN, GR_NONE, {47, 48, 49, 65}},   /* (0.9) X_TSYS X_TROOT (1.0: X_TA4): voice.c tune_cfg; X_GTUNE */
     {"MIDI", FAM_GLO, SC_SYN, GR_NONE, {50, 51, 52, 53}},   /* (1.0) X_MIN X_MOUT X_MBEND X_MLOCAL (seq.c midi_in_ch) */
     {"MIDI 2", FAM_GLO, SC_SYN, GR_NONE, {54, 55, 56, 64}},    /* (1.0) X_MPROG X_MCCO X_MBRTH X_GMIDI */
+    {"BT+MPE", FAM_GLO, SC_SET, GR_SET, {MI_BT, MI_FORGET, MI_MPE, MI_CLKOUT}},   /* (26.1: the settings are pages like the others) */
+    {"LOOK", FAM_GLO, SC_SET, GR_SET, {MI_THEME, MI_COLOR, 0xFF, 0xFF}},
+    {"LIGHTS", FAM_GLO, SC_SET, GR_SET, {MI_LIGHTS, MI_KEYS, MI_NOTES, 0xFF}},
+    {"USB+CPU", FAM_GLO, SC_SET, GR_SET, {MI_USB, MI_RATE, MI_SERIAL, MI_CPU1}},
+    {"SYSTEM", FAM_GLO, SC_SET, GR_SET, {MI_ACCEL, MI_PANEL, MI_ABOUT, MI_RESET}},
 #else
     {"MASTER", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DUST, G_DUCK, G_FILT, G_ROLL}},
     {"SYSTEM", FAM_GLO, SC_GLOBAL, GR_NONE, {G_MIDI, G_SYNC, G_ROUTE, G_INFO}},
@@ -956,6 +974,7 @@ static int page_for_drum(const page_t *pg)
 
 #if TUGBOAT_SYNTH
 static const param_desc_t *syn_desc(uint32_t id, int16_t **valp);   /* ui_synth.c */
+static int16_t spk_eq_on(void);
 #endif
 #if TUGBOAT_SYNTH
 /* 26.1, FX > FILTER: KNOB 1 the sound's own cutoff (or what brightens it), KNOB 2 its resonance, the ones CC 74 and 71 find
@@ -1081,11 +1100,20 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = 0;
         return 0;
     }
-    if (pg->scope == SC_STEP || pg->scope == SC_TRK) {
+    if (pg->scope == SC_STEP || pg->scope == SC_TRK || pg->scope == SC_SET) {
         *valp = 0;
         return 0;
     }
     if (pg->scope == SC_GLOBAL) {
+#if TUGBOAT_SYNTH
+        if (id == G_SPKEQ) {                          /* a setting, not the sound's: ui_input.c keeps it */
+            static const param_desc_t D = {"SPK EQ", F_ONOFF, 0, 1, 0, 0, 0};
+            static int16_t v;
+            v = spk_eq_on();
+            *valp = &v;
+            return &D;
+        }
+#endif
         *valp = &song.g[id];
 #if TUGBOAT_SYNTH
         if (pg->graph == GR_ROUTE && slot < FX_SLOTS && pg->id[0] == G_FX1M)

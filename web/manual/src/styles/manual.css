@@ -1,0 +1,44 @@
+/* The website's colours (assets/brand/theme.css) on Starlight */
+:root {
+  --sl-font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --sl-content-width: 52rem;
+}
+:root:not([data-theme='light']) {
+  --sl-color-accent-low: #3a2f0a;
+  --sl-color-accent: #ffc618;
+  --sl-color-accent-high: #ffe08a;
+  --sl-color-text-accent: #ffc618;
+  --sl-color-text-invert: #000;
+  --sl-color-black: #0b0b0d;
+  --sl-color-gray-6: #141418;
+  --sl-color-gray-5: #26262c;
+  --sl-color-gray-4: #4a4a54;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #fff0c0;
+  --sl-color-accent: #8a6400;
+  --sl-color-accent-high: #4a3600;
+  --sl-color-text-accent: #7a5800;
+  --sl-color-text-invert: #fff;
+}
+.site-title img { height: 2.2rem; }
+/* the boat's white parts on a white page: a soft shadow */
+:root[data-theme='light'] .site-title img { filter: drop-shadow(0 1px 3px rgb(20 30 60 / .4)); }
+:root[data-theme='light'] .hero > img { filter: drop-shadow(0 6px 16px rgb(20 30 60 / .3)); }
+/* the FM-1's own screens: whole pixels, never smoothed */
+.screen { display: block; width: 240px; height: 240px; max-width: none; image-rendering: pixelated; border-radius: 8px; border: 1px solid var(--sl-color-gray-5); margin: 0; }
+.with-screen { display: flex; gap: 1.25rem; align-items: flex-start; margin-block: 1rem 2rem; }
+.with-screen > div { flex: 1; min-width: 0; }
+.with-screen > .screen, .with-screen > img { flex: none; margin: 0; }
+.with-screen dl, .knobs { margin: .5rem 0 0; display: grid; grid-template-columns: max-content 1fr; gap: .3rem .9rem; }
+.with-screen dt, .knobs dt { font: 600 .85rem/1.6 var(--sl-font-mono, monospace); color: var(--sl-color-white); margin: 0; }
+.with-screen dd, .knobs dd { margin: 0; }
+.with-screen dd small { display: block; color: var(--sl-color-gray-3); }
+.screens { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1rem; }
+.screens img { margin: 0; }
+.ico { display: inline-block; width: 24px; height: 24px; vertical-align: -5px; margin-right: .5rem; fill: var(--sl-color-text-accent); shape-rendering: crispEdges; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .5rem 1.5rem; padding: 0; list-style: none; }
+.chips li { margin: 0 !important; padding: .1rem .55rem; border: 1px solid var(--sl-color-gray-5); border-radius: 6px; font-size: .85rem; }
+@media (max-width: 40rem) { .with-screen { flex-direction: column; } }
+/* yellow with black on it in the light theme too */
+:root[data-theme='light'] :is(.sl-link-button.primary, .sidebar-content [aria-current='page']) { background: #ffc618; border-color: #ffc618; color: #000; }

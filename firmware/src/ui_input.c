@@ -34,19 +34,64 @@ UI_SMALL static uint32_t led_wave(uint32_t ms)
     uint32_t x = fm1_ms % ms * 16u / ms;
     return 2u + (x < 8u ? 8u - x : x - 8u) * 6u / 8u;
 }
-UI_SMALL static void led_fade(const uint8_t *nl, uint32_t wave_led, uint32_t wave)
+static uint8_t led_lv[FM1_NCOL][8];                     /* how lit each is now, 0..8 */
+UI_SMALL static void led_fade(const uint8_t *nl, const uint8_t *ll, uint32_t wave_led, uint32_t wave)
 {
-    static uint8_t lv[FM1_NCOL][8];
     uint32_t c, r;
     for (c = 0; c < FM1_NCOL; c++)
         for (r = 1; r < 5u; r++) {
-            uint32_t to = !(nl[c] >> r & 1u) ? 0u : (c << 3 | r) == wave_led ? wave : 8u, v = lv[c][r];
+            uint32_t to = !(nl[c] >> r & 1u) ? ll[c] >> r & 1u : (c << 3 | r) == wave_led ? wave : 8u, v = led_lv[c][r];
             if (v == to)
                 continue;
             v = v < to ? (v + 4u < to ? v + 4u : to) : v > to + 2u ? v - 2u : to;
-            fm1_led_level(c, r, lv[c][r] = (uint8_t)v);
+            fm1_led_level(c, r, led_lv[c][r] = (uint8_t)v);
         }
 }
+#if TUGBOAT_SYNTH
+/* The start: one wave, like on a beach: it runs up over the keys to the buttons, a bright crest that slows down as it climbs,
+ * dim water behind it; stands a moment, then draws back to the sea and leaves the buttons and keys dark behind it.
+ * t of len ms; ui_leds takes over from there. Where each light is: quarters of the panel's units (web/fm1_model.js LAYOUT) */
+#define SEA_EDGE 28                                     /* the crest's front, its width and the slope behind it */
+#define SEA_CREST 14
+#define SEA_BACK 40
+#define SEA_DIM 92                                      /* the water behind it */
+static int32_t sea_ease(int32_t v) { return (v * v >> 8) * (768 - 2 * v) >> 8; }   /* 0..256, round at both ends */
+UI_SMALL static int32_t sea_wash(int32_t x, int32_t y, int32_t t, int32_t len)   /* 0..256: how lit */
+{
+    int32_t q = t * 1024 / len, up, top = 256, line, d, k;
+    if (t <= 0 || q >= 1024)
+        return 0;
+    if (q < 470) {                                      /* up: fast, then slower */
+        up = 256 - q * 256 / 470, up = 256 - (up * up >> 8) * 5 / 8 - up * 3 / 8;
+    } else {                                            /* and back: slowly, then faster; its edge only glints */
+        up = q < 490 ? 0 : (q - 490) * 256 / 534, up = 256 - (up * up >> 8) / 4 - up * 3 / 4;
+        top = 256 - (q < 590 ? (q - 470) * 72 / 120 : 72);
+    }
+    line = 110 + SEA_EDGE + 9 - (124 * up >> 8) + (SINE[(uint32_t)(x * 9 + t) & 1023u] * 8 >> 15);   /* (not a straight line) */
+    d = y - line;                                       /* how far under water */
+    k = d <= -SEA_EDGE ? 0 : d < 0 ? top * sea_ease(256 + d * 256 / SEA_EDGE) >> 8 : d < SEA_CREST ? top
+      : d < SEA_CREST + SEA_BACK ? top - sea_ease((d - SEA_CREST) * 256 / SEA_BACK) * (top - SEA_DIM) / 256 : SEA_DIM;
+    return k;
+}
+UI_SMALL static void led_sea(uint32_t t, uint32_t len)
+{
+    static const uint8_t KEY_X[27] = {17, 24, 30, 37, 43, 49, 55, 68, 75, 81, 87, 94, 106, 113, 119, 125, 132, 138, 144, 157, 163, 170, 176, 183, 195, 202, 208};
+    static const uint32_t BLACK = 1u << 1 | 1u << 3 | 1u << 5 | 1u << 8 | 1u << 10 | 1u << 13 | 1u << 15 | 1u << 17 | 1u << 20 | 1u << 22 | 1u << 25;
+    uint32_t i;
+    led_pos_init();
+    for (i = 0; i < NB + 27u; i++) {
+        uint32_t k = i - NB, p = led_pos[i < NB ? panel.btn[i] : 14u + k], c = p >> 3, r = p & 7u, b;
+        int32_t x = i < 12u ? 130 + (int32_t)(i % 6u) * 14 : i < NB ? (i == B_OCTDN ? 22 : 39) : KEY_X[k];
+        int32_t y = i < 6u ? 44 : i < NB ? 60 : BLACK >> k & 1u ? 88 : 110;
+        if (p == 0xFFu)
+            continue;
+        b = (uint32_t)sea_wash(x, y, (int32_t)t, (int32_t)len);
+        b = b * b >> 8;                                 /* (as the eye has it) */
+        fm1_led_dim[c] = (uint8_t)((fm1_led_dim[c] & ~(1u << r)) | (uint32_t)(b >= 3u) << r);
+        fm1_led_level(c, r, led_lv[c][r] = (uint8_t)((b * 8u + 112u) >> 8));
+    }
+}
+#endif
 
 static const uint8_t FAM_BTN[FAM_COUNT] = {B_HOME, B_ENV, B_LFO, B_FX, B_SCL, B_EDIT, B_GLO, B_SAVE,
                                            B_ARP, B_SEQ, B_HOME};   /* button of each page family (TRACKS: HOME) */
@@ -242,11 +287,13 @@ UI_SMALL static uint32_t lights_keys_mask(void)
     }
     return m;
 }
+#define KEYS_CS (1u << 7 | 1u << 19)               /* the Cs */
 
 UI_SMALL static void ui_leds(void)
 {
     uint8_t nl[FM1_NCOL] = {0}, dl[FM1_NCOL] = {0}, bl[FM1_NCOL] = {0};
-    uint32_t k, c, keys, guide, back;
+    uint32_t k, c, keys, guide, back, low = 0;
+    uint8_t ll[FM1_NCOL] = {0};
     uint32_t wl = 0xFFu, wv = 8u;                  /* the button that breathes, and how lit it is */
     static uint8_t ready;
     if (!ready) {
@@ -272,10 +319,21 @@ UI_SMALL static void ui_leds(void)
     keys = keys_lit();
     guide = (keys_guide() | keys_notes_dim()) & ~keys;
     back = lights_keys_mask() & ~keys & ~guide;
+#if TUGBOAT_SYNTH
+    if (lights_c && lights_lvl) {                  /* MARK C: the glow of a menu's keys, or an eighth of full where the rest is as bright */
+        uint32_t cs = KEYS_CS & ~keys & ~guide;
+        back &= ~cs;
+        if (lights_lvl != LIGHTS_HIGH)
+            guide |= cs;
+        else
+            low = cs;
+    }
+#endif
     for (k = 0; k < 27u; k++) {
         led_put(nl, 14u + k, (int)((keys >> k) & 1u));
         led_put(dl, 14u + k, (int)((guide >> k) & 1u));
         led_put(bl, 14u + k, (int)((back >> k) & 1u));
+        led_put(ll, 14u + k, (int)((low >> k) & 1u));
     }
 #if TUGBOAT_SYNTH
     if (part_ctl[0].at > 8u && ui.layer == LY_PLAY)   /* (26.1) aftertouch at work, from a keyboard: LFO, its page */
@@ -289,7 +347,7 @@ UI_SMALL static void ui_leds(void)
         fm1_led_dim[c] = dl[c];
         fm1_led_bg[c] = bl[c];                     /* (under a lit one the timer leaves it out) */
     }
-    led_fade(nl, wl, wv);
+    led_fade(nl, ll, wl, wv);
     fm1_led_bg_ns = LIGHTS_NS[lights_lvl % LIGHTS_N];
 }
 
@@ -670,6 +728,12 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         tracks_edit(slot, steps);
         return;
     }
+#if TUGBOAT_SYNTH
+    if (pg->scope == SC_SET) {
+        set_turn(slot, steps);
+        return;
+    }
+#endif
     if (pg->graph == GR_BROWSE) {                         /* KNOB 1: one preset, KNOB 2: the engine filter (1.0) */
         if (slot == 0u && !is_drum(TSEL)) {
             br_step(steps);
@@ -694,7 +758,8 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         if (ui.arm != 0xE0u + slot) {                     /* one detent arms, a second one within ~1.5 s acts */
             ui.arm = (uint8_t)(0xE0u + slot);
             ui.arm_t = 90;
-            ui_say("AGAIN: ", UP_GO[slot - 1u]);
+            ui_say("TURN AGAIN: ", UP_GO[slot - 1u]);
+            ui.msg_t = 90;                                /* (as long as it is armed) */
             return;
         }
         ui.arm = 0;
@@ -718,6 +783,13 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
 #if TUGBOAT_SYNTH
     if (pg->scope == SC_SYN) {                            /* the layer, MORPH, RANDOM (ui_synth.c) */
         syn_changed(id, vp);
+        return;
+    }
+#endif
+#if TUGBOAT_SYNTH
+    if (pg->scope == SC_GLOBAL && id == G_SPKEQ) {        /* (params.c page_desc) */
+        settings.lowcut = *vp != 0, fx_lowcut = (uint8_t)(*vp != 0);
+        settings_later = 1;
         return;
     }
 #endif
@@ -1025,6 +1097,8 @@ UI_SMALL static void layer_tap(uint32_t layer)
  * hands free for the keys and the knobs); any other button but PLAY, REC and OCT- / OCT+ lets it go
  * (and does only that: its press is eaten) */
 static uint8_t home_eat;                                  /* HOME pressed to unlock: its tap is eaten */
+static uint8_t home_used;                                 /* HOME held and a knob turned: its keys show at once */
+static uint32_t tap_eat;                                  /* the buttons that closed a question: that press is no tap */
 UI_SMALL static void layer_unlock(void)
 {
     if (ly_lock != LY_PLAY) {
@@ -1069,7 +1143,7 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
 #if TUGBOAT_SYNTH
             km_begin();
 #endif
-            used[l] = (uint8_t)((eat & ly_bit[l]) != 0u);  /* (the press that unlocked: not a tap) */
+            used[l] = (uint8_t)(((eat | tap_eat) & ly_bit[l]) != 0u);  /* (the press that unlocked: not a tap) */
         }
         if (d && note_edges)
             used[l] = 1;                                  /* a key while held: not a tap */
@@ -1082,7 +1156,8 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
         if (d && held == LY_PLAY && ly_on(l))
             held = l;
     }
-    if (held != LY_PLAY && home == BT_TAP && !home_eat) {  /* held + HOME: locked open */
+    tap_eat &= fm1_in.buttons;
+    if (held != LY_PLAY && held != LY_HOME && home == BT_TAP && !home_eat) {  /* held + HOME: locked open */
         ly_lock = (uint8_t)held;
         used[held] = 1;
         ui.layer = (uint8_t)held;
@@ -1123,8 +1198,6 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
         layer_key(e >> 8, e & 31u, (e >> 7) & 1u);
     }
 #if TUGBOAT_SYNTH
-    if (ui.menu)                                          /* (GLO + a key opened the settings) */
-        return 1;
     if (km_layer(held))
         km_knobs(held);
     else
@@ -1132,11 +1205,16 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
         layer_knobs(held);
     if (ui.layer_used)
         used[held] = 1;
+    if (held == LY_HOME && home_used)
+        used[held] = 1;
+    home_used = 0;
     if (ui.layer == LY_PLAY && (used[held] || now - t0[held] >= SHOW_MS)) {
         ui.layer = (uint8_t)held;                         /* show it (not for a quick tap) */
         if (!TUGBOAT_SYNTH && held == LY_STEP && (uint32_t)ui.step_page * 16u >= trk_len(TSEL))
             ui.step_page = 0;
     }
+    if (held == LY_HOME && ui.layer == LY_HOME)
+        home_eat = 1;                                     /* (letting go: back to the page, no tap) */
     if (TUGBOAT_SYNTH || held == LY_ERASE) {   /* EDIT + OCT- / OCT+: undo / redo (26.1: any button) */
         uint32_t ob = 1u << panel.btn[B_OCTDN], pb = 1u << panel.btn[B_OCTUP];
         static uint32_t prev;
@@ -1299,32 +1377,26 @@ UI_SMALL static void ui_input(void)
     if (home_assign() | wheel_assign()) {               /* HOME + KNOB 1..4, or a wheel: what it moves */
         home_eat = 1;                                   /* (letting go is no tap) */
         home = BT_NONE;
-        if (ui.menu == 4)
-            menu_close();
+        home_used = 1;
     }
 #endif
-    if (home == BT_HOLD) {                              /* HOME held: open the menu, or leave it */
+    if (home == BT_HOLD && !TUGBOAT_SYNTH) {            /* HOME held: open the menu, or leave it (26.1: HOME's keys, as every button's) */
         if (ui.menu) {
             menu_close();
         } else {
-#if TUGBOAT_SYNTH
-            map_open();                                 /* (26.1) the map; the settings are its last line */
-#else
             layer_unlock();
             ui.menu = 1;
             ui.menu_sel = 0;
             ui.confirm = 0;
             ui.force = 1;
-#endif
             song.seq_mode = 0;
         }
     }
     kb_grid = (uint8_t)grid_keys_on();                  /* (seq.c: the keys are the grid's steps) */
-    kb_menu = (uint8_t)(TUGBOAT_SYNTH && ui.menu == 1 ? mi_rows() : 0u);
     midi_entry();                                       /* (1.0: the NOTES page's MIDI notes: read every frame) */
     if (ui.menu) {                                      /* HOME / REC taps do nothing here */
         punch.hold = 0;
-        if (!ui.home_t0)
+        if (TUGBOAT_SYNTH || !ui.home_t0)
             menu_input(pressed);
         return;
     }
@@ -1397,6 +1469,11 @@ UI_SMALL static void ui_input(void)
 #endif
     if (home == BT_TAP) {                               /* HOME acts on release: a hold opens the menu */
 #if TUGBOAT_SYNTH
+        if (rec_wait && !ft_on && !song.rec) {          /* (REC waits for a note: HOME leaves it, as it leaves every screen) */
+            rec_wait = 0;
+            go_home();
+            ui_message("REC OFF");
+        } else
         if (ui.home && home_group() && !vis_on) {       /* (from another group: HOME's own four) */
             hg_n = 0;
             ui.hot_t = 0;
@@ -1452,6 +1529,14 @@ UI_SMALL static void ui_input(void)
                 song.octave = 0;
             else
                 song.octave += b == B_OCTDN ? (song.octave > -3 ? -1 : 0) : (song.octave < 3 ? 1 : 0);
+#if TUGBOAT_SYNTH
+            {
+                char o[4] = {song.octave > 0 ? '+' : song.octave < 0 ? '-' : '0', (char)('0' + (song.octave < 0 ? -song.octave : song.octave)), 0};
+                if (!song.octave)
+                    o[1] = 0;
+                ui_say("OCTAVE ", o);
+            }
+#endif
             break;
         }
         case B_ENV:
@@ -1512,7 +1597,7 @@ UI_SMALL static void ui_input(void)
         int16_t *hv;
         if ((s = panel_enc(EN_K1 + k)) == 0)
             continue;
-        if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) ||
+        if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) || (pg->scope == SC_SET && pg->id[k] != 0xFFu) ||
             (pg->graph == GR_USER && k == 0u)) {     /* (not an empty column, nor "DRUM TRACK") */
             ui.hot_col = (uint8_t)k;
             ui.hot_t = 40;

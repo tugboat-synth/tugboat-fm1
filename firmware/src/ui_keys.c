@@ -4,7 +4,8 @@
  * four over four keys, in their order. A key acts at once; the knobs are those of the button's page; OCT- / OCT+ are undo /
  * redo. Let go: back where you were, or on the page a key picked. A tap opens the button's first page, as ever.
  *   FX ENV LFO EDIT   their pages. EDIT's black keys do what is printed on them (km_black_name)
- *   GLO               its pages, the settings, FILL (while held), the next BAR a fill, TAP the tempo
+ *   HOME              its groups of four; a knob turned: the value turned last goes there (ui_input.c home_assign)
+ *   GLO               its pages, TAP the tempo
  *   ARP               the 16 modes
  *   SEL               the key: any key of the keybed is the root
  *   SAVE              the 16 favourites; an empty place takes the sound now
@@ -17,7 +18,7 @@ static uint8_t km_page;                              /* 1: a key of this hold op
 static int8_t km_at = -1;                            /* the white key pressed last in this hold */
 UI_SMALL static uint32_t km_fam(uint32_t layer)
 {
-    static const uint8_t F[LY_COUNT] = {FAM_HOME, FAM_FX, FAM_EDIT, FAM_ARP, FAM_SEQ, FAM_SCL, FAM_GLO, FAM_SAVE, FAM_ENV, FAM_LFO};
+    static const uint8_t F[LY_COUNT] = {FAM_HOME, FAM_FX, FAM_EDIT, FAM_ARP, FAM_SEQ, FAM_SCL, FAM_GLO, FAM_SAVE, FAM_ENV, FAM_LFO, FAM_HOME};
     return F[layer % LY_COUNT];
 }
 UI_SMALL static int km_layer(uint32_t layer) { return TUGBOAT_SYNTH && layer != LY_PLAY && layer < LY_COUNT; }
@@ -43,8 +44,7 @@ UI_SMALL static void km_short(char *b, const char *fam, const char *t)
             n = 5;                                       /* (a digit after a gap stays: "MODSE2") */
     b[n] = 0;
 }
-#define KM_SET 6u                                    /* GLO: the settings' sections from key 7, then TAP */
-#define KM_TAP 11u
+#define KM_TAP 11u                                   /* GLO: after its pages, the tempo */
 /* a button's pages in the order of its keys. EDIT: the same on every sound, an FMX sound's ROUTE FMX STORE after them (its OP
  * pages: the black keys, and SELECT) */
 UI_SMALL static uint32_t km_pages(uint32_t layer, uint8_t *idx, uint32_t *at)
@@ -84,6 +84,15 @@ UI_SMALL static void km_name(uint32_t layer, uint32_t w, char *b, int *on)
         *on = pc == (uint32_t)TSEL->p[P_ROOT] % 12u;
         return;
     }
+    case LY_HOME: {
+        uint8_t id[4];
+        const char *nm = "";
+        if (w >= home_groups(w, id, &nm) || is_drum(TSEL))
+            return;
+        str_cpy(b, w ? nm : "MAIN", 8);
+        *on = ui.home && home_group() == w;
+        return;
+    }
     case LY_SONG: {
         uint32_t l[FAV_N], nf = fav_list(l), k, e;
         if (w >= nf)
@@ -99,11 +108,8 @@ UI_SMALL static void km_name(uint32_t layer, uint32_t w, char *b, int *on)
     default:
         break;
     }
-    if (layer == LY_MIX && w >= KM_SET) {
-        if (w - KM_SET < MS_COUNT)
-            str_cpy(b, w - KM_SET == MS_MIDI ? "BT+MPE" : w - KM_SET == MS_SYSTEM ? "SYSTEM" : MS_NAME[w - KM_SET], 8);
-        else if (w == KM_TAP)
-            str_cpy(b, "TAP", 8), *on = song.playing && clk_pos < BEAT_U / 4u;
+    if (layer == LY_MIX && w == KM_TAP) {
+        str_cpy(b, "TAP", 8), *on = song.playing && clk_pos < BEAT_U / 4u;
         return;
     }
     n = km_pages(layer, idx, &at);
@@ -172,17 +178,6 @@ UI_SMALL static void km_undo(int redo, int loop)
         ui_message("NOTHING TO UNDO");
     }
 }
-UI_SMALL static void km_menu(uint32_t row)                     /* the settings, at a section */
-{
-    layer_unlock();
-    ui.layer = LY_PLAY;
-    ui.menu = 1;
-    ui.menu_sel = (uint8_t)row;
-    ui.confirm = 0;
-    ui.force = 1;
-    song.seq_mode = 0;
-}
-
 UI_SMALL static void km_open(uint32_t page)
 {
     ui.page = (uint8_t)page;
@@ -272,6 +267,16 @@ UI_SMALL static void km_key(uint32_t layer, uint32_t k, uint32_t down)
         if ((uint32_t)w < NELEM(N_AMODE))
             TSEL->p[P_AMODE] = (int16_t)w;
         return;
+    case LY_HOME: {
+        uint8_t id[4];
+        const char *nm;
+        if (is_drum(TSEL) || (uint32_t)w >= home_groups(255u, id, &nm))
+            return;
+        go_home();
+        hg_n = (uint8_t)w, hg_eng = (uint8_t)home_eng();
+        ui.force = 1;
+        return;
+    }
     case LY_SONG: {
         uint32_t l[FAV_N];
         if ((uint32_t)w < fav_list(l))
@@ -283,13 +288,8 @@ UI_SMALL static void km_key(uint32_t layer, uint32_t k, uint32_t down)
     default:
         break;
     }
-    if (layer == LY_MIX && w >= (int32_t)KM_SET) {
-        if (w - (int32_t)KM_SET < MS_COUNT) {
-            km_menu(MS_FIRST[w - (int32_t)KM_SET]);
-            km_page = 1;
-        } else if (w == (int32_t)KM_TAP) {
-            tap_tempo();
-        }
+    if (layer == LY_MIX && w == (int32_t)KM_TAP) {
+        tap_tempo();
         return;
     }
     n = km_pages(layer, idx, &at);
@@ -301,7 +301,9 @@ UI_SMALL static void km_key(uint32_t layer, uint32_t k, uint32_t down)
 UI_SMALL static void km_with_page(uint32_t layer, uint32_t *keep)
 {
     *keep = (uint32_t)ui.page | (uint32_t)ui.home << 8;
-    if (ui.home || cur_page()->fam != km_fam(layer))
+    if (layer == LY_HOME)
+        ui.home = 1;
+    else if (ui.home || cur_page()->fam != km_fam(layer))
         ui.page = (uint8_t)page_first(km_fam(layer)), ui.home = 0;
 }
 UI_SMALL static void km_restore(uint32_t keep) { ui.page = (uint8_t)keep, ui.home = (uint8_t)(keep >> 8); }
@@ -310,6 +312,8 @@ UI_SMALL static void km_knobs(uint32_t layer)
 {
     uint32_t keep, k, turned = 0;
     int32_t s;
+    if (layer == LY_HOME)                                /* (ui_input.c home_assign has had them) */
+        return;
     km_with_page(layer, &keep);
     for (k = 0; k < 4u; k++)
         if ((s = panel_enc(EN_K1 + k)) != 0) {
@@ -383,11 +387,11 @@ UI_SMALL static void loop_screen(const char *title, const char *hint)
 UI_SMALL static void km_draw(uint32_t layer)
 {
     static uint32_t seen;
-    char nm[16][14];
+    char nm[16][14], foot[32];
     uint32_t i, lit = 0, on = 0, keep, sig = 2166136261u, wide = layer == LY_SONG, at, n;
     uint8_t idx[24];
     static const char *const CAP[LY_COUNT] = {"", "PICK PAGE", "PICK PAGE", "PICK MODE", "", "PICK KEY", "PICK", "PICK ONE",
-                                              "PICK PAGE", "PICK PAGE"};
+                                              "PICK PAGE", "PICK PAGE", "PICK PAGE"};
     if (layer == LY_STEP) {
         loop_screen("SEQ", "OCT- LAYER OFF   OCT+ ON");
         return;
@@ -400,6 +404,11 @@ UI_SMALL static void km_draw(uint32_t layer)
     draw_columns();
     n = fam_pages(km_fam(layer), idx, NELEM(idx), &at);
     km_restore(keep);
+    str_cpy(foot, layer == LY_SONG ? "EMPTY KEY: KEEP THIS SOUND" : "OCT- UNDO   OCT+ REDO", sizeof foot);
+    if (layer == LY_HOME && home_last) {                 /* (what a knob would take now) */
+        str_cpy(foot, "TURN A KNOB TO MAKE IT ", sizeof foot);
+        str_cpy(foot + str_len(foot), home_name(home_last), 8);
+    }
     for (i = 0; i < 16u; i++) {
         int o;
         km_name(layer, i, nm[i], &o);
@@ -440,116 +449,8 @@ UI_SMALL static void km_draw(uint32_t layer)
         }
         cv_blit(0, Y_GRAPH);
     }
-    frame_foot(n, at, page_tabs(idx, n), at < n ? tab_name(&PAGES[idx[at]]) : "", layer == LY_SONG ? "EMPTY KEY: KEEP THIS SOUND" : "OCT- UNDO   OCT+ REDO");
-}
-
-/* ------------------------------------------------------------- the map --- */
-/* HOME held: every button, what a tap and a key do, from the tables above. A button pressed, or SELECT: its entry; a key
- * there does what the key would do with the button held; OCT+ opens its page; OCT- or HOME closes */
-enum { MAP_HOME, MAP_KNOBS = 10, MAP_SET, MAP_N };
-static uint8_t map_at;
-static const uint8_t MAP_LAYER[MAP_N] = {LY_PLAY, LY_FX, LY_SCALE, LY_ENV, LY_LFO, LY_ERASE, LY_MIX, LY_SONG, LY_ROLL, LY_STEP};
-UI_SMALL static void map_open(void)
-{
-    uint32_t i;
-    layer_unlock();
-    map_at = MAP_HOME;
-    for (i = 1; i < 10u && !ui.home; i++)
-        if (km_fam(MAP_LAYER[i]) == cur_page()->fam)
-            map_at = (uint8_t)i;
-    ui.menu = 4;
-    ui.confirm = 0;
-    ui.force = 1;
-}
-UI_SMALL static void map_input(uint32_t pressed)
-{
-    uint32_t i;
-    int32_t s = panel_enc(EN_SELECT);
-    if (s) {
-        map_at = (uint8_t)((map_at + (s > 0 ? 1u : MAP_N - 1u)) % MAP_N);
-        ui.force = 1;
-    }
-    for (i = 1; i < 10u; i++)
-        if (pressed & ly_bit[MAP_LAYER[i]]) {
-            map_at = (uint8_t)i;
-            ui.force = 1;
-        }
-    enc_drop();
-    if ((pressed >> panel.btn[B_OCTDN]) & 1u) {
-        menu_close();
-    } else if ((pressed >> panel.btn[B_OCTUP]) & 1u) {
-        if (map_at == MAP_SET) {
-            km_menu(0);
-        } else {
-            menu_close();
-            if (map_at && map_at < MAP_KNOBS)
-                open_family(km_fam(MAP_LAYER[map_at]));
-            else
-                go_home();
-        }
-    }
-}
-UI_SMALL static void map_draw(void)
-{
-    static const char *const NAME[MAP_N] = {"HOME", "FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "SAVE", "ARP", "SEQ", "KNOBS", "SETTINGS"};
-    static const char *const T_HOME[] = {"TAP    HOME", "AGAIN  FIRST FOUR", "HOLD   THIS MAP", "SELECT NEXT FOUR", "WITH A BUTTON HELD:", "ITS KEYS STAY", "",
-                                         "TURN A VALUE, THEN", "HELD + KNOB 1-4:", "IT IS ON THAT KNOB", "TURN LEFT: UNDONE", 0};
-    static const char *const T_KNOBS[] = {"SELECT     PAGE", "ALGORITHM  GROUP", "    ON FX: EFFECT", "PRESETS    SOUND", "SELECT, THEN: BY", "SYNTH, KIND OR MINE", "KNOB 1-4   THE FOUR", "", "ANY BUTTON HELD:", "OCT- UNDO OCT+ REDO", 0};
-    static const char *const T_SET[] = {"SCREEN  LIGHTS", "AUDIO   USB", "BLUETOOTH  MPE", "CALIBRATION  RESET", "", "GLO + KEY 7-11", 0};
-    static const char *const T_SEQ[] = {"REC    THEN PLAY", "REC    IT LOOPS", "REC    ONE MORE", "       LAYER", "HOLD   REC: CLEAR", "PLAY   START, STOP", "", "SEQ + OCT-", "       LAYER OFF", "SEQ + OCT+", "       BACK ON", 0};
-    static const char *const T_SEL[] = {"TAP    KEY AND SCALE", "", "HOLD + ANY KEY", "       THE ROOT", 0};
-    static const char *const T_SAVE[] = {"TAP    THE PRESETS", "", "HOLD + WHITE KEY", "       A FAVOURITE", "       EMPTY: KEEP", "       THIS SOUND", 0};
-    const char *const *t = 0;
-    uint32_t i, layer = map_at < 10u ? MAP_LAYER[map_at] : LY_PLAY;
-    if (!ui.force) {
-        gauge_tick();
-        frame_gauge();
-        return;
-    }
-    frame_head("", "MAP");
-    scr_fill(0, H_HEAD, 240, 1, C_LINE);
-    for (i = 0; i < 2u; i++) {                          /* (the canvas holds 124 rows: two bands of 99) */
-        uint32_t k;
-        cv_begin(240, 99, C_BLACK);
-        cv_oy = i ? -99 : 0;
-        for (k = 0; k < MAP_N; k++) {
-            int32_t y = 2 + (int32_t)k * 16;
-            if (k == map_at)
-                cv_rr(0, y, 68, 16, C_WHERE);
-            cv_text(4, y, &FONT_S, NAME[k], k == map_at ? C_BLACK : C_GRAY);
-        }
-        cv_rect(71, 0, 1, 198, C_LINE);
-        t = map_at == MAP_HOME ? T_HOME : map_at == MAP_KNOBS ? T_KNOBS : map_at == MAP_SET ? T_SET :
-            layer == LY_STEP ? T_SEQ : layer == LY_SCALE ? T_SEL : layer == LY_SONG ? T_SAVE : 0;
-        if (t) {
-            for (k = 0; t[k]; k++)
-                cv_text(78, 2 + (int32_t)k * 16, &FONT_S, t[k], C_HI);
-        } else {                                        /* the sixteen keys, in two columns of eight */
-            cv_text(78, 2, &FONT_S, "TAP    FIRST PAGE", C_GRAY);
-            cv_text(78, 18, &FONT_S, "HOLD + WHITE KEY", C_GRAY);
-            for (k = 0; k < 16u; k++) {
-                char b[14], d[4];
-                int o;
-                int32_t x = k < 8u ? 78 : 160, y = 42 + (int32_t)(k % 8u) * 18;
-                km_name(layer, k, b, &o);
-                if (!b[0])
-                    continue;
-                fmt_int(d, (int32_t)k + 1);
-                text_r(x + 16, y, d, C_DIM);
-                cv_text(x + 22, y, &FONT_S, b, C_HI);
-            }
-            if (layer == LY_ERASE)
-                cv_text(78, 182, &FONT_S, "BLACK: AS PRINTED", C_GRAY);
-        }
-        cv_oy = 0;
-        cv_blit(0, 21 + i * 99u);
-    }
-    cv_begin(240, 21, C_BLACK);
-    if (home_last) {                                    /* (ui_input.c home_assign: what a knob would take now) */
-        cv_text(4, 3, &FONT_S, "KNOB OR WHEEL TAKES", C_DIM);
-        cv_text(4 + text_w(&FONT_S, "KNOB OR WHEEL TAKES") + 8, 3, &FONT_S, home_name(home_last), C_HI);
-    } else {
-        cv_text(4, 3, &FONT_S, "PRESS A BUTTON  OCT+ OPEN", C_DIM);
-    }
-    cv_blit(0, 219);
+    if (layer == LY_HOME)
+        home_foot(foot);
+    else
+        frame_foot(n, at, page_tabs(idx, n), at < n ? tab_name(&PAGES[idx[at]]) : "", foot);
 }
