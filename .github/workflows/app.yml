@@ -43,6 +43,7 @@ jobs:
         with: { name: made, path: tugboat-fm1/build }
       - run: |
           mkdir -p build/site && tar -xzf build/site.tar.gz -C build/site
+          find build/site -name '._*' -delete     # (what a Mac's tar adds)
           git clone -q https://github.com/tugboat-synth/tugboat-flasher.git ../tugboat-flasher
           git -C ../tugboat-flasher checkout -q "$FLASHER"
           rustup update stable --no-self-update
