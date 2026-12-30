@@ -3,7 +3,9 @@ title: Sets
 description: Swap what is on the FM-1 for an occasion.
 ---
 
-The FM-1 does not have room for every synth and effect at once. A set brings the ones you need, with 16 matching favourites.
+Tugboat is modular: you choose which synths and effects are on the FM-1. They don't all fit at once. With fewer synths there is room for more effects, and the other way round.
+
+A set brings the ones you need, with 16 matching favourites.
 
 There are nine: Live band, Church, Synth live, House and techno, Dubstep, Hip-hop and lo-fi, Ambient and film, Rock and funk, Acoustic. A new FM-1 comes with **Live band**.
 
@@ -22,3 +24,5 @@ To undo it, press **Go back** under **Backups**, at the bottom of the page. The 
 ## Add or remove one
 
 On the pages **Synth** and **Effects**, **Add or remove** picks them one by one. Nothing changes until you press **Apply**. Some are part of the firmware: taking them off hides them but frees no room.
+
+Your own saved sounds have their own space, 32 places. It stays the same whatever synths and effects are on the FM-1.

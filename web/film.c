@@ -48,6 +48,7 @@ static void tap_shown(uint32_t b, uint32_t ms)        /* a button tapped: down, 
     press(b); snap(ms / 3u);
     release(b); frames(2); snap(ms);
 }
+static uint32_t master(int32_t k) { const uint32_t q = (uint32_t)k * 1023u / 1000u; return q * q >> 8; }   /* the knob, 0..1000, as audio.c reads it */
 static uint32_t knote(uint32_t n) { return 1u << n; }  /* key 0 = F3 */
 
 int main(int argc, char **argv)
@@ -172,7 +173,13 @@ int main(int argc, char **argv)
         set_engine_of(TSEL, ENGI_HYBRID); apply_preset_to(TSEL, 0); song.g[G_BPM] = 120;
         memset(pos, 0, sizeof pos);
         open_family(FAM_ENV); start("c:HOME"); press(B_HOME); snap(100); release(B_HOME); frames(2); snap(300);
-        start("c:MASTER"); snap(300);
+        /* MASTER down to its stop, up to the other and back to 70 %, as the page turns the knob (web/site/index.html mapTick) */
+        song.master_q12 = master(700); start("c:MASTER");
+        for (i = 0; i < 30u; i++) {
+            const int32_t u = (int32_t)(i + 1u) * 1000 / 30;
+            song.master_q12 = master(u < 300 ? 700 - u * 7 / 3 : u < 750 ? (u - 300) * 20 / 9 : 1000 - (u - 750) * 6 / 5);
+            frames(4); snap(60);
+        }
         start("c:KEYS");
         for (i = 0; i < 27u; i++) { fm1_in.notes = knote(i); frames(4); snap(60); }
         fm1_in.notes = 0; frames(2); snap(100);

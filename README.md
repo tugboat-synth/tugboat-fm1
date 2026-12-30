@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/brand/family/tugboat-fm1-banner.svg" alt="Tugboat FM-1" width="640"></p>
 
 <p align="center"><b>Free synthesizer firmware for the M-VAVE FM-1.</b><br>
-37 synths, 304 sounds, a web editor. Install it from your browser, and go back any time.</p>
+31 synths, 258 sounds, a web editor. Install it from your browser, and go back any time.</p>
 
 <p align="center">
 <a href="https://tugboat-synth.github.io/tugboat-fm1/"><b>Website</b></a> ·
@@ -29,8 +29,9 @@ To go back to the official firmware, use "Go back to the official firmware" on t
 ## What you get
 
 - **31 synths**, like grand piano, Rhodes, organs, Juno, supersaw, 303, FM (plays DX7 patches), wavetables, strings and drums.
-  They don't all fit at once, so you choose which ones are on your FM-1.
 - **58 effects**, up to four per sound: distortion, compressors, filters, modulation, pitch, delays and reverbs.
+- **Modular**: the synths and effects don't all fit at once, so you choose which ones are on your FM-1. Fewer synths leave room for more
+  effects, and the other way round. There are nine ready-made sets, like Live band, Church or Dubstep, and you can save your own.
 - **Modulation**: a matrix, three LFOs, two envelopes and four macro knobs.
 - **Playing**: 8 voices, mono, legato, unison, layer and split, an arpeggiator, a looper, scales, chords and tunings.
 - **MIDI** over USB, TRS and Bluetooth, with MPE. The FM-1 also works as a USB audio interface.

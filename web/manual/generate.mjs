@@ -33,6 +33,8 @@ function data(name) {
 
 const words = JSON.parse(read('web/manual/words.json'));
 const TREE = data('MENUTREE'), ENGS = data('ENGS'), ENG_ID = data('ENG_ID'), KINDS = data('KINDS');
+/* the synths no FM-1 can get any more: not in the manual, not counted */
+for (const id of data('SET_GONE')) { delete TREE.synths[id]; delete KINDS[ENG_ID.indexOf(id)]; }
 const RK = data('RK_ENG'), FX_NICE = data('FX_NICE'), FX_SAY = data('FX_SAY'), FX_KINDS = data('FX_KINDS'), FX_MODS = data('FX_MODS');
 const KIND_NAMES = JSON.parse(html.match(/sndKinds: (\[[^\]]*\])/)[1]);
 const GROUP = { rkgAnalog: 'Analog', rkgKeys: 'Keys and organs', rkgFm: 'FM and digital', rkgWaves: 'Wavetables', rkgReal: 'Real and sampled' };
@@ -59,6 +61,15 @@ for (const k of Object.keys(words.knobs)) if (!used.has(k)) wrong.push(`knobs, $
 const fxNames = new Set(TREE.effects.flatMap(([, list]) => list.map((k) => k[0])));
 for (const k of fxNames) if (!words.fxKnobs[k]) wrong.push(`effect knob ${k}: no words (words.json, fxKnobs)`);
 for (const k of Object.keys(words.fxKnobs)) if (!fxNames.has(k)) wrong.push(`fxKnobs, ${k}: no effect has it`);
+/* the counts and the sets as the website and the README say them */
+{
+  const nice = (n, what) => `${n} ${what}`, site = read('web/site/index.html'), readme = read('README.md');
+  const synths = nice(Object.keys(TREE.synths).length, 'synths'), sounds = nice(Object.values(KINDS).reduce((n, l) => n + Object.keys(l).length, 0), 'sounds');
+  const effects = nice(FX_NICE.length - 1 + FX_MODS.length, 'effects');
+  for (const [file, text] of [['web/site/index.html', site], ['README.md', readme]])
+    for (const n of [synths, sounds, effects]) for (const m of text.matchAll(new RegExp(`\\b\\d+ ${n.split(' ')[1]}\\b`, 'g'))) if (m[0] !== n) wrong.push(`${file} says ${m[0]}: ${n}`);
+  for (const m of html.matchAll(/\{ id: "\w+", name: "([^"]+)", say: "([^"]+)", face/g)) if (!site.includes(`<b>${m[1]}</b><span>${m[2]}</span>`)) wrong.push(`web/site/index.html has no set ${m[1]} as the editor describes it`);
+}
 if (wrong.length) { console.error(`web/manual/words.json is out of step with the firmware:\n  ${wrong.join('\n  ')}`); process.exit(1); }
 if (process.argv.includes('--check')) { console.log(`manual: words.json explains all ${seen.size} pages and ${Object.keys(TREE.synths).length} synths`); process.exit(0); }
 

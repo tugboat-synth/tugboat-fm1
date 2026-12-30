@@ -20,7 +20,7 @@ knobs and presses its keys. Its screens and lights are recorded from the firmwar
 control map is the same FM-1 from above: point at a control and it does its thing. Every engine has an icon of what it
 is. Colours and the logo come from one place (`assets/brand`) for the pages and the device.
 
-**The sounds, gone through one by one.** 304 now. New basses: NIGHT DRIVE, RUBBER BASS, TUBE BASS (through a tube preamp), PICK BASS,
+**The sounds, gone through one by one.** 258 now. New basses: NIGHT DRIVE, RUBBER BASS, TUBE BASS (through a tube preamp), PICK BASS,
 UPRIGHT BASS, DEEP HOUSE, NEW WAVE, SLOW GROWL. New besides: ROCK GUITAR (through the amp), 80S ARP, FUTURE CHORD, FILM BRAAM. DEEP GROWL and
 FM WOBBLE growl now; they were nearly plain sines. Gone, as a better one sounds the same: OMNI STR, MIN7 STAB, FM SOLID, FM BASS, ACID HOUSE,
 TRANCE and one of three hoovers. Names are whole words: GLOCKENSPIEL, STEEL GUITAR, HOUSE ORGAN; FAT BASS is OCTAVE BASS.
