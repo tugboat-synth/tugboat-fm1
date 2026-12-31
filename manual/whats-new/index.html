@@ -1,0 +1,507 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar data-astro-cid-g5ptsecz><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>What's new | Tugboat manual</title><link rel="canonical" href="https://tugboat-synth.github.io/tugboat-fm1/manual/whats-new/"/><link rel="sitemap" href="/tugboat-fm1/manual/sitemap-index.xml"/><link rel="shortcut icon" href="/tugboat-fm1/manual/icon.svg" type="image/svg+xml"/><meta name="generator" content="Astro v7.5.4"/><meta name="generator" content="Starlight v0.43.4"/><meta property="og:title" content="What's new"/><meta property="og:type" content="article"/><meta property="og:url" content="https://tugboat-synth.github.io/tugboat-fm1/manual/whats-new/"/><meta property="og:locale" content="en"/><meta property="og:description" content="The changes in this version of Tugboat."/><meta property="og:site_name" content="Tugboat manual"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="The changes in this version of Tugboat."/><script>
+	(() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script><link rel="stylesheet" href="/tugboat-fm1/manual/_astro/print.C9eyqPGL.css" media="print"><link rel="stylesheet" href="/tugboat-fm1/manual/_astro/common.CNWiEnXJ.css"><style>@layer starlight.components.icon{svg[data-astro-cid-hkc32dio]{color:var(--sl-icon-color);font-size:var(--sl-icon-size,1em);width:1em;height:1em;overflow:visible}}
+</style><script type="module" src="/tugboat-fm1/manual/_astro/page.Bqi_3Aqh.js"></script></head><body data-astro-cid-g5ptsecz><a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a><div class="page sl-flex" data-astro-cid-yntsjkba><header class="header" data-astro-cid-yntsjkba><div class="header" data-astro-cid-by6fddyj><div class="title-wrapper sl-flex" data-astro-cid-by6fddyj><a href="/tugboat-fm1/manual/" class="site-title sl-flex" data-astro-cid-6rvad3va><img class="light:sl-hidden print:hidden" alt src="/tugboat-fm1/manual/_astro/mark.BQ3tdUwh.svg" width="240" height="240" data-astro-cid-6rvad3va><img class="dark:sl-hidden print:block" alt src="/tugboat-fm1/manual/_astro/mark-light.DxMx0PRY.svg" width="240" height="240" data-astro-cid-6rvad3va><span translate="no" data-astro-cid-6rvad3va>Tugboat manual</span></a></div><div class="sl-flex print:hidden" data-astro-cid-by6fddyj><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-b5kgnn7o="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-b5kgnn7o><svg data-astro-cid-b5kgnn7o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-b5kgnn7o>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-b5kgnn7o><kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-b5kgnn7o><div class="dialog-frame sl-flex" data-astro-cid-b5kgnn7o><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-b5kgnn7o>Cancel</button><div class="search-container" data-astro-cid-b5kgnn7o><div id="starlight__search" data-astro-cid-b5kgnn7o></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/tugboat-fm1/manual/_astro/Search.astro_astro_type_script_index_0_lang.eU9UTM7y.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group" data-astro-cid-by6fddyj><div class="sl-flex social-icons" data-astro-cid-by6fddyj><a href="https://github.com/tugboat-synth/tugboat-fm1" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e)),r=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function i(t){document.querySelectorAll(`starlight-theme-select select`).forEach(e=>{e.value=t}),document.documentElement.dataset.theme=t===`auto`?r():t,function(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}(t)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&i(`auto`)});var a=class extends HTMLElement{constructor(){super(),i(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&i(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,a);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-yntsjkba><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden" data-astro-cid-r2osgdlg><svg class="open-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg class="close-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only" data-astro-cid-r2osgdlg>Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-yntsjkba="true"><div class="sidebar-content sl-flex" data-astro-cid-yntsjkba><sl-sidebar-state-persist data-hash="08fpb5b" data-astro-cid-ipdry5cl="true"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level" data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Start here</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/install/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/first-steps/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>First steps</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/controls/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Buttons and knobs</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Play</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/sounds/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Sounds</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/shape/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Shape a sound</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/effects/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Effects</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/chords-and-arp/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Chords, scales and arpeggiator</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/looper/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Looper</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/layers/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Two sounds and drums</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Connect</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/computer/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Computer, phone and other gear</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/bluetooth/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Bluetooth</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/keyboards/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Keyboards and pads</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Editor</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/editor/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>The editor</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/sets/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Sets</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/songs/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Songs</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/simulator/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Simulator</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Look it up</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="4"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/menus/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Every menu page</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/synths/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Synths</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/effect-list/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Effect list</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/sound-list/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Sound list</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/midi/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>MIDI list</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Help</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="5"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/problems/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Something is wrong</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/going-back/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Going back</span></a></li><li data-astro-cid-rmhv4bp6><a href="/tugboat-fm1/manual/whats-new/" aria-current="page" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>What&#39;s new</span></a></li></ul></details></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-p4azlveh><div class="social-icons" data-astro-cid-p4azlveh><a href="https://github.com/tugboat-synth/tugboat-fm1" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame" data-astro-cid-yntsjkba><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex" data-astro-cid-lrzkfocr><aside class="right-sidebar-container print:hidden" data-astro-cid-lrzkfocr><div class="right-sidebar" data-astro-cid-lrzkfocr><div class="lg:sl-hidden" data-astro-cid-qok35upx><mobile-starlight-toc data-min-h="2" data-max-h="3" data-astro-cid-66cqc7ze="true"><nav aria-labelledby="starlight__on-this-page--mobile" data-astro-cid-66cqc7ze><details id="starlight__mobile-toc" data-astro-cid-66cqc7ze><summary id="starlight__on-this-page--mobile" class="sl-flex" data-astro-cid-66cqc7ze><span class="toggle sl-flex" data-astro-cid-66cqc7ze>On this page<svg class="caret" data-astro-cid-66cqc7ze="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current" data-astro-cid-66cqc7ze></span></summary><div class="dropdown" data-astro-cid-66cqc7ze><ul class="isMobile" style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#261-tugboat" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>26.1: Tugboat</span></a></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/tugboat-fm1/manual/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.Dzdv2VBQ.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block" data-astro-cid-qok35upx><div class="sl-container" data-astro-cid-qok35upx><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#261-tugboat" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>26.1: Tugboat</span></a></li></ul></nav></starlight-toc><script type="module" src="/tugboat-fm1/manual/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane" data-astro-cid-lrzkfocr><main data-pagefind-body lang="en" dir="ltr" data-astro-cid-g5ptsecz><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><h1 id="_top" data-astro-cid-bebwqqxs>What&#39;s new</h1></div></div><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="sl-markdown-content"><div class="sl-heading-wrapper level-h2"><h2 id="261-tugboat">26.1: Tugboat</h2><a class="sl-anchor-link" href="#261-tugboat"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “26.1: Tugboat”</span></a></div>
+<p>The first full release. There is no warranty: use it at your own risk.</p>
+<p><strong>New name, new home.</strong> <a href="https://github.com/tugboat-synth/tugboat-fm1">github.com/tugboat-synth/tugboat-fm1</a>. The
+FM-1 shows TUGBOAT on its boot screen and in ABOUT; the HYBRID patch CLIPPER is now TUGBOAT. A new logo: a yellow tug
+with a big orange funnel. At power-on its sea goes once through a wavetable (sine, triangle, saw, square) with the boat riding on
+it, 2 s; any key or button skips it. The web pages show the same. ABOUT
+shows just the logo, the version, the licence and the GitHub address; the credits are on the website.</p>
+<p><strong>One web page for the FM-1.</strong> The installer is now the editor’s Install tab (the old address still works). The
+editor shows Tugboat’s logo and colours instead of Clipper’s. The website walks through the FM-1 as you scroll: a 3D
+drawing of the FM-1 (WebGL, made from photos of the device) follows the scroll, plugs in, updates, turns its
+knobs and presses its keys. Its screens and lights are recorded from the firmware’s own UI (<code dir="auto">tools/gen_film.py</code>). The
+control map is the same FM-1 from above: point at a control and it does its thing. Every engine has an icon of what it
+is. Colours and the logo come from one place (<code dir="auto">assets/brand</code>) for the pages and the device.</p>
+<p><strong>The sounds, gone through one by one.</strong> 271 now. New basses: QUAKE BASS (slides, wide), DRIVEN 808 and GRIT BASS (a click on every note; the synth PHAT has two new bodies for it, ZAP and DIRT, and its UNISON is now two voices, left and right, each with its own drive), NIGHT DRIVE, RUBBER BASS, TUBE BASS (through a tube preamp), PICK BASS,
+UPRIGHT BASS, DEEP HOUSE, NEW WAVE, SLOW GROWL. New besides: ROCK GUITAR (through the amp), 80S ARP, FUTURE CHORD, FILM BRAAM. DEEP GROWL and
+FM WOBBLE growl now; they were nearly plain sines. Gone, as a better one sounds the same: OMNI STR, MIN7 STAB, FM SOLID, FM BASS, ACID HOUSE,
+TRANCE and one of three hoovers. Names are whole words: GLOCKENSPIEL, STEEL GUITAR, HOUSE ORGAN; FAT BASS is OCTAVE BASS.
+<strong>The factory favourites on the FM-1 are replaced once by this update</strong>; sounds of your own among them stay.</p>
+<p><strong>Every sound, made playable.</strong> All of them were measured on every key, soft and hard, slow and fast, held over and repeated:</p>
+<ul>
+<li>A bass or lead that fades keeps its attack when you hold one key over the next. The new note came out up to 60 dB too quiet (DONK BASS,
+UPRIGHT BASS, the 808s, FINGER BASS). Leads that hold their note still slide without a new attack.</li>
+<li>The same key gives the same loudness each time: pianos, Rhodes, mallets, harp, koto and the DX sounds were up to 15 dB off now and then.</li>
+<li>Even from low to high: SOLO VIOLIN, SOLO CELLO, GLASS BOWL, the choirs, WARM PAD, the guitars.</li>
+<li>Slow pads and strings start sooner. Soft playing is easier to hear on the mallets and the solo strings.</li>
+<li>All sounds are about equally loud, with chords and single notes balanced against each other.</li>
+<li>The drum kits are as loud as the other sounds and stand in a little room.</li>
+<li>Richer: PWM LEAD, VECTOR SWEEP and WT BASIC move now; GB PAD, TERRAIN, CLUB LEAD, CZ BRASS and ORGAN ADD are fuller. NES LEAD no longer sounds like GAME LEAD.</li>
+<li>The acid basses stay loud while you glide: each new key opens the filter again. Played high, they went almost silent.</li>
+<li>New acid sounds: ACID HOUSE, ACID SQUARE, SOFT ACID, ACID LEAD.</li>
+<li>New 1984 synth pop sounds: FOREVER PAD, PPG CHOIR, POP STRINGS, POP BRASS, HEROIC LEAD, POP BASS.</li>
+<li>USER WT plays a built-in wavetable until you load your own. It was silent.</li>
+<li>Your favourites stay on their sounds.</li>
+<li>No more clicks every 20 seconds when you play from a MIDI keyboard. The FM-1 saved your sound between two notes; it now waits until you stop and the reverb has died away.</li>
+<li>The sound over USB is always at full level, whatever the volume knob says. The setting USB AUDIO is gone.</li>
+<li>Every sound brings its own effects again after you loaded a song: the song had left KEEP on. KEEP is gone; a song holds its reverb only until you clear it.</li>
+<li>PAN no longer clicks at full depth. STUTR no longer lets a bit of an older bar through when it ends.</li>
+<li>Changing the sound while notes ring no longer clicks (HOOVER, FM GROWL and others through DRIVE); CZ RESO no longer clicks when you let go.</li>
+<li>Effects where they were missing: a little width and room on the basses, more room on the dry keys, organs, clavs and leads.</li>
+</ul>
+<p><strong>Effects, small fixes.</strong> ROOM’s PRE works. STUTR keeps a 1/4 a quarter down to 83 BPM (it played eighths below 165). ECHO with two or three
+heads no longer howls from FDBK 84 on, only at the very end of the knob. COMB’s lowest notes play an octave up instead of all the same.
+OPTO’s SPEED and OTT’s TIME say SLOW, MEDIUM, FAST instead of a percentage.</p>
+<p><strong>The desktop app to download.</strong> The editor and installer as an app for macOS (Apple and Intel), Windows and Linux, on the website and with each
+release.</p>
+<p><strong>Clearer text.</strong> The website and the editor say things in fewer and plainer words. Both have links to GitHub and for reporting a problem.</p>
+<p><strong>No more smearing on the screen.</strong> Parts of a picture could stay behind after something moved, like the boat when the FM-1 starts, or after
+you turned a knob quickly and stopped. The picture no longer tears either: all of it now changes in the same refresh.</p>
+<p><strong>No more clicks on repeated notes.</strong> A key struck again while it still rang clicked on the pianos, guitars, mallets, tapes and pipes. The one
+before now fades out first (1.5 ms). Also in the sounds: high notes on STEEL GUITAR and TUBULAR BELL and low ones on XYLOPHONE and GLOCKENSPIEL
+were far too loud; a wide bend or glide up could turn a piano or a bass into noise; a plate or hall put in again played its old tail; COMB went
+out of tune when its note was turned down.</p>
+<p><strong>The looper has tracks.</strong> Every recording keeps its synth and has a volume of its own: record piano, pick a bass, record it on top. On the LOOP page
+(SEQ) ALGORITHM picks a track, KNOB 1 is its volume, KNOB 4 its synth, PRESETS its sound. Four synths play at once: three
+in the loop and the one on the keys (three with drums on pads). KNOB 3 SOUND on NEW: the loop plays whatever sound you pick, as before.</p>
+<p><strong>Loops as long as a song.</strong> Up to 5 minutes (160 bars) and 1,920 notes; it was 16 bars and 512 notes. Over 8 bars, the LOOP page shows the
+whole of it in a strip and the 8 bars that play below it. Hold SEQ and turn PRESETS to move through it, a bar a click, playing or stopped. Loops you have stored stay.</p>
+<p><strong>More for the loop.</strong> SEQ has two more pages (SELECT). TRACK: MUTE, SOLO and PITCH of a track. TIME: the place in the loop, BPM, CLICK, and COUNT, a bar
+counted before a recording. Hold SEQ and turn ALGORITHM to pick a track from any page. Hints on the screen show the knob or button itself, not its name.
+A finger on a button in the bottom line means: hold the button of this page and there is more, on the keys and knobs.</p>
+<p><strong>Pages that look alike.</strong> The last five pages of the settings were plain lines of text; now they have four columns and a picture like all others. LAYER,
+MORPH and UNDO show their sounds in the same list as PRESETS. A knob that does something once always says TURN.</p>
+<p><strong>Pictures instead of lists.</strong> Below the four columns many pages repeated the values above them. They now show what the values do: the color schemes as
+small screens, the lights on the buttons and keys, a metronome, each note’s tuning, the arpeggio’s notes, how the voices share the keys.</p>
+<p><strong>Songs to load.</strong> The editor’s new page Songs has eight, electronic music and classics, all openly licensed. One click puts a song on the FM-1 as a
+loop with its synths: play along, mute a part, change its sound. What was on the FM-1 is backed up first.</p>
+<p><strong>Sets.</strong> When a switch failed, the editor stopped instead of saying why.</p>
+<p><strong>Playing it is safer.</strong> Fixed:</p>
+<ul>
+<li>REC while the clock runs, with the first note a little early: the take no longer ends on that note.</li>
+<li>Notes that stayed on: aftertouch rolls with chord mode or QUANT, a layer or pad note held while you change its channel or mode, chords that
+overlap from a MIDI keyboard with HOLD, MIDI that got lost.</li>
+<li>A stick held up while you save a sound, set A / B or undo no longer becomes part of the sound.</li>
+<li>After an update from the editor your sound, its name, the pads’ sound and the values of synths not yet put back stay as they were.</li>
+<li>KIND, SYNTH and the favourites skip sounds whose synth is taken off.</li>
+<li>After switching the FM-1 on, one of your own sounds has its own name again, and the number at the bottom left is right (it said -/16).</li>
+</ul>
+<p><strong>The editor’s undo covers everything.</strong> The HYBRID, FMX and FM6 patches and the MOD SEQ’s steps too, and your edits before you load one of your own
+sounds or press Init. Undoing a sound brings its name back, here and on the FM-1, and comparing never loses an edit. The button says what it
+would undo. In the sound list the arrow keys go from sound to sound. The app’s window stays open while it writes to the FM-1.</p>
+<p><strong>SPEAKER EQ</strong> (GLO, MASTER) instead of SPEAKER LOWCUT: takes the lows the FM-1’s small speaker can’t play and adds their overtones, so
+that basses are heard on it. Turn it off with headphones or an amplifier: then the sound is as it always was. USB AUDIO at FULL is recorded without it.</p>
+<p><strong>The Juno’s lever.</strong> On JUNO sounds a keyboard’s stick (the Akai’s) works as the lever did: sideways the filter, up the vibrato. Pressing
+into the keys opens the filter, as on every sound.</p>
+<p><strong>Icons show where you are.</strong> Every page of a button has an icon under the title; the one shown is lit and has its name: you see how many
+there are and how far to turn SELECT. The title says which button you are in. HOME has the same row, and the editor’s FM-1 menus page shows the same icons.</p>
+<p><strong>The settings are pages like all others.</strong> Tap GLO and turn SELECT: after TEMPO, TUNING and MIDI come BT+MPE, LOOK, LIGHTS, USB+CPU and SYSTEM, in the same row
+of tabs. One line a setting, its value at the right, and what it does in words. Knobs 1 to 4 change the lines. OCT− and OCT+ stay the octave, everywhere.</p>
+<p><strong>A manual on the website.</strong> <a href="https://tugboat-synth.github.io/tugboat-fm1/manual/">All of it</a>, with search: first steps, sounds, effects, looper, Bluetooth, the editor, what
+to do when something is wrong, and every page of the FM-1 with its picture and what each knob does.</p>
+<p><strong>The start on the keys.</strong> While the boat sails over the screen, a wave of light runs up over the keys to the buttons and draws back, like on a beach.</p>
+<p><strong>Lights for the keys.</strong> LIGHTS has KEY LIGHTS: none, the Cs only, the white keys or all, and WHITE+C and ALL+C, where the Cs stand out. The
+screen should no longer flash white before the start screen.</p>
+<p><strong>A light screen.</strong> GLO, LOOK has THEME: DARK or LIGHT. Every color works in both, also your own. The editor’s settings have it too.</p>
+<p><strong>Plainer words.</strong> The looper says when to press REC, in plain words. While it waits for your first note, HOME leaves it and the screen shows the sound you pick. LOAD, ERASE and SAVE say TURN AGAIN for as long as they wait. After a look at
+MINE or KIND without picking a sound, PRESETS goes on from the sound that plays. The manual says what every knob of every synth and effect does.</p>
+<p><strong>Which knob does it.</strong> Small S, A, P and M badges stand for SELECT, ALGORITHM, PRESETS and MASTER, 1 to 4 for the four knobs. They sit where the
+knobs are: SELECT at the right of the tabs, the sound (PRESETS) at the bottom left, what ALGORITHM turns on this page at the bottom right; an orange dot before the sound means you changed it. An empty effect says EMPTY. Tabs fill the whole width, however few there are.</p>
+<p><strong>The pedals, all four at once.</strong> FX shows the four effects as the pedals they are, with their knobs as they stand, in the way they are wired.</p>
+<p><strong>HOME held is like every button held</strong>: its groups of four on the white keys. Let go and you are back. The map is gone from the FM-1; the website and the
+editor have it.</p>
+<p><strong>ALGORITHM picks the synth, PRESETS its sounds.</strong> On every page, with the list on the screen while you turn. A synth comes back with the
+sound you last had on it. Only where a page is about something else does ALGORITHM pick that: the effect in an FX slot, the effects’ layout, the
+filter, an FMX sound’s operator. To go through kinds of sound instead of synths, turn SELECT while the list is open.</p>
+<p><strong>Aftertouch.</strong> Every factory sound answers the pressure of a connected keyboard, and the LFO button lights up while it is at work.</p>
+<p><strong>Faster.</strong> The synths take less of the processor, some a quarter less, with exactly the same sound: more room for big chords
+and effects. They also take less space, so all of them fit on the FM-1 at once.</p>
+<p><strong>Instruments that are simulated, not imitated.</strong> The grand piano, the electric pianos, the clavinet, the harpsichord, the guitars and the
+electric bass now work the way the real ones do, and were set by measuring recordings of real ones:</p>
+<ul>
+<li><strong>Grand piano</strong>: a felt hammer hits stiff strings, two to a note, and the soundboard and the case answer. Hit harder and the hammer
+gets harder, so the note gets brighter, not just louder. Notes that arrive at the same instant are struck a few
+milliseconds apart, as hands do, so big chords do not overload the FM-1. The soundboard answers at every pitch and rings on, the
+strings hang on as long as real ones, and when you let go the felt damps them, the bass slower than the top. The highest notes have
+no dampers, like the real ones. Soft and hard, low and high follow recordings of a real grand: the weight of the low strings, the
+crisp top, and how they change with your touch. The other keyboards, the guitars and the bass no longer stop dead when you let go either.</li>
+<li><strong>Rhodes and Wurlitzer</strong>: a tine or reed swings in front of its pickup. Played hard it comes so close that it barks. The bell at the start and
+the knock of the harp are in it.</li>
+<li><strong>Clavinet and harpsichord</strong>: a tip throws the string against its anvil in front of two pickups; a quill plucks it. The same string now also
+makes a nylon, a steel and a clean electric guitar and a finger bass, 8 notes at once (the old guitars had 3).</li>
+<li><strong>Mallets and bells</strong>, a new synth: marimba, xylophone, vibraphone, glockenspiel, celesta, kalimba, music box, tubular bells and a church bell.
+A mallet, soft or hard, hits a bar where you choose; its tones, its tubes and the vibraphone’s motor follow. It takes the place of the FM
+imitations of the same instruments.</li>
+<li><strong>Closer to the recordings, without samples.</strong> How the tone, the sustain and the touch change along the keyboard are smooth curves, not a table
+for each key: small, and they hold for a longer external keyboard too. The harpsichord, the bars and the bells gained the most. Bars and bells
+are now as even along the keyboard as real ones, and a soft hit is properly soft.</li>
+<li><strong>Tuned on many more recordings.</strong> 2,578 openly licensed recordings of real instruments were measured. The Wurlitzer, the clean electric and
+the nylon guitar and the marimba, xylophone, vibraphone and glockenspiel are closer to the real ones for it.</li>
+<li><strong>Hard notes keep their punch.</strong> The piano, the guitars, the harpsichord, the bars and the bells no longer run into a limiter on each note.</li>
+<li><strong>No two notes the same.</strong> As on the real ones, every strike lands a little elsewhere and a little harder or softer, every key has its own hammer
+and pickup, every pipe is a hair off. Before, the same key at the same strength was the same sound each time.</li>
+<li><strong>Tonewheel organ</strong>: the notes of a chord share their wheels as on the real one, so chords stand still instead of beating. The contacts close one
+after another: that is the key click. The rotary speaker is duller when the horn looks away.</li>
+</ul>
+<p><strong>No dropped notes.</strong> Eight notes on any of the 48 synths with the four heaviest effects on: nothing is cut off and nothing crackles,
+measured on the FM-1. The sound itself is the same, bit for bit. The code that makes the sound now runs from RAM, both
+processor cores take the next note from one list, and the FM-1 no longer lets go of a note for a load it can carry.</p>
+<p><strong>A smoother display.</strong> The FM-1 now sends its picture twice as fast and in step with the panel, about 60 times a second. At power-on the boat sails in and out again.
+Its sea stays, thins out and becomes the wave on HOME, while the rest of the screen slides into place. Pages slide into each other, lists glide, the waveform is calm, and the volume shows the moment you turn it. Curves, dials and
+needles have soft edges; text and icons stay pixel for pixel. Lights fade instead of blinking, and no longer flash while the FM-1 saves.</p>
+<p><strong>Keyboards like the real ones.</strong> Every keyboard on the Controllers page was matched with photos of it, part by part: rubber, frosted and lit rims, metal,
+painted and glossy plastic, the shapes of knobs, wheels and faders, colours, lettering and logos, in each finish and from behind.</p>
+<p><strong>More keyboards.</strong> Controllers in the editor knows eleven, in all their sizes: Akai MPK mini mk3, IV, Plus and Play, MPK225, 249 and 261, Arturia MiniLab 3,
+KeyLab Essential and KeyLab mk3, Novation Launchkey and Launchkey Mini MK4. Each is drawn after the real one, in its own colours, and all of it works on the
+picture: rest on a knob to see its value, drag it, press the pads. (<a href="../keyboards/">Keyboards and pads</a>)</p>
+<p><strong>Panels like the real thing.</strong> In the editor each synth and effect has a front of its own material, and screens that look like an LCD or a phosphor tube.</p>
+<p><strong>All sound off is at once.</strong> MIDI CC 120 now silences the FM-1 immediately; before, a sound with a long ending rang on.</p>
+<p><strong>A picture for each button’s pages.</strong> At the top left of the FM-1’s screen, in the style of the tug on HOME: sails for ENV, a wave for LFO, a pedal for FX, keys
+for SEL, a ship’s wheel for GLO, a crate for SAVE, a lifebuoy for the looper. A small keyboard shows up beside the title when an external keyboard is
+connected, by MIDI cable or through the editor, and in the editor’s title bar too.</p>
+<p><strong>A tidy top bar.</strong> From left to right: the page you are on, the tempo, the volume and the level, the notes and the load, the battery.
+A yellow triangle before the tempo: it plays. A red dot: it records; a red ring: it waits for your first note. The two level bars show how
+loud the sound is, left and right, whatever the volume: green, yellow when it is loud, red near the top. The loudspeaker before them is the
+volume. The dots are the notes this sound can play and how many do. The chip fills with how busy the processor is: orange from 85 %, red
+from 95 %.</p>
+<p><strong>The menus are in order.</strong> Things that belong together are on one page, under a name that says what is there:</p>
+<ul>
+<li><strong>SEL</strong> is SCALE (root, scale, quantize, transpose), then CHORD (chord, strum, voice leading).</li>
+<li><strong>LFO</strong> has its three LFOs side by side, each with its wave drawn. MOD is now TOUCH: what velocity, the wheel and aftertouch do.</li>
+<li><strong>EDIT</strong> has the synth with its level and pan on one page, SYNTH. ENGINE and MIX are gone.</li>
+<li><strong>GLO</strong> starts with TEMPO: BPM, click, sync, and whether MIDI in brings notes or only the clock. The fine tuning is under TUNING, what goes
+to MIDI OUT under MIDI 2, the processor load under MASTER.</li>
+<li><strong>SAVE</strong>: TOOLS is CLEAR, and says what it clears: LOOP, SOUND or ALL.</li>
+</ul>
+<p>Hold a button and the names of its pages no longer touch. The settings look like every other page. An empty effect says how to fill it. MASTER
+shows its filter and what LO-FI does to a wave. Values have whole names: CHANCE, LENGTH, SOURCE, AMOUNT, SMOOTH, WHEEL, AFTER.</p>
+<p><strong>Every synth and effect has its own picture on the FM-1.</strong> A synth’s pages draw what it is: the oscillators by name, the drawbars and the
+rotating speaker, the FM operators as they are wired, the piano’s hammer and string, the tines and their pickup, the tape, the organ’s pipes, the
+joystick. An effect shows its machine (pedal, rack, tape, amp) with the knobs where yours are, and next to it what it does to the sound. All
+four values work on one picture, and the part you are turning is white. HOME’s other groups have the pictures too, macros say what they move,
+and the FX page shows for each effect if it is an insert or a send, and how much of it you hear.</p>
+<p><strong>A denser editor that shows more.</strong> Each synth’s panel shows its wave, the filter with the wave’s harmonics going through it, and the
+volume envelope, all from the values you set. With the simulator on, the sound you play runs live over them. The scale and the
+chord are also a ring of twelve notes. The lists, panels and effects take much less room, and the FM-1 menus fit in two columns.</p>
+<p><strong>Sets for the occasion.</strong> Not every synth fits on the FM-1 at once, so the editor’s Sets page swaps them in one go: Live band, Church, Synth live,
+House and techno, Dubstep, Hip-hop and lo-fi, Ambient and film, Rock and funk, Acoustic. Each brings its synths, its effects and 16 sounds on SAVE + key. A new FM-1
+starts with Live band, the most versatile one, with room left for more. Your sounds and
+settings are backed up before every switch, and one click goes back. Save your own sets, also as files. The sound picker’s live set now shows the
+favourites that are on the FM-1.</p>
+<p><strong>A calm screen.</strong> Pages, menus and lists no longer turn black for a moment before they appear: the new screen is drawn over the
+old one, and only the lines that changed are sent. A button’s keys are there in under half the time. Taps shorter than a frame count now, and the
+foot of HOME says which group PRESETS goes through.</p>
+<p><strong>Three knobs, three levels, for finding a sound.</strong> Turn PRESETS or ALGORITHM and the list opens. SELECT says how the sounds are grouped: by
+SYNTH, by KIND (keys, organs, strings, pads, basses…) or MINE (your favourites and your own sounds). ALGORITHM goes through those groups and
+PRESETS through the sounds in one. SELECT changes no sound and stays as you set it, also after switching off. A group comes back with the
+sound you last had in it. HOME, any page button or a knob closes the list; by itself it closes after 3 s.</p>
+<p><strong>The pipe organ and the tapes without crackle.</strong> Turning a stop, or changing the tape, under a full chord made the sound late, and with heavy
+effects a note could drop. Their waves are now made a little at a time. The Install page keeps its long log for when something fails.</p>
+<p><strong>A quieter start.</strong> The speaker popped as the logo appeared, because the sound chip got its clock late. It now gets it first of all, and
+the sound rises from silence. A faint pop can remain, and the screen’s brightness can jump once as it starts.</p>
+<p><strong>Effects without cracks.</strong> Every effect can be put in, bypassed, taken out or turned while notes sound, without a crack, a thump or a piece of an
+older sound: STUTTER’s repeats, DIMENSION, ENSEMBLE, HARMONIZER, RESONATOR, ROTARY, the fuzzes and the delays’ TIME among them. The resonator and
+the stutter ring out in full, the cloud goes silent when it is done, and the guitar amp, the drives and the spring reverb need up to a fifth less
+of the FM-1’s time for the same sound.</p>
+<p><strong>Safer updates.</strong> In the app, an update no longer stops at “Writing” when the editor is connected. With two FM-1s on USB the installer asks for one
+instead of choosing. A change of synths that was cut off on one FM-1 is not applied to another without asking, and modules saved from a
+cut-off tidy are offered back at once. An update leaves every synth and effect you had where it is.</p>
+<p><strong>Controllers and pedals.</strong> The sustain pedal now also holds MONO, LEGATO and UNISON sounds. Unplugging a keyboard lets go of its pedal, bend and
+wheels, not only its notes. A pad lets go of the note it began when the pads change meanwhile. With two keyboards connected, the one you chose is
+used. SEND CC no longer moves an organ’s drawbars when its ATTACK is recorded.</p>
+<p><strong>Twelve new synths</strong>, each after a classic: Phat bass (808s, reese, picked and sub basses), Grand piano, Electric piano (Rhodes and Wurlitzer),
+Clavinet, Tape keys (strings, flute and choir on tape), Pipe organ, Five-voice poly, Eight-voice poly, Brass poly, Supersaw, Bassline mono and
+Linear digital. All of it is calculated: no samples of the originals.</p>
+<p><strong>29 more sounds everybody knows</strong>, after a look at the lists of the most famous synth sounds: the 90s house organ bass and the 4-operator
+dance bass, a donk, a disco sequencer bass, the trance pizzicato, an orchestra hit, a breathy shakuhachi, the choir-like 70s string, strings and
+electric piano through a phaser, an 80s fanfare, a combo organ, a slow ballad organ, dubstep’s yoi and tearout basses, a long gliding lead and more.
+The sets use them. Three sounds that shared a name with another one got their own: TUTTI ORGAN, WIDE REESE, FIVE SYNC.</p>
+<p><strong>Tube gain, crunch and distortion.</strong> Two new effects: a tube preamp, from warm to crunchy, that follows your touch (BIAS adds the even
+overtones tubes are liked for), and a chainsaw, the Swedish metal pedal. All the drives, the old ones too, now work at twice the sample rate: the
+same sound and level, without the harsh out-of-tune tones on high notes. Each is drawn as its own box, with its wave and the overtones it adds,
+on the FM-1 and in the editor; the tubes glow with GAIN.</p>
+<p><strong>33 new effects.</strong> Distortion: green overdrive, Rat, big fuzz, octave fuzz, guitar amp, tape machine. Dynamics: compressor, multiband,
+pump, trance gate. Filter and EQ: auto wah, ladder filter, resonator, tube EQ, exciter. Modulation: tremolo, auto pan, rotary speaker, string ensemble,
+dimension, vibe, frequency shifter. Pitch: octaver, harmonizer. Delay and reverb: tape echo, analog delay, reverse delay, spring, gated reverb,
+grain cloud. And stutter, old record, stereo width.</p>
+<p><strong>A new library of sounds, and a live set.</strong> Every sound was gone through: more than 250 odd or doubled ones are out, the classics are in, all at the same
+loudness. The 16 favourites (hold SAVE) are now a live set: grand piano, Rhodes, Wurlitzer, DX piano, clavinet, gospel organ, church organ, tape flute,
+string machine, Juno pad, glass pad, jump brass, film brass, supersaw, mono lead, phat bass. <strong>Your own favourites are replaced once by this
+update</strong>; your presets and settings stay. The first sound at power-on is VINTAGE POLY. The list is sorted keys, organ, strings, pads, brass, leads, plucks,
+bass, effects, drums.</p>
+<p><strong>Fewer synths, all on board.</strong> Six synths that hardly anybody missed are gone: Game console, Noise, Macro, Vector phase, Wave terrain and
+Vector. The rest now fits on the FM-1 together; only Phase distortion waits under Add or remove.</p>
+<p><strong>Cleaner screens on the FM-1.</strong> Each of the four knobs shows a small picture of what it does: the filter’s curve, the
+envelope’s slope, the echoes, the wave, a drawbar, a list’s places. The marks for a button’s pages are under its name. The foot
+is one row whose parts stay in place: the synth’s icon, the kind of sound as an icon, then its number on HOME or its name elsewhere. The pictures
+of a page work together: ATK, DEC, SUS and REL are one envelope, and RES bends the curve that CUT moves. Turning PRESETS shows the sounds before and after.</p>
+<p><strong>Names for your macros.</strong> A macro is called what it moves, with its picture. Or give it a name of your own, up to 7 letters: click its name in
+the editor’s HOME row. The name stays with the sound and is in the backup.</p>
+<p><strong>The pads are a part of their own.</strong> The drum machine on the pads (MIDI channel 10) no longer takes the layer’s place: pads, a split and a second
+keyboard work side by side, and a pad never plays your synth. EDIT, PADS on the FM-1; <strong>Pads</strong> on the Controllers page. A layer that was set to
+drum pads moves over by itself.</p>
+<p><strong>The FM-1’s menus as a tree.</strong> A new page in the editor, FM-1 menus: every button, its pages, their knobs and what each can be
+set to, for the synth you pick. It comes from the firmware itself. Key 7 with GLO held is SCREEN; the guide said MIDI 2.</p>
+<p><strong>Arturia KeyLab mk3.</strong> The second keyboard with full support (49, 61 and 88 keys). Controllers shows it as the KeyLab 61. Its screen lists
+your sounds: turn the main knob, press to play one. The nine knobs are HOME, the synth, the effects or the motion, the nine faders both envelopes, or the organ’s drawbars. The
+12 pads are drums in the colours of the theme. Loop buttons, tap, click, undo, redo, save and compare work too. Its screen can only show its own
+small pictures; the editor’s drawing of it has ours. Not tried on a real KeyLab yet: <a href="../keyboards/">Keyboards and pads</a>.</p>
+<p><strong>Every synth has its own controls on your keyboard.</strong> On the tonewheel organ the MPK’s stick is the rotary speaker: left fast, right slow, let go and it keeps
+turning, down stops it; the KeyLab’s nine faders are the drawbars, and its second pedal switches the speaker. The church organ has its stops on the
+faders, the vector and orbit synths take the stick as theirs, the second pedal softens the piano’s hammers. The rest keep one standard. Controllers</p>
+<blockquote>
+<p><strong>What the controls do</strong> shows it for the synth you have and changes any of it: stick, faders, knobs, pressure and all pedals (sustain, expression, aux).
+A pedal can also run the looper or step through the sounds. Without a computer the standard holds, over a MIDI cable too.</p>
+</blockquote>
+<p><strong>Play it from a pad keyboard.</strong> A new page, Controllers: plug a keyboard with pads into the computer and it plays the FM-1, drums on the pads and
+your sound on the keys. Play, stop and record run the looper, rewind and forward step through the sounds. Pads and keys go into the same loop. Hold a drum pad and press
+it in: it rolls, louder the harder you press. For the Akai MPK mini Plus there is
+a Tugboat program too: its eight knobs turn the FM-1’s own, and its two pad banks are yours to set up: a kit, a second kit, percussion or effects, with
+a sound and a colour for every pad. By themselves they light in the two colours of the FM-1’s theme. Pick which of its 8 slots Tugboat goes in, or only try it. The editor copies
+your own program to the browser before it writes anything, and puts it back when you ask. How to do it without a computer:
+<a href="../keyboards/">Keyboards and pads</a>. Not tried on a real MPK mini Plus yet.</p>
+<p><strong>Drum machine</strong>, a new synth: twelve kits, from 808 and 909 to jazz, 16 presets. Tune, decay and tone, and a level each for kick, snare, hats and
+percussion, and eight effects (zap, sub drop, laser ..). On the FM-1 every key is a sound of its own: the kit on the white keys, the effects on the black ones. It is a module: after updating, add it on the Synth page, or with the button on the Controllers page.</p>
+<p><strong>The HOME knobs are the macros.</strong> In the editor, <strong>Map</strong> puts a value on a HOME knob, and <strong>+</strong> adds more: one knob then moves them all, each by its
+own amount. The separate Macros card is gone.</p>
+<p><strong>Wheels and pressure on any value.</strong> Turn a value, hold HOME and move the mod wheel, the pitch wheel, or press a key in: it moves that value from now
+on. Once more takes it off. In the editor: <strong>Wheels and pressure</strong> on the Synth page. BEND is a new source in the matrix, and the pitch wheel’s range
+can be OFF.</p>
+<p><strong>The layer explains itself.</strong> Pick its sound from a list, say what it is for (on every key, one side of a split keyboard,
+or a second keyboard). The picture shows your keyboard as it looks, its keys in
+the colour of the sound they play; drag the line to split it, here or on the Controllers page. The line now stands where the sound changes; it was drawn four keys too high. A split is for MIDI keyboards: the FM-1’s own keys always play your main sound, also through the arpeggiator and in the loop.</p>
+<p><strong>The drum machine shows the FM-1’s own keybed</strong>, each key with its sound printed beside it, to play and to press in.</p>
+<p><strong>More pictures, better use of the window.</strong> What a page sets is drawn beside its knobs, and wide windows are filled. The effects are grouped as
+musicians name them: distortion, modulation, filter, delay, reverb. An effect you drag stays under the pointer.</p>
+<p><strong>Every synth and every effect can come off.</strong> <strong>Add or remove</strong> at the top of the editor’s Synth and Effects pages has a tick for each. The ones that
+are part of the firmware go and come back at once, without a restart; that makes the lists shorter but frees no memory. The modules
+do free it, and need a restart. One synth always stays. The FM-1 keeps your choice over power-off.</p>
+<p><strong>Effects from a palette.</strong> The effects are at the top of their page, like the synths. Drag one into a slot, or click it to put it in the first
+free one. Drag it back, or press ×, to take it out.</p>
+<p><strong>A calmer editor.</strong> No headings that repeat the sidebar, units and the simulator stay in one place, a thin scrollbar that moves nothing, a short
+Install page, less text, the backup among the settings, and Undo and Redo as buttons with names (⌘Z works everywhere in the app). The arpeggiator shows its values when it is off.</p>
+<p><strong>One Install page that knows what to do.</strong> It says what is on your FM-1 and offers the update, or says that it is up to date. In the app the flasher is
+part of it: an FM-1 that does not start is noticed in download mode, and this version of Tugboat is chosen already. The flash map shows every
+4 KiB block: hatched where it will be erased and written, filled in as it goes. Install, full copy, repair and the official firmware are four tabs.</p>
+<p><strong>The master is in the settings</strong>, on the FM-1 (GLO) and in the editor, where it is drawn: equalizer and DJ filter, compressor, lo-fi. DUST is now
+LO-FI and FILT is DJ FLT. The global SWING is gone: the arpeggiator has its own.</p>
+<p><strong>Links leave the app.</strong> Credits, licences and everything else outside the editor open in your browser.</p>
+<p><strong>Fixed:</strong> an effect put into an empty slot while a note was held could stay silent.</p>
+<p><strong>Four effects, ten layouts.</strong> Each sound has four effect slots. Any slot takes any effect: drive, clippers, fuzz, crusher, filter, phaser,
+flanger, choruses, delays, reverbs, or one you added as a module. There is one delay, one reverb, one chorus and one JUNO chorus at a time.
+A layout says how the four are wired: one after another, side by side, in pairs, or in a loop that feeds back. Each effect has its own mode and
+its own MIX: INSERT sends the sound through it, SEND adds it to the sound, BYPASS turns it off. The effects are saved with the sound.
+Sounds you have come over by themselves. (User presets saved with this
+version look empty to an older one.)</p>
+<p><strong>One list of synths, with their full names.</strong> The FM-1 (EDIT, page ENGINE) and the editor show the same 24 synths, each with its icon:
+Hybrid analog, Six-operator FM, Tonewheel organ and so on. The groups with a TYPE are gone.</p>
+<p><strong>Choose which synths are on the FM-1.</strong> 16 of the synths and two extra effects (a ring modulator and a filter that talks) are modules now: the
+editor’s Synth and Effects pages add and remove them. The other eight are part of the firmware. The FM-1 restarts when modules change. After an update the
+editor puts the same ones back by itself, made for the new version: connect the FM-1 to the editor once. Until then only the eight play.</p>
+<p><strong>The editor is laid out like the FM-1.</strong> Its pages carry the names of the buttons: Synth (EDIT), Envelopes (ENV), Modulation (LFO), Scale and
+chords (SEL), Arpeggiator (ARP), Effects (FX), Settings (GLO), Backup (SAVE). HOME’s four knobs are at the top of every page. The sound
+is in the title bar: step through the presets there, search all synths, or open your own sounds. Your own wavetables are under the Wavetable synth.
+Sets of effects can be saved and loaded apart from the sounds. Values are knobs in fours, as on the FM-1; envelopes, filters and the joystick
+of the Vector synth are drawn: drag them.</p>
+<p><strong>A desktop app.</strong> The editor as an app, with the flasher inside: a backup of the whole flash, restoring it, and installing firmware when the
+FM-1 does not start (<code dir="auto">tools/app.sh</code>).</p>
+<p><strong>HOME goes deeper: turn SELECT.</strong> The four knobs step through what the sound is made of: HOME’s own four, the engine’s others, the envelope, the
+effects. An organ has its drawbars there, a knob each. SELECT, ALGORITHM and PRESETS now do the same everywhere: the next four values, the
+synth, its sounds. The tempo is on SELECT while any button is held.</p>
+<p><strong>All sounds in one list.</strong> The sound’s name in the editor’s title bar opens every sound of every synth, yours too, by kind, synth or name. ‹ and ›
+step through what the list shows. Undo, redo, compare, randomize and morph are next to it, on every page.</p>
+<p><strong>The simulator is part of the editor.</strong> One press on any page, and an FM-1 with the real firmware is at the foot of the sidebar: play it,
+edit it, double-click to enlarge it. It works in Safari too, also on an iPhone, with sound. The computer’s keyboard works all of it: keys, buttons and knobs.</p>
+<p><strong>HOME’s four knobs are yours.</strong> Put any value on them, for each engine. On the FM-1: turn the value, then hold HOME and turn the
+knob it should be on. In the editor: drag its name onto the knob. A macro takes values the same way there. Kept over power-off, and in a backup.</p>
+<p><strong>Bluetooth pairing from the editor.</strong> Settings → Pair a new device. Over the cable only.</p>
+<p><strong>Every engine looks like the gear it comes from.</strong> In the editor each engine has its own panel: a silver bass box
+for ACID, sliders and chorus buttons for JUNO, wood and round knobs for ANALOG, a handheld with a working pad for LOFI, a
+mouth that says the vowel for VOICE, an oscilloscope for VPS and TERRAIN, a joystick for VECTOR. The FM-1 draws the same on
+its EDIT pages: knobs with a scale, sliders where the real thing has them, and pictures that move with the values. Knobs and
+pictures keep their size and shape at every window width.</p>
+<p><strong>The patches of HYBRID, FMX and FM6 are racks too.</strong> Knobs, drawn envelopes and one operator at a time instead of tables of
+numbers. In FMX and FM6 the algorithm is drawn: click an operator to edit it. Every change plays at once: no more Read, Send and
+Live. The steps of the mod sequencer are painted right in its unit, LAYER sits beside the arpeggiator, and Tuning moved to Settings.</p>
+<p><strong>One name for one thing.</strong> The same value has the same name on every page and engine of the FM-1 and in the editor: DTUNE (was DTN, DTUN), DRIVE
+(DRV, DST), TRACK (KTR, KTRK), PATCH (PTCH), SCALE, QUANT, LEVEL, GLIDE, COLOR and so on. Every engine has its own icon. In the list
+of a held button the keys are numbered 1 to 16, as in the guide. Files saved with the old names still load.</p>
+<p><strong>Real drawbars.</strong> WHEEL has nine drawbars in the editor, each 0 to 8 by itself. A sound, a loop and a backup keep them; on the FM-1
+they are on HOME (turn SELECT), and turning REG goes back to the ready-made ones.</p>
+<p><strong>Learn to rescue an FM-1, in the browser.</strong> The demo’s Play page has short lessons: the steps for a real FM-1, done by the
+one on the page. It runs the real code of Tugboat’s own bootloader (a separate project) on a
+simulated chip and installs the real package. One lesson is for an FM-1 without that bootloader.</p>
+<p><strong>All 20 wavetables are yours.</strong> The editor’s Wavetables tab lists the 16 that come with Tugboat next to USR1 to USR4.
+Replace any of them; an update keeps yours, a backup includes them, and Restore puts an original back.
+The list of tables has the checksums of all of them, so a damaged one can be noticed.</p>
+<p><strong>Bluetooth MIDI.</strong> GLO + white key 10 → BLUETOOTH, off by default. A computer, phone or tablet connects to “Tugboat” and four
+digits: notes, knobs and clock both ways, beside USB, and the web editor (slower than over the cable). Updates stay on the
+cable. Turn it ON and the FM-1 restarts by itself for a moment, once nothing plays; your sound and loop are kept. The radio is
+skipped after a start that failed.
+A new device can connect only within one minute after you choose PAIR there; devices it knows come back at any time. BT DEVICES, the next row, forgets them all. If you used
+Bluetooth in a beta: pair once. The Bluetooth code is from Optimist, Melodee
+and ChoralRoot, where it runs on real FM-1s; in Tugboat it is tried on one FM-1 with a Mac so far.</p>
+<p><strong>Notes sound sooner.</strong> Tugboat works out its sound in blocks half as long: a note, from the keys or over MIDI, sounds about
+4 ms sooner on average, and more evenly. FMX, HYBRID, MACRO, PHYS, the string machine, JUNO, the supersaws, the
+organ and the start of a chord take less work, with the same sound. LATE in GLO → SYSTEM no longer counts the moments Tugboat saves in silence.</p>
+<p><strong>The matrix reaches further.</strong> It moves the effects too: each slot’s MIX and first two values, and the feedback of a loop. It also
+reaches the attack, decay and release and the rates of LFO 1 and LFO 3. NEXT lets one slot control how much the next one
+does, so the wheel can bring in a vibrato. Sounds you have play as before. The FILTER no longer clicks as its knob
+passes the middle.</p>
+<p><strong>A looper instead of the step sequencer.</strong> It works like a loop pedal: REC, play, REC: it loops, and your loop sets the tempo. REC
+again layers on top, up to 16 layers; REC twice in a row at the end of a take goes straight into the next one. SEQ + OCT− takes the last layer off, OCT+ brings it back; REC held clears. It plays as you
+played, or on a grid (QUANT). It keeps the notes, so any sound can play the loop. The piano roll, the pattern page, the steps on the
+keys, their fills and locks are gone. Stop the loop and it is saved after a few quiet seconds: at the next power-on it is back,
+stopped, with its layers and tempo. The four old project slots are gone: their room is the loop’s now, so the flash lasts
+longer. <strong>An update clears projects saved with older firmware</strong>; a backup made before still holds them.</p>
+<p><strong>A backup holds everything.</strong> The loop and your own colours are in the web editor’s backup too. Requests from the editor that
+came right after an answer were sometimes lost (about one in 2,000); no more.</p>
+<p><strong>Chords with one finger.</strong> SEL, KNOB 4 to BUILD: hold one of the seven lowest keys for the kind (MAJ, MIN, SUS, DIM; the black ones add
+7, M7, 9) and play a root anywhere above. Change the left hand and the chord changes under your finger. The screen names the chord.
+On SEL 2, VLEAD keeps each chord near the last one and STRUM spreads it.</p>
+<p><strong>A calmer screen.</strong> Every page has the same frame: the button and page on top, the four knobs, the value you turn in one
+place, a picture, and the pages before and after. One yellow for what you can turn, white for what you are turning, orange
+for where you are; the sound is the sea. COLOR in the settings has four more colours, and one of your own: the editor’s Settings tab sets
+CUSTOM, one colour or two, and the FM-1 shows it while you pick. Colours too dark to read are refused.</p>
+<p><strong>One way to use every button.</strong> Tap: its first page. Hold: the white keys are its menu, named on the screen: pages (FX, ENV,
+LFO, EDIT, GLO), the 16 arpeggiator modes (ARP), the root (SEL), 16 favourites (SAVE). With any button held, OCT− is undo
+and OCT+ redo, of the sound or the loop, whichever changed last.</p>
+<p><strong>Fewer pages, more on the keys.</strong> With EDIT held the black keys do what is printed on them: OP1 to OP6
+pick an FMX sound’s operators, PIT its pitch, GLO its level and pan, MONO and POLY the voices. PRESETS now changes the sound from any page. FX → FILTER is the
+filter of every sound: KNOB 1 its cutoff (or what makes it brighter), KNOB 2 its resonance. Fewer pages: INSERT 2, DLY 2, ENV 2 LOOP and VOICE 3 are part of the others now; new is MIX (level, pan). The organ shows its drawbars.
+Gone: ARP + key to repeat a note (the REPEAT mode does it).</p>
+<p><strong>16 new FM6 sounds</strong>, made for Tugboat: HARBOR EP, REED KEYS, CLAV PICK, CABIN PNO, SLAP BASS, ANCHOR BASS, SAIL LEAD, FOG HORN,
+SEA STRINGS, MIST PAD, BOSUN PIPE, SHIP BELL, TIN KALIMBA, DECK VIBES, DOCK ORGAN and STEAM HARP. They are also patches F9 to
+F24 of PATCH, after the bank.</p>
+<p><strong>Even levels.</strong> The presets are about as loud as each other, SAMPLE’s and GRAIN’s too, and about 3 dB quieter than before:
+plucks and keys keep their attack with MASTER all the way up. The first note after a change of sound no longer comes at the
+last sound’s level (it could crack). Your own saved sounds keep the level they were saved with.</p>
+<p><strong>The wave on HOME stands in the middle.</strong> It crosses zero at the centre of the screen instead of the left edge.</p>
+<p><strong>A tidier flash.</strong> Wavetables, presets, settings and the updater each have one place now, without holes between them:
+about 140 KB for the program to grow, 128 KB for engine and effect modules and 28 KB for the looper. What must not
+change sits at the two ends. The update moves your settings, current sound, presets, FM6 bank and wavetables by itself.
+The old groovebox projects, which Tugboat could not open, are not kept. Save a backup first: going back to an earlier
+beta does not bring the changes made since back. The way back to M-VAVE’s firmware is V16 only, and Tugboat clears its
+own data first so V16 starts clean. Tested in simulation with the power cut all through the update, not yet on an FM-1.</p>
+<p><strong>Safer updates.</strong> Switching the FM-1 off in the middle of an update could leave it dark: the half-written firmware
+looked complete. Now it is marked invalid before anything is written and valid only at the very end, so M-VAVE’s
+bootloader should go back to update mode instead. Tested in simulation with the power cut at every step, not yet on an
+FM-1: still leave it switched on.</p>
+<p><strong>The 3D FM-1’s keys bend like silicone.</strong> A key sinks into the mat and takes the rubber around it along, its sides swell
+and its top gives where you press. Buttons click. Light now glows softly through the rubber, the knobs sit in turned
+metal and the case is satin plastic.</p>
+<p><strong>23 engines are now 17, and every sound still plays the same.</strong> Engines of one kind are one engine with a TYPE: ANALOG
+(VA, HYBRID, JUNO, TRIO), FM (FM6, FMX), PHASE (CZ, VPS) and WAVE (TABLE, WSEQ). On the FM-1: EDIT, page ENGINE. TYPE
+keeps your sound: envelopes, LFOs, matrix and effects stay, cutoff, resonance, wave and the like go over, and turning
+it back gives the sound you came from. FM6 to FMX takes the whole DX7 patch, to edit on the FM-1 (STORE keeps it).
+The PRESETS filter shows all types of an engine together. The web editor has the same two lists. Presets, projects and
+favourites are not touched. Also fixed: on FMX sounds, SELECT did not reach the last EDIT page (UNDO).</p>
+<p><strong>Play Tugboat without an FM-1.</strong> The website’s demo is the real firmware now, with sound, on a 3D FM-1: click its
+buttons and keys, turn its knobs, or play on your computer’s keyboard. The editor edits it live, as it does a real one.
+MASTER stops at both ends like the real one, the keys give softly and the buttons click. On a phone the FM-1’s screen is
+shown a second time below it, big enough to read, and two fingers hold a button and press a key.</p>
+<p><strong>A new look for the editor</strong>: the same as the overview, with everything lined up, our own icons, and a way back to the
+overview. On the overview, a click on a control stays on it, and the credits are folded away.</p>
+<p><strong>The update screen has a progress bar</strong> and names each step.</p>
+<p><strong>Cleaner sound</strong></p>
+<ul>
+<li>
+<p>No click at the end of notes (Clipper #44, #53, #11). With the track FILTER on a high-pass, the filter rounded the
+same way every sample and held a small DC offset under every note; it stopped dead when the note ended, a click on
+every preset. The filter now carries its rounding, and whatever a part still plays when its last voice ends fades
+out over 6 ms. Measured: the step at a note’s end was up to 5263 (a loud click), it is now 1 or 2.</p>
+</li>
+<li>
+<p>The volume knob is read before the sound starts, and the sound rises from silence over a third of a second after
+power-on: no more full volume for the first seconds (Clipper #40).</p>
+</li>
+<li>
+<p>FMX and WSEQ: SAW, SQR and PULSE no longer turn dull above A4 (Clipper #50, #36): one band-limited table per
+octave, faded between, instead of a jump to an 8-harmonic copy.</p>
+</li>
+<li>
+<p>ROOM reverb at large sizes: no slow DC offset (Clipper #32). Every preset with reverb changes by a few LSB of
+rounding.</p>
+</li>
+</ul>
+<p><strong>Live MIDI</strong></p>
+<ul>
+<li>MIDI in on the TRS jack checked with a 145 kB “live rig” stream: running status, clock inside messages, SysEx and
+bursts all arrive whole. When the queue is full, a clock pulse is dropped before a note-off is.</li>
+<li>MMC transport (stop, play, deferred play) from USB and TRS, as sent by controllers such as the Akai MPK mini; it
+follows the SYNC port setting, like START / STOP.</li>
+<li>IN CH now applies under MPE too (Clipper #54).</li>
+<li>The arp keeps notes held by the pedal (Clipper #15).</li>
+<li>Overlapping chords no longer cut the notes they share (Clipper #65).</li>
+<li>OCT moves by the tuning’s period, not always 12 notes (Clipper #4).</li>
+<li>Chord mode and QNT apply to notes from MIDI on Tugboat’s channel (Clipper #16).</li>
+</ul>
+<p><strong>Fixes</strong></p>
+<ul>
+<li>The FM-1 shows up as an audio input on macOS 15 (Clipper #41): USB audio streaming now comes right after audio
+control. The USB MIDI port is named Tugboat.</li>
+<li>Never a silent power-on (Clipper #39, #42): a LEVEL of 0 or a MUTE kept from before is undone at power-on and by
+every sound load; LOCAL is ON at every power-on.</li>
+<li>FACTORY RESET in MENU &gt; SYS, with a confirm step (Clipper #66). Samples, wavetables and the calibration stay.</li>
+<li>Going back to the official firmware V16 no longer fails with error -5 on a unit last on V15 (Clipper #63).</li>
+<li>The scope no longer jumps part way across (Clipper #45).</li>
+<li>With the second core on, a bad job read is caught: the first core takes over the voices (Clipper #46).</li>
+</ul>
+<p>Thanks to Stallion (John Gorman, Eberon Limited) and KuwaMashine’s LinnStrument edition: the note-end, factory reset
+and V16 fixes follow their work.</p>
+<p><strong>The boot logo is drawn as vectors</strong>: 1.2 KB instead of a 4.3 KB picture. The TUGBOAT visualiser and ABOUT draw the
+same boat.</p>
+<p><strong>The editor</strong> says so when the FM-1 it is connected to still runs Clipper (its version and the sound names come from
+the FM-1).</p>
+<p><strong>Leaner to build</strong>: Python 3 alone builds the firmware (no packages, no virtual environment); the command-line
+installer and sample uploader are gone (the installer and editor pages do it). Builds on macOS and Linux only. The
+web pages are English only.</p>
+<p>Older versions: <a href="https://github.com/tugboat-synth/tugboat-fm1/blob/main/CHANGELOG.md">changelog</a>.</p>
+</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/tugboat-synth/tugboat-fm1/edit/main/CHANGELOG.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/tugboat-fm1/manual/going-back/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Going back</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>

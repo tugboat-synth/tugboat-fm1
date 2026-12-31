@@ -1,0 +1,1575 @@
+{
+ "modules": [
+  {
+   "file": "acid.tbm",
+   "name": "ACID",
+   "about": "A bass line machine in the manner of the TB-303",
+   "test": false,
+   "kind": 1,
+   "id": 14,
+   "version": 118854,
+   "size": 2232,
+   "ram": 0,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_air.tbm",
+   "name": "AIR",
+   "about": "Adds sparkle on top and weight below that were not there",
+   "test": false,
+   "values": [
+    [
+     "AIR",
+     "PCT",
+     60
+    ],
+    [
+     "BODY",
+     "PCT",
+     30
+    ],
+    [
+     "FREQ",
+     "PCT",
+     64
+    ]
+   ],
+   "kind": 2,
+   "id": 28,
+   "version": 118406,
+   "size": 816,
+   "ram": 24,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_amp.tbm",
+   "name": "AMP",
+   "about": "A guitar amplifier with its cabinet: clean, crunch or lead",
+   "test": false,
+   "values": [
+    [
+     "MODEL",
+     "INT",
+     64,
+     [
+      "CLEAN",
+      "CRNCH",
+      "LEAD"
+     ]
+    ],
+    [
+     "GAIN",
+     "PCT",
+     60
+    ],
+    [
+     "TONE",
+     "PCT",
+     64
+    ]
+   ],
+   "kind": 2,
+   "id": 18,
+   "version": 183184,
+   "size": 988,
+   "ram": 116,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_bbd.tbm",
+   "name": "BBD",
+   "about": "The dark analog echo pedal, its repeats blurred and moving",
+   "test": false,
+   "values": [
+    [
+     "TIME",
+     "PCT",
+     80
+    ],
+    [
+     "FDBK",
+     "PCT",
+     50
+    ],
+    [
+     "MOD",
+     "PCT",
+     40
+    ]
+   ],
+   "kind": 3,
+   "id": 39,
+   "version": 69997,
+   "size": 876,
+   "ram": 60028,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "blade.tbm",
+   "name": "BLADE",
+   "about": "The Japanese giant: two filters, a sine beside them, brass that swells",
+   "test": false,
+   "kind": 1,
+   "id": 31,
+   "version": 128124,
+   "size": 2516,
+   "ram": 320,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_chain.tbm",
+   "name": "CHAIN",
+   "about": "A heavy metal pedal, the Swedish chainsaw: huge gain, bass and bite pushed hard",
+   "test": false,
+   "extra": true,
+   "values": [
+    [
+     "DIST",
+     "PCT",
+     90
+    ],
+    [
+     "LOW",
+     "PCT",
+     90
+    ],
+    [
+     "HIGH",
+     "PCT",
+     90
+    ]
+   ],
+   "kind": 2,
+   "id": 48,
+   "version": 103993,
+   "size": 824,
+   "ram": 108,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "clavi.tbm",
+   "name": "CLAVI",
+   "about": "A clavinet with its pickups, a harpsichord, guitars and a bass",
+   "test": false,
+   "kind": 1,
+   "id": 27,
+   "version": 107465,
+   "size": 5440,
+   "ram": 8320,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_cloud.tbm",
+   "name": "CLOUD",
+   "about": "Scatters the sound into a cloud of grains, some an octave up",
+   "test": false,
+   "values": [
+    [
+     "SIZE",
+     "PCT",
+     70
+    ],
+    [
+     "OCTAVE",
+     "PCT",
+     40
+    ],
+    [
+     "FDBK",
+     "PCT",
+     60
+    ]
+   ],
+   "kind": 3,
+   "id": 43,
+   "version": 115018,
+   "size": 836,
+   "ram": 60188,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_comb.tbm",
+   "name": "COMB",
+   "about": "A tuned resonator: turns noise and drums into a note",
+   "test": false,
+   "extra": true,
+   "values": [
+    [
+     "NOTE",
+     "NOTE",
+     48
+    ],
+    [
+     "RING",
+     "PCT",
+     100
+    ],
+    [
+     "BRITE",
+     "PCT",
+     90
+    ]
+   ],
+   "kind": 4,
+   "id": 26,
+   "version": 98506,
+   "size": 708,
+   "ram": 3852,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "digital.tbm",
+   "name": "DIGITAL",
+   "about": "Four-operator FM: electric pianos, bells and basses",
+   "test": false,
+   "kind": 1,
+   "id": 1,
+   "version": 68361,
+   "size": 2616,
+   "ram": 0,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_dimen.tbm",
+   "name": "DIMEN",
+   "about": "The studio rack chorus with four buttons: wide, without a wobble",
+   "test": false,
+   "values": [
+    [
+     "MODE",
+     "INT",
+     40,
+     [
+      "1",
+      "2",
+      "3",
+      "4"
+     ]
+    ],
+    [
+     "WIDTH",
+     "PCT",
+     90
+    ],
+    [
+     "TONE",
+     "PCT",
+     90
+    ]
+   ],
+   "kind": 4,
+   "id": 33,
+   "version": 86846,
+   "size": 832,
+   "ram": 2076,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "drums.tbm",
+   "name": "DRUMS",
+   "about": "A drum machine for pads: twelve kits, 808 to jazz",
+   "test": false,
+   "kind": 1,
+   "id": 23,
+   "version": 66968,
+   "size": 12148,
+   "ram": 1984,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_echo.tbm",
+   "name": "ECHO",
+   "about": "The tape echo with three heads: warm repeats that wobble a little",
+   "test": false,
+   "values": [
+    [
+     "TIME",
+     "INT",
+     80,
+     [
+      "1/16",
+      "1/8T",
+      "1/8",
+      "1/8D",
+      "1/4",
+      "1/4D",
+      "1/2"
+     ]
+    ],
+    [
+     "FDBK",
+     "PCT",
+     60
+    ],
+    [
+     "HEADS",
+     "INT",
+     118,
+     [
+      "1",
+      "2",
+      "3",
+      "1+2",
+      "2+3",
+      "1+3",
+      "ALL"
+     ]
+    ]
+   ],
+   "kind": 3,
+   "id": 38,
+   "version": 128399,
+   "size": 1416,
+   "ram": 64056,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_ensem.tbm",
+   "name": "ENSEM",
+   "about": "The triple chorus of the seventies string machines",
+   "test": false,
+   "values": [
+    [
+     "RATE",
+     "PCT",
+     50
+    ],
+    [
+     "DEPTH",
+     "PCT",
+     70
+    ],
+    [
+     "TONE",
+     "PCT",
+     90
+    ]
+   ],
+   "kind": 4,
+   "id": 32,
+   "version": 130887,
+   "size": 848,
+   "ram": 2072,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "five.tbm",
+   "name": "FIVE",
+   "about": "The five-voice poly of 1978: sync, poly mod, a ladder filter",
+   "test": false,
+   "kind": 1,
+   "id": 29,
+   "version": 101481,
+   "size": 2500,
+   "ram": 288,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_gate.tbm",
+   "name": "GATE",
+   "about": "Chops a held chord into a rhythm, in time",
+   "test": false,
+   "extra": true,
+   "values": [
+    [
+     "PATTRN",
+     "INT",
+     24,
+     [
+      "8TH",
+      "16TH",
+      "OFF8",
+      "TRNC1",
+      "TRNC2",
+      "3-3-2",
+      "CLAVE",
+      "GALOP"
+     ]
+    ],
+    [
+     "LENGTH",
+     "PCT",
+     70
+    ],
+    [
+     "DEPTH",
+     "PCT",
+     127
+    ]
+   ],
+   "kind": 4,
+   "id": 23,
+   "version": 107587,
+   "size": 496,
+   "ram": 4,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_gated.tbm",
+   "name": "GATED",
+   "about": "The big drum room of the eighties, cut off short",
+   "test": false,
+   "values": [
+    [
+     "SIZE",
+     "PCT",
+     80
+    ],
+    [
+     "HOLD",
+     "PCT",
+     50
+    ],
+    [
+     "TONE",
+     "PCT",
+     80
+    ]
+   ],
+   "kind": 3,
+   "id": 42,
+   "version": 86639,
+   "size": 936,
+   "ram": 36896,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "grand.tbm",
+   "name": "GRAND",
+   "about": "A grand piano, an upright, a felt piano, a stage piano",
+   "test": false,
+   "kind": 1,
+   "id": 25,
+   "version": 130839,
+   "size": 5884,
+   "ram": 8320,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_harmo.tbm",
+   "name": "HARMO",
+   "about": "A harmony voice above or below, or a wide detune",
+   "test": false,
+   "extra": true,
+   "values": [
+    [
+     "STEPS",
+     "INT",
+     108,
+     [
+      "-12",
+      "-7",
+      "-5",
+      "DETUN",
+      "+3",
+      "+4",
+      "+5",
+      "+7",
+      "+12",
+      "+19"
+     ]
+    ],
+    [
+     "DETUNE",
+     "PCT",
+     30
+    ],
+    [
+     "TONE",
+     "PCT",
+     100
+    ]
+   ],
+   "kind": 4,
+   "id": 37,
+   "version": 98238,
+   "size": 840,
+   "ram": 3092,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "juno.tbm",
+   "name": "JUNO",
+   "about": "One oscillator, sub and noise, in the manner of the Juno. Its chorus stays in the base",
+   "test": false,
+   "kind": 1,
+   "id": 21,
+   "version": 72072,
+   "size": 2416,
+   "ram": 0,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_laddr.tbm",
+   "name": "LADDR",
+   "about": "The fat four-pole ladder filter, driven, with its own slow sweep",
+   "test": false,
+   "extra": true,
+   "values": [
+    [
+     "CUT",
+     "CUTOFF",
+     80
+    ],
+    [
+     "RES",
+     "PCT",
+     50
+    ],
+    [
+     "SWEEP",
+     "PCT",
+     0
+    ]
+   ],
+   "kind": 2,
+   "id": 25,
+   "version": 68201,
+   "size": 940,
+   "ram": 24,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "linear.tbm",
+   "name": "LINEAR",
+   "about": "A short attack over a plain synth, the sound of 1987",
+   "test": false,
+   "kind": 1,
+   "id": 32,
+   "version": 81091,
+   "size": 3272,
+   "ram": 416,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_lofi.tbm",
+   "name": "LOFI",
+   "about": "An old record: it wobbles, crackles and has lost its top",
+   "test": false,
+   "values": [
+    [
+     "AGE",
+     "PCT",
+     70
+    ],
+    [
+     "WOW",
+     "PCT",
+     40
+    ],
+    [
+     "DUST",
+     "PCT",
+     40
+    ]
+   ],
+   "kind": 4,
+   "id": 45,
+   "version": 116251,
+   "size": 984,
+   "ram": 2096,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "mallet.tbm",
+   "name": "MALLET",
+   "about": "Marimba, xylophone, vibraphone, glockenspiel, celesta, kalimba, music box and bells, struck and simulated",
+   "test": false,
+   "kind": 1,
+   "id": 36,
+   "version": 79816,
+   "size": 5012,
+   "ram": 8356,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "mono1.tbm",
+   "name": "MONO1",
+   "about": "One oscillator, four faders, a filter that whistles",
+   "test": false,
+   "extra": true,
+   "kind": 1,
+   "id": 34,
+   "version": 107769,
+   "size": 1680,
+   "ram": 224,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_muff.tbm",
+   "name": "MUFF",
+   "about": "A big singing fuzz: two clipping stages, the scooped tone",
+   "test": false,
+   "values": [
+    [
+     "SUST",
+     "PCT",
+     70
+    ],
+    [
+     "TONE",
+     "PCT",
+     50
+    ],
+    [
+     "LEVEL",
+     "DB",
+     102
+    ]
+   ],
+   "kind": 2,
+   "id": 16,
+   "version": 155846,
+   "size": 820,
+   "ram": 92,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "obie.tbm",
+   "name": "OBIE",
+   "about": "The big American poly: four saws, a two-pole filter that morphs",
+   "test": false,
+   "kind": 1,
+   "id": 30,
+   "version": 115080,
+   "size": 1900,
+   "ram": 224,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_octav.tbm",
+   "name": "OCTAV",
+   "about": "Octaves below a single line: a bass under everything",
+   "test": false,
+   "values": [
+    [
+     "OCT -1",
+     "PCT",
+     90
+    ],
+    [
+     "OCT -2",
+     "PCT",
+     0
+    ],
+    [
+     "DRY",
+     "PCT",
+     110
+    ]
+   ],
+   "kind": 2,
+   "id": 36,
+   "version": 73277,
+   "size": 620,
+   "ram": 36,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_octfz.tbm",
+   "name": "OCTFZ",
+   "about": "A fuzz with an octave above, in the manner of the late sixties",
+   "test": false,
+   "extra": true,
+   "values": [
+    [
+     "FUZZ",
+     "PCT",
+     60
+    ],
+    [
+     "OCTAVE",
+     "PCT",
+     100
+    ],
+    [
+     "TONE",
+     "PCT",
+     70
+    ]
+   ],
+   "kind": 2,
+   "id": 17,
+   "version": 162544,
+   "size": 708,
+   "ram": 84,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_opto.tbm",
+   "name": "OPTO",
+   "about": "A smooth studio compressor, both sides together",
+   "test": false,
+   "values": [
+    [
+     "PEAK",
+     "PCT",
+     60
+    ],
+    [
+     "GAIN",
+     "PCT",
+     64
+    ],
+    [
+     "SPEED",
+     "INT",
+     50,
+     [
+      "SLOW",
+      "MEDIUM",
+      "FAST"
+     ]
+    ]
+   ],
+   "kind": 4,
+   "id": 20,
+   "version": 109146,
+   "size": 600,
+   "ram": 12,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_ott.tbm",
+   "name": "OTT",
+   "about": "Three bands squeezed up and down: loud, bright and close",
+   "test": false,
+   "extra": true,
+   "values": [
+    [
+     "DEPTH",
+     "PCT",
+     70
+    ],
+    [
+     "TIME",
+     "INT",
+     60,
+     [
+      "FAST",
+      "MEDIUM",
+      "SLOW",
+      "LONG"
+     ]
+    ],
+    [
+     "BRITE",
+     "PCT",
+     64
+    ]
+   ],
+   "kind": 4,
+   "id": 21,
+   "version": 118991,
+   "size": 1336,
+   "ram": 56,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_pan.tbm",
+   "name": "PAN",
+   "about": "Moves the sound from side to side, as the stage pianos do",
+   "test": false,
+   "values": [
+    [
+     "RATE",
+     "LFOHZ",
+     74
+    ],
+    [
+     "DEPTH",
+     "PCT",
+     80
+    ],
+    [
+     "SHAPE",
+     "PCT",
+     0
+    ]
+   ],
+   "kind": 4,
+   "id": 30,
+   "version": 94887,
+   "size": 500,
+   "ram": 12,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "phase.tbm",
+   "name": "PHASE",
+   "about": "Phase distortion in the manner of the Casio CZ",
+   "test": false,
+   "extra": true,
+   "kind": 1,
+   "id": 2,
+   "version": 115057,
+   "size": 2180,
+   "ram": 0,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "phat.tbm",
+   "name": "PHAT",
+   "about": "Basses with punch: 808, saws, reese, picked, FM, a drive and a clean sub",
+   "test": false,
+   "kind": 1,
+   "id": 24,
+   "version": 68122,
+   "size": 5404,
+   "ram": 1696,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "phys.tbm",
+   "name": "PHYS",
+   "about": "Plucked strings, bells, bars and drums, modelled",
+   "test": false,
+   "extra": true,
+   "kind": 1,
+   "id": 10,
+   "version": 67409,
+   "size": 10492,
+   "ram": 8596,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "pipes.tbm",
+   "name": "PIPES",
+   "about": "A church organ with its stops",
+   "test": false,
+   "kind": 1,
+   "id": 35,
+   "version": 93871,
+   "size": 2552,
+   "ram": 7380,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_pultc.tbm",
+   "name": "PULTC",
+   "about": "A tube equalizer that makes the bass big without mud",
+   "test": false,
+   "extra": true,
+   "values": [
+    [
+     "LOW",
+     "PCT",
+     60
+    ],
+    [
+     "HIGH",
+     "PCT",
+     30
+    ],
+    [
+     "WARM",
+     "PCT",
+     20
+    ]
+   ],
+   "kind": 2,
+   "id": 27,
+   "version": 106069,
+   "size": 740,
+   "ram": 20,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_pump.tbm",
+   "name": "PUMP",
+   "about": "Ducks the sound on every beat, as if a kick drum pushed it away",
+   "test": false,
+   "values": [
+    [
+     "DEPTH",
+     "PCT",
+     90
+    ],
+    [
+     "RATE",
+     "INT",
+     40,
+     [
+      "1/2",
+      "1/4",
+      "1/8",
+      "1/16"
+     ]
+    ],
+    [
+     "LENGTH",
+     "PCT",
+     80
+    ]
+   ],
+   "kind": 4,
+   "id": 22,
+   "version": 107151,
+   "size": 476,
+   "ram": 4,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_rat.tbm",
+   "name": "RAT",
+   "about": "A hard distortion pedal with its backwards FILTER knob",
+   "test": false,
+   "values": [
+    [
+     "DIST",
+     "PCT",
+     60
+    ],
+    [
+     "FILTER",
+     "PCT",
+     50
+    ],
+    [
+     "LEVEL",
+     "DB",
+     88
+    ]
+   ],
+   "kind": 2,
+   "id": 15,
+   "version": 190031,
+   "size": 716,
+   "ram": 84,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_reel.tbm",
+   "name": "REEL",
+   "about": "A tape machine: warm saturation, the bump in the bass, soft treble",
+   "test": false,
+   "values": [
+    [
+     "DRIVE",
+     "PCT",
+     50
+    ],
+    [
+     "BUMP",
+     "PCT",
+     40
+    ],
+    [
+     "AGE",
+     "PCT",
+     20
+    ]
+   ],
+   "kind": 2,
+   "id": 19,
+   "version": 74525,
+   "size": 892,
+   "ram": 32,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_revrs.tbm",
+   "name": "REVRS",
+   "about": "Plays what you just played backwards, swelling in",
+   "test": false,
+   "extra": true,
+   "values": [
+    [
+     "TIME",
+     "INT",
+     50,
+     [
+      "1/8",
+      "1/4",
+      "1/4D",
+      "1/2"
+     ]
+    ],
+    [
+     "FDBK",
+     "PCT",
+     30
+    ],
+    [
+     "TONE",
+     "PCT",
+     80
+    ]
+   ],
+   "kind": 3,
+   "id": 40,
+   "version": 80082,
+   "size": 864,
+   "ram": 64040,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_ring.tbm",
+   "name": "RING",
+   "about": "A ring modulator with a tone control",
+   "test": false,
+   "extra": true,
+   "values": [
+    [
+     "PITCH",
+     "NOTE",
+     60
+    ],
+    [
+     "DEPTH",
+     "PCT",
+     127
+    ],
+    [
+     "TONE",
+     "PCT",
+     127
+    ]
+   ],
+   "kind": 2,
+   "id": 12,
+   "version": 97745,
+   "size": 440,
+   "ram": 8,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_rotor.tbm",
+   "name": "ROTOR",
+   "about": "A rotating organ speaker that speeds up and slows down",
+   "test": false,
+   "values": [
+    [
+     "SPEED",
+     "INT",
+     60,
+     [
+      "STOP",
+      "SLOW",
+      "FAST"
+     ]
+    ],
+    [
+     "DRIVE",
+     "PCT",
+     20
+    ],
+    [
+     "MIC",
+     "PCT",
+     70
+    ]
+   ],
+   "kind": 4,
+   "id": 31,
+   "version": 92270,
+   "size": 1512,
+   "ram": 296,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_shift.tbm",
+   "name": "SHIFT",
+   "about": "A frequency shifter: slow phasing without end, or metal",
+   "test": false,
+   "extra": true,
+   "values": [
+    [
+     "SHIFT",
+     "PCT",
+     70
+    ],
+    [
+     "FDBK",
+     "PCT",
+     30
+    ],
+    [
+     "SPREAD",
+     "PCT",
+     127
+    ]
+   ],
+   "kind": 4,
+   "id": 35,
+   "version": 66404,
+   "size": 740,
+   "ram": 140,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_sprng.tbm",
+   "name": "SPRNG",
+   "about": "The spring reverb of a guitar amplifier: it drips",
+   "test": false,
+   "values": [
+    [
+     "DECAY",
+     "PCT",
+     80
+    ],
+    [
+     "TONE",
+     "PCT",
+     60
+    ],
+    [
+     "DRIP",
+     "PCT",
+     80
+    ]
+   ],
+   "kind": 3,
+   "id": 41,
+   "version": 85232,
+   "size": 856,
+   "ram": 16608,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "strings.tbm",
+   "name": "STRINGS",
+   "about": "A string machine of the 1970s with its ensemble",
+   "test": false,
+   "kind": 1,
+   "id": 15,
+   "version": 102444,
+   "size": 2468,
+   "ram": 8,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_stutr.tbm",
+   "name": "STUTR",
+   "about": "Repeats a slice of the bar, in time: fills without hands",
+   "test": false,
+   "extra": true,
+   "values": [
+    [
+     "RATE",
+     "INT",
+     60,
+     [
+      "1/4",
+      "1/8",
+      "1/16",
+      "1/32",
+      "1/64"
+     ]
+    ],
+    [
+     "AMOUNT",
+     "PCT",
+     32
+    ],
+    [
+     "FADE",
+     "PCT",
+     0
+    ]
+   ],
+   "kind": 4,
+   "id": 44,
+   "version": 124082,
+   "size": 940,
+   "ram": 64032,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "super.tbm",
+   "name": "SUPER",
+   "about": "Seven saws at once",
+   "test": false,
+   "kind": 1,
+   "id": 33,
+   "version": 82337,
+   "size": 2340,
+   "ram": 480,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "tapes.tbm",
+   "name": "TAPES",
+   "about": "The tape keyboard: strings, flute, choir, cello, brass",
+   "test": false,
+   "kind": 1,
+   "id": 28,
+   "version": 123970,
+   "size": 3244,
+   "ram": 7700,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "tines.tbm",
+   "name": "TINES",
+   "about": "Electric pianos with tines or reeds, from pure to barking",
+   "test": false,
+   "kind": 1,
+   "id": 26,
+   "version": 89145,
+   "size": 4268,
+   "ram": 8420,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_trem.tbm",
+   "name": "TREM",
+   "about": "The tremolo of an old amplifier, from soft to chopping",
+   "test": false,
+   "values": [
+    [
+     "RATE",
+     "LFOHZ",
+     80
+    ],
+    [
+     "DEPTH",
+     "PCT",
+     70
+    ],
+    [
+     "SHAPE",
+     "PCT",
+     0
+    ]
+   ],
+   "kind": 4,
+   "id": 29,
+   "version": 109132,
+   "size": 504,
+   "ram": 8,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "trio.tbm",
+   "name": "TRIO",
+   "about": "Three oscillators with sync and ring modulation, for fat basses and leads",
+   "test": false,
+   "kind": 1,
+   "id": 6,
+   "version": 67778,
+   "size": 4200,
+   "ram": 0,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_tubes.tbm",
+   "name": "TUBES",
+   "about": "A green overdrive pedal: soft clipping of the middle, the bass kept clean",
+   "test": false,
+   "values": [
+    [
+     "DRIVE",
+     "PCT",
+     60
+    ],
+    [
+     "TONE",
+     "PCT",
+     70
+    ],
+    [
+     "LEVEL",
+     "DB",
+     104
+    ]
+   ],
+   "kind": 2,
+   "id": 14,
+   "version": 178350,
+   "size": 720,
+   "ram": 84,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_valve.tbm",
+   "name": "VALVE",
+   "about": "A tube preamp: warm, then crunchy. The harder you play, the more it growls",
+   "test": false,
+   "values": [
+    [
+     "GAIN",
+     "PCT",
+     64
+    ],
+    [
+     "BIAS",
+     "PCT",
+     50
+    ],
+    [
+     "TONE",
+     "PCT",
+     80
+    ]
+   ],
+   "kind": 2,
+   "id": 47,
+   "version": 118428,
+   "size": 1020,
+   "ram": 96,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_vibe.tbm",
+   "name": "VIBE",
+   "about": "The throbbing phase pedal of the late sixties",
+   "test": false,
+   "values": [
+    [
+     "SPEED",
+     "LFOHZ",
+     70
+    ],
+    [
+     "DEPTH",
+     "PCT",
+     100
+    ],
+    [
+     "FDBK",
+     "PCT",
+     20
+    ]
+   ],
+   "kind": 2,
+   "id": 34,
+   "version": 91842,
+   "size": 624,
+   "ram": 44,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "formant.tbm",
+   "name": "VOICE",
+   "about": "A singing voice from five vowels, with breath, buzz and a talking glide",
+   "test": false,
+   "kind": 1,
+   "id": 5,
+   "version": 130580,
+   "size": 3468,
+   "ram": 4,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_vowel.tbm",
+   "name": "VOWEL",
+   "about": "A talking filter, from A over E, I and O to U",
+   "test": false,
+   "extra": true,
+   "values": [
+    [
+     "VOWEL",
+     "PCT",
+     0
+    ],
+    [
+     "SIZE",
+     "PCT",
+     64
+    ],
+    [
+     "SHARP",
+     "PCT",
+     80
+    ]
+   ],
+   "kind": 2,
+   "id": 13,
+   "version": 78828,
+   "size": 736,
+   "ram": 32,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_wah.tbm",
+   "name": "WAH",
+   "about": "A wah that follows how hard you play",
+   "test": false,
+   "values": [
+    [
+     "SENS",
+     "PCT",
+     80
+    ],
+    [
+     "BASE",
+     "PCT",
+     32
+    ],
+    [
+     "RES",
+     "PCT",
+     90
+    ]
+   ],
+   "kind": 2,
+   "id": 24,
+   "version": 87560,
+   "size": 588,
+   "ram": 16,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "drawbar.tbm",
+   "name": "WHEEL",
+   "about": "A tonewheel organ with nine drawbars, percussion, key click and a rotary speaker",
+   "test": false,
+   "kind": 1,
+   "id": 7,
+   "version": 102092,
+   "size": 4428,
+   "ram": 940,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  },
+  {
+   "file": "fx_wide.tbm",
+   "name": "WIDE",
+   "about": "Spreads the sound wide, the bass kept in the middle",
+   "test": false,
+   "values": [
+    [
+     "WIDTH",
+     "PCT",
+     70
+    ],
+    [
+     "BASS",
+     "PCT",
+     40
+    ],
+    [
+     "TONE",
+     "PCT",
+     110
+    ]
+   ],
+   "kind": 4,
+   "id": 46,
+   "version": 90646,
+   "size": 608,
+   "ram": 360,
+   "abi": 0,
+   "layout": 3009241185,
+   "need": 128
+  }
+ ]
+}
