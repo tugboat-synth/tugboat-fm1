@@ -7,10 +7,7 @@ description: USB, audio and the MIDI jacks.
 
 One cable carries power, MIDI and sound. The FM-1 shows up as a MIDI device and as a sound input. You need no driver.
 
-**Record it:** choose the FM-1 as the input in your music program. **GLO**, page **USB+CPU**, **USB AUDIO**:
-
-- **MASTER** follows the volume knob.
-- **FULL** is always at full level, whatever the knob says.
+**Record it:** choose the FM-1 as the input in your music program. It is always at full level, whatever the volume knob says.
 
 ## Follow a tempo
 

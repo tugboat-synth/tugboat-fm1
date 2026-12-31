@@ -141,7 +141,9 @@ static void lights_from_word(uint32_t w)
     lights_notes = (uint8_t)((w >> 8) & 1u);
     rec_tempo = TUGBOAT_SYNTH ? 0u : (uint8_t)((w >> 9) & 1u);   /* the REC screen: MODE, START (seq.c); the looper has */
     rec_count = TUGBOAT_SYNTH ? 0u : (uint8_t)((w >> 10) & 1u);  /* neither: one saved before 26.1 would stay for good */
+#if !TUGBOAT_SYNTH
     usb_full = (uint8_t)((w >> 11) & 1u);       /* menu USB AUDIO (fx.c) */
+#endif
     lights_sync = (uint8_t)(((w >> 12) & 3u) % 3u);
     lights_mout = (uint8_t)((w >> 14) & 1u);    /* GLO > MIDI 2 > NOTES (seq.c) */
     lights_min = (uint8_t)((w >> 15) & 1u);     /* GLO > TEMPO > MIDI (seq.c) */

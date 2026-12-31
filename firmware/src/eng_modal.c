@@ -89,6 +89,9 @@ static __attribute__((unused)) void md_ring(md_voice *s, uint32_t inc, int32_t d
         s->m[n].x = x, s->m[n].v = md_q(a, (int32_t)(((uint64_t)inc * 1686629713u) >> 32), 28);
 }
 static __attribute__((unused)) void md_hit(md_voice *s, int32_t v) { s->hv = s->v0 = v, s->h = 0, s->hit = v > 0; }
+/* .. once it is well away: a string that swings back often finds it again, and then the note is quieter. Let go at the first gap,
+ * a key was 6 to 8 dB louder now and then */
+#define MD_AWAY(s) ((s)->v0 * 2)
 #ifndef MOD_SHARED
 /* the hammer lets go: from here a mode is as loud as its x */
 static void md_free(md_voice *s)
@@ -171,7 +174,7 @@ static void md_run(md_voice *s, int32_t *y, uint32_t n, int32_t bend)
         int64_t o = 0;
         if (xi > 1024)
             f = md_force((uint32_t)xi, s->p, s->c);
-        else if (s->hv < 0) {
+        else if (s->hv < 0 && xi < -MD_AWAY(s)) {
             md_free(s);
             break;
         }

@@ -358,7 +358,7 @@ static void trio_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 
 static const preset_t TRIO_PRESETS[] = {
     /* name, {WAVE, INT2, INT3, DTN, MODE, CUT, RES, PW}, {A D S R}, fenv, mono. INT2 / INT3: one-finger chords */
-    {"OCTAVE BASS", {0, 0, -12, 9, 0, 72, 45, 64}, {0, 64, 80, 25}, 40, 1, FX(22, 0, 0, 6), XP(P_TRANS + 1, -24)},
+    {"OCTAVE BASS", {0, 0, -12, 9, 0, 72, 45, 64}, {0, 64, 80, 25}, 40, 1, FX(22, 12, 0, 8), XP(P_TRANS + 1, -24)},
     /* rave: a bright minor stab, the filter snapping shut */
     {"RAVE STAB", {0, 3, 7, 14, 0, 98, 30, 64}, {0, 66, 30, 34}, 40, 0, FX(16, 20, 24, 30)},
     /* dub techno: a dark minor 7th chord into the delay */
@@ -368,9 +368,9 @@ static const preset_t TRIO_PRESETS[] = {
     /* Tugboat 0.3 */
     {"SID LEAD", {10, 12, 0, 0, 0, 85, 30, 50}, {2, 70, 110, 40}, 10, 1, FX(0, 10, 28, 24), XP(P_GLIDE + 1, 30, P_MWDST + 1, MD_VIB)},
     /* 26.1: 90s house: a triangle and one 19 semitones above, short; a trance pizzicato; a 2004 club lead that falls into each note */
-    {"ORGAN BASS", {4, 19, 0, 0, 0, 92, 0, 64}, {0, 68, 56, 14}, 24, 1, FX(0, 0, 0, 6), XP(P_TRANS + 1, -12)},
-    {"PIZZICATO", {0, 0, 12, 9, 0, 56, 24, 64}, {0, 58, 0, 34}, 52, 0, FX(0, 0, 40, 50)},
-    {"CLUB LEAD", {6, 0, 12, 0, 0, 104, 16, 50}, {0, 70, 118, 18}, 0, 1, FX(0, 0, 14, 10), XP(P_ED_PIT + 1, 6, P_LRATE + 1, 60, P_LD_PIT + 1, 1)},
+    {"ORGAN BASS", {4, 19, 0, 0, 0, 92, 0, 64}, {0, 68, 56, 14}, 24, 1, FX(0, 12, 0, 8), XP(P_TRANS + 1, -12)},
+    {"PIZZICATO", {0, 0, 12, 9, 0, 56, 24, 64}, {0, 64, 0, 40}, 52, 0, FX(0, 0, 40, 50)},
+    {"CLUB LEAD", {6, 0, 12, 9, 0, 104, 16, 50}, {0, 70, 118, 18}, 0, 1, FX(0, 20, 18, 24), XP(P_ED_PIT + 1, 6, P_LRATE + 1, 60, P_LD_PIT + 1, 1)},
 #endif
 };
 

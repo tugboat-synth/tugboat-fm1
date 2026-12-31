@@ -175,10 +175,12 @@ static void phys_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t strc = p[P_E1] * 516, brit = clamp(p[P_E2] * 516 + m->cutoff * 2, 0, 65536);   /* Q16 0..1 */
     int32_t damp = p[P_E3] * 516, pos = p[P_E4], exc = p[P_E7] * 258;   /* exc Q15 */
     int32_t bow = p[P_E6] * 206;                         /* BOW: Dust at up to 0.4 (DaisySP's sustain: 1) */
-    int32_t acc = clamp(p[P_E5] * v->vel * 4, 0, 65536);   /* ACC at full velocity, Q16 */
+    int32_t acc = clamp(p[P_E5] * (md == PM_MODAL && bow ? (v->vel >> 1) + 56 : v->vel) * 4, 0, 65536);   /* ACC at full velocity, Q16 */
     int32_t g = PHYS_GAIN[md];
     if (!S)
         return;
+    if (md == PM_MODAL)                                  /* (bowed low notes were 25 dB softer than high ones) */
+        bow = px_m(bow, (int32_t)px_exp2((84 - (int32_t)v->note) * 2700), 16);
     if (n > CTL)
         n = CTL;
     if (S->model != md)                                  /* MODEL changed under a sounding note */
@@ -235,16 +237,16 @@ static const preset_t PHYS_PRESETS[] = {
     {"HARP", {PM_SYMP, 8, 62, 74, 60, 90, 0, 0}, {0, 100, 127, 80}, 0, 0, FX(0, 20, 20, 60)},
     /* SLOOP 2.5: more models. STRNG: {MODEL, STRC, BRIT, DAMP, POS, ACC, BOW, EXC} */
     {"KOTO", {PM_STRING, 20, 70, 82, 15, 96, 0, 4}, {0, 100, 127, 60}, 0, 0, FX(0, 10, 25, 45)},
-    {"SOLO CELLO", {PM_MODAL, 34, 60, 110, 12, 70, 90, 0}, {60, 90, 127, 70}, 0, 0, FX(0, 20, 10, 55)},
+    {"SOLO CELLO", {PM_MODAL, 34, 60, 110, 12, 70, 90, 0}, {48, 90, 127, 70}, 0, 0, FX(0, 20, 10, 55), XP(XP_KEY(MT_AMP, -30))},
     /* SYMP: {MODEL, CHRD, BRIT, DAMP, SYMP, ACC, BUZZ, EXC} */
     /* MODAL: chimes, bells, bars, a glass bowl, a pan, a block */
-    {"GLASS BOWL", {PM_MODAL, 98, 90, 120, 6, 60, 70, 0}, {70, 90, 127, 100}, 0, 0, FX(0, 30, 20, 75)},
-    {"STEEL PAN", {PM_MODAL, 36, 80, 90, 30, 100, 0, 20}, {0, 100, 127, 60}, 0, 0, FX(0, 10, 20, 35)},
+    {"GLASS BOWL", {PM_MODAL, 98, 90, 120, 6, 60, 70, 0}, {60, 90, 127, 100}, 0, 0, FX(0, 30, 20, 75)},
+    {"STEEL PAN", {PM_MODAL, 36, 80, 90, 30, 100, 0, 20}, {0, 100, 127, 60}, 0, 0, FX(0, 10, 20, 35), XP(XP_KEY(MT_AMP, 50))},
     /* MEMB: {MODEL, HARM, BRIT, DAMP, POS, ACC, BEND, EXC} */
     {"TIMPANI", {PM_MEMB, 10, 50, 100, 20, 110, 6, 10}, {0, 100, 127, 90}, 0, 0, FX(0, 0, 0, 50), XP(P_TRANS + 1, -12)},
 #if TUGBOAT_SYNTH
     /* Tugboat 0.3 */
-    {"SOLO VIOLIN", {0, 52, 56, 112, 14, 64, 84, 0}, {40, 90, 127, 70}, 0, 0, FX(0, 20, 10, 50)},
+    {"SOLO VIOLIN", {0, 52, 56, 112, 14, 64, 84, 0}, {30, 90, 127, 70}, 0, 0, FX(0, 20, 10, 50), XP(XP_KEY(MT_AMP, -30))},
 #endif
 };
 

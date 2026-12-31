@@ -158,7 +158,7 @@ static void t_acid(void)
         check(w, rb1 > rb0 * 1.1);
     }
     {   /* a slide: legato, the pitch glides, the envelope goes on (no new attack of brightness) */
-        double f0, f1, bb0, bb1;
+        double f0, f1, bb0, bb1, bb2;
         setup(ENGI_ACID, 0);
         trk[0].p[P_VOICE] = V_LEGATO, trk[0].p[P_GLMODE] = 1, trk[0].p[P_GLIDE] = 50;
         trk[0].p[P_E1] = 40, trk[0].p[P_E3] = 90, trk[0].p[P_E4] = 50, trk[0].p[P_E5] = 0;
@@ -166,7 +166,9 @@ static void t_acid(void)
         render(100, 0);
         bb0 = bright(80 * CTL, 100 * CTL);
         f0 = freq(60 * CTL, 100 * CTL);
-        trk_note_on(&trk[0], 52, 100);              /* held over: a slide */
+        trk[0].slide_glide = 1;                      /* the sequencer's SLIDE */
+        trk_note_on(&trk[0], 52, 100);
+        trk[0].slide_glide = 0;
         trk_note_off(&trk[0], 45);
         render(100, 0);
         bb1 = bright(2 * CTL, 20 * CTL);
@@ -174,6 +176,17 @@ static void t_acid(void)
         trk_note_off(&trk[0], 52);
         snprintf(w, sizeof w, "ACID: a slide reaches the next note (%.0f -> %.0f Hz) without a new filter attack (%.3f -> %.3f)", f0, f1, bb0, bb1);
         check(w, fabs(f1 / nf(52) - 1) < 0.03 && bb1 < bb0 * 1.25);
+        setup(ENGI_ACID, 0);                         /* a key over a held one: it glides, and the filter opens again (26.1) */
+        trk[0].p[P_VOICE] = V_LEGATO, trk[0].p[P_GLMODE] = 1, trk[0].p[P_GLIDE] = 50;
+        trk[0].p[P_E1] = 40, trk[0].p[P_E3] = 90, trk[0].p[P_E4] = 50, trk[0].p[P_E5] = 0;
+        trk_note_on(&trk[0], 45, 100);
+        render(100, 0);
+        trk_note_on(&trk[0], 52, 100);
+        render(100, 0);
+        bb2 = bright(2 * CTL, 20 * CTL);
+        trk_note_off(&trk[0], 45), trk_note_off(&trk[0], 52);
+        snprintf(w, sizeof w, "ACID: a key over a held one opens the filter again (%.3f, a slide %.3f)", bb2, bb1);
+        check(w, bb2 > bb1 * 1.3);
     }
 }
 

@@ -31,6 +31,10 @@ enum { X_LYMODE, X_LYSOUND, X_LYSPLIT, X_LYLEVEL, X_LYOCT, X_LYPAN, X_LYFILT, X_
        X_PDON, X_PDKIT, X_PDCH, X_PDLEV,               /* 26.1: the pads (core.h PADS) */
        X_GMIDI, X_GTUNE,                               /* 26.1: MIDI OUT takes the loop too; the fine tuning (song.g's own) */
        X_ELEV, X_EPAN,                                 /* 26.1: the sound's LEVEL and PAN, beside its synth */
+       X_LPSND,                                        /* 26.1: the loop keeps its sound, or plays the new one (looper.c lp_follow) */
+       X_LPSYN,                                        /* .. the synth of its track chosen, or the keys' */
+       X_LPMUTE, X_LPSOLO, X_LPPIT,                    /* 26.1: SEQ > TRACK */
+       X_LPAT, X_LPBPM, X_LPCLK, X_LPCNT,              /* .. SEQ > TIME: the place, the tempo, the click, a bar of it before a take */
        X_COUNT };
 static void mseq_fill(struct track *t, uint32_t l, uint32_t f);
 static const char *const N_QFILL[] = {"--", "RAMP+", "RAMP-", "TRI", "SINE", "SQR", "RND", "FLAT", "INVRT", "SHIFT"};
@@ -54,14 +58,20 @@ static const char *const N_MBEND[26] = {"AUTO", "1", "2", "3", "4", "5", "6", "7
 static const char *const N_MLOOP[] = {"KEYS", "+LOOP"};   /* (the arp too) */
 static const char *const N_MCCO[] = {"OFF", "CC"};   /* (5 characters a value: "IN+OUT" did not fit) */
 static const char *const N_MBRTH[] = {"OFF", "VOL", "V+AT"};
-_Static_assert(X_MIN == 50 && X_MOUT == 51 && X_MBEND == 52 && X_MCCO == 55 && X_MBRTH == 56 && X_ENG == 57 && X_LPLEV == 58 && X_LPQNT == 59 && X_PDLEV == 63 && X_GMIDI == 64 && X_GTUNE == 65 && X_ELEV == 66 && X_EPAN == 67,
+_Static_assert(X_MIN == 50 && X_MOUT == 51 && X_MBEND == 52 && X_MCCO == 55 && X_MBRTH == 56 && X_ENG == 57 && X_LPLEV == 58 && X_LPQNT == 59 && X_PDLEV == 63 && X_GMIDI == 64 && X_GTUNE == 65 && X_ELEV == 66 && X_EPAN == 67 && X_LPSND == 68 && X_LPSYN == 69 && X_LPMUTE == 70 && X_LPAT == 73 && X_LPCNT == 76,
                "params.c PAGES: MIDI's ids, ENGINE's");
 static const char *const N_LPQ[] = {"OFF", "1/8", "8T", "1/16", "16T", "1/32"};   /* (looper.c LP_Q) */
+static const char *const N_LPSND[] = {"KEEP", "NEW"};
 static param_desc_t xd_sound = {"SOUND", F_INT, 0, 0, 0, 0, 0};   /* (its range: the list's length, syn_desc) */
 static const param_desc_t XD[X_COUNT] = {
     [X_LYMODE] = PE("MODE", N_LYMODE, LY_OFF),
     [X_LPLEV] = PD("LEVEL", F_PCT, 0, 127, 127),
     [X_LPQNT] = PE("QUANT", N_LPQ, 0),
+    [X_LPSND] = PE("SOUND", N_LPSND, 0),
+    [X_LPMUTE] = PE("MUTE", N_ONOFF, 0),
+    [X_LPSOLO] = PE("SOLO", N_ONOFF, 0),
+    [X_LPPIT] = PD("PITCH", F_INT, -24, 24, 0),
+    [X_LPCNT] = PE("COUNT", N_ONOFF, 0),
     [X_PDON] = PE("PADS", N_ONOFF, 1),
     [X_PDCH] = PD("CH", F_INT, 1, 16, 10),
     [X_PDLEV] = PD("LEVEL", F_DB, 0, 127, 104),
@@ -591,6 +601,200 @@ UI_SMALL static void layer_load(uint32_t n)
     apply_preset_to(t, k);
     ui.force = 1;
 }
+/* 26.1: what the loop holds keeps the sound it was recorded with. Three parts can be lent to it: trk[1] while the player uses no
+ * layer (LY_LOOP), trk[3], which is the loop's alone, and last trk[2] while no pads are played (PD_LOOP; its drums come back when the loop needs it no more: loop_tidy) */
+static struct { uint8_t ok; int16_t lev, pan, flt; } pads_mix;   /* the pads' mix meanwhile */
+UI_SMALL static int loop_uses(uint32_t k)                      /* notes of part k in the loop (the undone tracks' too) */
+{
+    uint32_t i;
+    for (i = 0; i < lp_cnt; i++)
+        if (lp_part(&lp_ev[i]) == k)
+            return 1;
+    return 0;
+}
+static int loop_lent(uint32_t k) { return k == 3u ? NPART > 3 : k == 1u ? trk[1].p[P_LYMODE] == LY_LOOP : k == 2u && PADS->p[P_PDMODE] == PD_LOOP; }
+UI_SMALL static uint32_t loop_room(void)                       /* a part for one more sound, 0: none */
+{
+    if ((trk[1].p[P_LYMODE] == LY_OFF || trk[1].p[P_LYMODE] == LY_LOOP) && !loop_uses(1))
+        return 1;
+    if (NPART > 3 && !loop_uses(3))
+        return 3;
+    return !loop_uses(2) && (loop_lent(2) || !pads_used) ? 2u : 0u;
+}
+UI_SMALL static int loop_same(const track_t *a, uint32_t k)     /* part k is the sound of a */
+{
+    const track_t *b = &trk[k];
+    uint32_t i, f = (uint32_t)(a - trk);
+    if (a->eng_req != b->eng_req || memcmp(a->ms, b->ms, sizeof a->ms))
+        return 0;
+    for (i = 0; i < P_COUNT; i++)
+        if ((i >= P_E0 || !param_kept(i) || i == P_LEVEL || i == P_PAN || i == P_TFLT) && a->p[i] != b->p[i])
+            return 0;
+    return (a->eng_req != ENGI_HYBRID || !memcmp(&hy_cur[f], &hy_cur[k], sizeof hy_cur[0])) &&
+           (a->eng_req != ENGI_FMX || !memcmp(&fmx_cur[f], &fmx_cur[k], sizeof fmx_cur[0]));
+}
+UI_SMALL static void loop_lend(uint32_t f, uint32_t k)          /* part k gets the sound of part f, edits and all */
+{
+    track_t *a = &trk[f], *b = &trk[k];
+    syn_snap_t s;
+    uint32_t i;
+    snap_take(&s, a);
+    part_let_go(k);
+    fm1_irq_off();
+    if (k == 2u && b->p[P_PDMODE] != PD_LOOP) {
+        pads_mix.ok = 1, pads_mix.lev = b->p[P_LEVEL], pads_mix.pan = b->p[P_PAN], pads_mix.flt = b->p[P_TFLT];
+        b->p[P_SDIV] = b->p[P_PDMODE] == PD_OFF ? PD_OFF : PD_ON;   /* (what it goes back to: loop_tidy) */
+        b->p[P_SLEN] = (int16_t)(b->preset < 63u ? b->preset + 1 : 1);
+    }
+    b->eng_req = s.eng;
+    for (i = 0; i < P_COUNT; i++)
+        if (i >= P_E0 || !param_kept(i) || i == P_LEVEL || i == P_PAN || i == P_TFLT)
+            b->p[i] = s.p[i];
+    if (k < 3u)
+        b->p[k == 1u ? P_LYMODE : P_PDMODE] = k == 1u ? LY_LOOP : PD_LOOP;
+    b->preset = s.preset;
+    b->user = s.user;
+    memcpy(b->ms, s.ms, sizeof b->ms);
+    hy_in[k] = hy_cur[f];                             /* HYBRID, FMX: the patch with its edits */
+    hy_gen[k]++;
+    fmx_cur[k] = fmx_cur[f];
+    fmx_slot_seen[k] = fmx_slot_seen[f];
+    fmx_reload &= (uint8_t)~(1u << k);
+    fmx_dirty[k] = 1;
+    fm1_irq_on();
+    fm6_track_loaded(b);
+}
+/* the notes of part f go to part k: of track l, or (l = LP_LAYERS) of every one */
+UI_SMALL static void loop_move(uint32_t f, uint32_t k, uint32_t l)
+{
+    uint32_t i, j;
+    int ring = trk[k].p[P_SUS] > 0;                   /* what the loop holds now goes on, where a new start is not heard as a hit */
+    fm1_irq_off();
+    for (i = 0; i < LP_ACT; i++) {
+        uint32_t n = lp_act[i].note, vel = 0;
+        lp_ev_t e = {0};
+        if (!lp_act[i].on || (n >> 7 & 3u) != f || (l < LP_LAYERS && lp_act[i].lay != l))
+            continue;
+        for (j = 0; j < lp_cnt; j++)
+            if (lp_ev[j].lay == lp_act[i].lay && lp_key(&lp_ev[j]) == n)
+                vel = lp_ev[j].vel;
+        lp_off(&trk[0], i);
+        e.note = (uint8_t)n;
+        lp_to(&e, k);
+        if (!ring || !vel || lp_has(lp_key(&e)))
+            continue;
+        lp_act[i].note = (uint16_t)lp_key(&e);
+        lp_act[i].on = 1;
+        lay_tag = (uint8_t)(lp_act[i].lay + 1u);
+        trk_note_on1(&trk[k], n & 127u, vel);
+        lay_tag = 0;
+    }
+    for (i = 0; i < lp_cnt; i++)                      /* (the undone tracks' too: redo) */
+        if (lp_part(&lp_ev[i]) == f && (l == LP_LAYERS || lp_ev[i].lay == l)) {
+            if (lp_ev[i].d == LP_OPEN)                /* (a key still down: its note ends here) */
+                lp_end(&lp_ev[i], ft_on ? ft_t : lp_clock());
+            lp_to(&lp_ev[i], k);
+        }
+    fm1_irq_on();
+}
+/* called before the instrument gets another sound: the one it has, edits and all, goes to a part of the loop's, and the loop's notes
+ * with it. With every part taken they go on with the new sound. Nothing happens while the player uses the layer (LAYER,
+ * SPLIT, MULTI) or SOUND is NEW */
+UI_SMALL static void loop_keep(void)
+{
+    static uint8_t told;
+    uint32_t k;
+    if (lp_follow || !loop_uses(0) || (trk[1].p[P_LYMODE] != LY_OFF && trk[1].p[P_LYMODE] != LY_LOOP))
+        return;
+    for (k = 1; k < NPART && !(loop_lent(k) && loop_uses(k) && loop_same(&trk[0], k)); k++)
+        ;                                             /* (the same sound again: with the tracks that have it) */
+    if (k == NPART) {
+        k = loop_room();
+        if (!k) {
+            if (!told)
+                ui_message("LOOP: NO SYNTH LEFT");
+            told = 1;
+            return;
+        }
+        loop_lend(0, k);
+    }
+    told = 0;
+    loop_move(0, k, LP_LAYERS);
+}
+/* the pads' part back to its drums when the loop holds nothing for it (once a frame) */
+UI_SMALL static void loop_tidy(void)
+{
+    int16_t kit, was;
+    if (!loop_lent(2) || loop_uses(2))
+        return;
+    kit = PADS->p[P_SLEN], was = PADS->p[P_SDIV];
+    part_let_go(2);
+    if (!mod_missing(ENGI_DRUMS)) {
+        set_engine_of(PADS, ENGI_DRUMS);
+        apply_preset_to(PADS, (uint32_t)clamp(kit - 1, 0, 63));
+    }
+    PADS->p[P_LEVEL] = pads_mix.ok ? pads_mix.lev : TP[P_LEVEL].def;
+    PADS->p[P_PAN] = pads_mix.ok ? pads_mix.pan : 0;
+    PADS->p[P_TFLT] = pads_mix.ok ? pads_mix.flt : 0;
+    pads_mix.ok = 0;
+    PADS->p[P_PDMODE] = mod_missing(ENGI_DRUMS) ? PD_NEW : was == PD_OFF ? PD_OFF : PD_ON;
+}
+
+/* ---- the LOOP page's track (ALGORITHM): KNOB 1 its level, KNOB 4 its synth, PRESETS its sound */
+static uint32_t loop_state(void);                      /* ui_frame.c */
+static uint32_t loop_sel(void) { return lp_sel <= lp_n && lp_len && !lp_first && !ft_on ? lp_sel : 0u; }
+static int loop_track_page(void) { return !ui.home && cur_page()->graph == GR_LOOP && cur_page()->id[1] == X_LPMUTE; }   /* (always about a track) */
+static int loop_page(void) { return !ui.home && !ui.brw_t && !ui.menu && cur_page()->graph == GR_LOOP; }
+UI_SMALL static uint32_t loop_track_part(uint32_t l)           /* the part track l plays */
+{
+    uint32_t i;
+    for (i = 0; i < lp_cnt; i++)
+        if (lp_ev[i].lay == l)
+            return lp_part(&lp_ev[i]);
+    return 0;
+}
+static track_t *loop_trk(void) { return &trk[loop_sel() ? loop_track_part(loop_sel() - 1u) : 0u]; }
+UI_SMALL static track_t *loop_own(void)                        /* the chosen track's part, for it alone; 0: none left */
+{
+    uint32_t l = loop_sel() - 1u, i, p = loop_track_part(l), k, shared = p == 0u;
+    for (i = 0; i < lp_cnt; i++)
+        shared |= lp_ev[i].lay != l && lp_ev[i].lay < lp_top && lp_part(&lp_ev[i]) == p;
+    if (p && !loop_lent(p)) {
+        ui_message(p == 2u ? "THE PADS: EDIT, PADS" : "THE LAYER: EDIT, LAYER");
+        return 0;
+    }
+    if (!shared)
+        return &trk[p];
+    k = loop_room();
+    if (!k) {
+        ui_message("LOOP: NO SYNTH LEFT");
+        return 0;
+    }
+    loop_lend(p, k);
+    loop_move(p, k, l);
+    return &trk[k];
+}
+UI_SMALL static void loop_sound(int32_t s)                     /* PRESETS: the next sound of its synth, round */
+{
+    track_t *t = loop_own();
+    int32_t n = t ? (int32_t)ENGINES[t->eng_req % NENGINES]->npresets : 0;
+    if (n)
+        apply_preset_to(t, (uint32_t)((((int32_t)t->preset < n ? (int32_t)t->preset : s > 0 ? n - 1 : 0) + s % n + n) % n));
+    ui.force = 1;
+}
+UI_SMALL static void loop_swap(void)
+{
+    uint32_t i;
+    if (trk[1].p[P_LYMODE] != LY_LOOP)
+        return;
+    fm1_irq_off();
+    lp_end_all(ft_on ? ft_t : lp_clock());
+    lp_release(&trk[0]);
+    for (i = 0; i < lp_cnt; i++)
+        if (lp_part(&lp_ev[i]) < 2u)
+            lp_to(&lp_ev[i], !lp_part(&lp_ev[i]));
+    fm1_irq_on();
+}
 /* track 1 and track 2 trade their sounds (each keeps its mix, its pattern and the layer's settings) */
 UI_SMALL static void layer_swap(void)
 {
@@ -598,6 +802,7 @@ UI_SMALL static void layer_swap(void)
     syn_snap_t sa, sb;
     snap_take(&sa, a);
     snap_take(&sb, b);
+    loop_swap();
     sound_fade_begin(a);
     sound_fade_begin(b);
     trk_all_off(a);
@@ -653,8 +858,22 @@ UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
     case X_GTUNE: *valp = &song.g[G_TUNE]; break;
     case X_ELEV: *valp = &TSEL->p[P_LEVEL]; return &TP[P_LEVEL];
     case X_EPAN: *valp = &TSEL->p[P_PAN]; return &TP[P_PAN];
-    case X_LPLEV: *valp = &lp_level; break;
+    case X_LPLEV: *valp = loop_sel() ? &lp_lvl[loop_sel() - 1u] : &lp_level; break;
     case X_LPQNT: *valp = &lp_quant; break;
+    case X_LPSND: *valp = &lp_follow; break;
+    case X_LPMUTE: xv[id] = loop_sel() && lp_mute >> (loop_sel() - 1u) & 1u; *valp = &xv[id]; break;
+    case X_LPSOLO: xv[id] = loop_sel() && lp_solo == loop_sel(); *valp = &xv[id]; break;
+    case X_LPPIT: xv[id] = loop_sel() ? lp_pit[loop_sel() - 1u] : 0; *valp = &xv[id]; break;
+    case X_LPBPM: *valp = &song.g[G_BPM]; return &GP[G_BPM];
+    case X_LPCLK: *valp = &song.g[G_CLOCK]; return &GP[G_CLOCK];
+    case X_LPCNT: xv[id] = rec_count; *valp = &xv[id]; break;
+    case X_LPAT: {                                    /* the bar it plays, or PLAY starts from (one bar: the beat) */
+        static param_desc_t ad = {"PLACE", F_INT, 1, 1, 1, 0, 0};
+        ad.max = (int16_t)(lp_n && lp_len ? lp_len / lp_unit() : 1u);
+        xv[id] = (int16_t)(1u + (lp_n && lp_len ? lp_goes() / lp_unit() : 0u));
+        *valp = &xv[id];
+        return &ad;
+    }
     case X_TSYS: xv[X_TSYS] = (int16_t)(tune_cfg.sys % TU_N); *valp = &xv[X_TSYS]; break;
     case X_TROOT: xv[X_TROOT] = (int16_t)(tune_cfg.root % 12u); *valp = &xv[X_TROOT]; break;
     case X_TA4: xv[X_TA4] = (int16_t)(440 + clamp(tune_cfg.a4, -40, 40)); *valp = &xv[X_TA4]; break;
@@ -665,19 +884,20 @@ UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
     case X_MPROG: xv[X_MPROG] = !midi_pc_off; *valp = &xv[X_MPROG]; break;
     case X_MCCO: xv[X_MCCO] = midi_cc_out != 0u; *valp = &xv[X_MCCO]; break;
     case X_MBRTH: xv[X_MBRTH] = (int16_t)(midi_breath % 3u); *valp = &xv[X_MBRTH]; break;
+    case X_LPSYN:
     case X_ENG: {                                     /* (26.1) every synth that is there (graph_engines) */
         static param_desc_t ed = {"SYNTH", F_ENUM, 0, 0, 0, 0, 0};
         static const char *names[NENGINES];
-        uint32_t i, n = 0;
+        uint32_t i, n = 0, cur = (id == X_LPSYN ? loop_trk() : TSEL)->eng_req;
         for (i = 0; i < NENGINES; i++)
-            if (eng_listed(ENG_ORDER[i], TSEL->eng_req)) {
-                if (ENG_ORDER[i] == TSEL->eng_req)
-                    xv[X_ENG] = (int16_t)n;
+            if (eng_listed(ENG_ORDER[i], cur)) {
+                if (ENG_ORDER[i] == cur)
+                    xv[id] = (int16_t)n;
                 names[n++] = eng_label(ENG_ORDER[i]);
             }
         ed.max = (int16_t)(n - 1u);
         ed.names = names;
-        *valp = &xv[X_ENG];
+        *valp = &xv[id];
         return &ed;
     }
     case X_QVAL:                                      /* (0.8) the selected step of the selected lane */
@@ -685,7 +905,7 @@ UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
         *valp = &xv[X_QVAL];
         break;
     case X_LYSPLIT:
-        if (layer_multi()) {                          /* 0.6, MULTI: no split; the knob is the layer's channel */
+        if (layer_chan()) {                           /* 0.6, MULTI: no split; the knob is the layer's channel */
             static const param_desc_t ch = {"CH", F_INT, 1, 16, 2, 0, 0};
             *valp = &l->p[P_LYCH];
             return &ch;
@@ -785,12 +1005,16 @@ UI_SMALL static void syn_changed(uint32_t id, int16_t *vp)
         layer_load((uint32_t)*vp);
         break;
     case X_LYSPLIT:
-        if (layer_multi())                            /* (there it is its channel) */
+        if (layer_chan())                             /* (there it is its channel) */
             part_let_go(1);
         break;
     case X_PDON:
         if (mod_missing(PADS->eng_req)) {
             ui_message("ADD DRUM MACHINE");
+            break;
+        }
+        if (loop_lent(2)) {
+            ui_message("THE LOOP USES THEM");
             break;
         }
         part_let_go(2);
@@ -801,12 +1025,59 @@ UI_SMALL static void syn_changed(uint32_t id, int16_t *vp)
         PADS->p[P_PDCH] = *vp;
         break;
     case X_PDKIT:
+        if (loop_lent(2)) {
+            ui_message("THE LOOP USES THEM");
+            break;
+        }
         apply_preset_to(PADS, (uint32_t)*vp);
         break;
     case X_LYMODE:
         part_let_go(1);                               /* (its notes came by another way: let them go) */
-        ui_say("MODE ", N_LYMODE[clamp(*vp, 0, LY_MULTI)]);
+        ui_say("MODE ", N_LYMODE[clamp(*vp, 0, LY_LOOP)]);
         break;
+    case X_LPMUTE:
+        if (loop_sel()) {
+            uint32_t b = 1u << (loop_sel() - 1u);
+            fm1_irq_off();
+            lp_mute = (uint16_t)(*vp ? lp_mute | b : lp_mute & ~b);
+            lp_back |= (uint16_t)(*vp ? 0u : b);
+            fm1_irq_on();
+        }
+        break;
+    case X_LPSOLO:
+        if (loop_sel()) {
+            uint32_t was = lp_solo;
+            fm1_irq_off();
+            lp_solo = (uint8_t)(*vp ? loop_sel() : 0u);
+            lp_back |= (uint16_t)(!was || was == lp_solo ? 0u : lp_solo ? 1u << (lp_solo - 1u) : ~(1u << (was - 1u)));
+            fm1_irq_on();
+        }
+        break;
+    case X_LPPIT:
+        if (loop_sel())
+            lp_pit[loop_sel() - 1u] = (int8_t)*vp;
+        break;
+    case X_LPAT:
+        if (lp_n && lp_len)
+            lp_seek(*vp - 1 - (int32_t)(lp_goes() / lp_unit()));
+        break;
+    case X_LPCNT:
+        rec_count = *vp != 0;
+        break;
+    case X_LPSYN:
+        if (loop_sel()) {
+            uint32_t i, n = 0, e, at = (uint32_t)*vp;
+            track_t *t = loop_own();
+            for (i = 0; t && i < NENGINES; i++)
+                if (eng_listed(e = ENG_ORDER[i], t->eng_req) && n++ == at) {
+                    if (e != t->eng_req)
+                        set_engine_of(t, e);
+                    break;
+                }
+            ui.force = 1;
+            break;
+        }
+        /* fall through */
     case X_ENG: {
         uint32_t i, n = 0, e;
         for (i = 0; i < NENGINES; i++)
@@ -1027,6 +1298,11 @@ UI_SMALL static void mpads_tick(void)
     track_t *l = &trk[1];
     int was = l->p[P_LYMODE] == LY_MULTI && l->eng_req == ENGI_DRUMS;
     uint32_t i;
+    loop_tidy();
+    if (!lp_n)                                        /* (a new loop: the keys first) */
+        lp_sel = 0;
+    else if (loop_track_page() && !loop_sel() && lp_n)     /* the newest, until ALGORITHM picks another */
+        lp_sel = lp_n;
     if (PADS->p[P_PDMODE] != PD_NEW || mod_missing(ENGI_DRUMS))
         return;
     if (PADS->eng_req != ENGI_DRUMS)
@@ -1041,7 +1317,7 @@ UI_SMALL static void mpads_tick(void)
         l->p[P_LYMODE] = LY_OFF;
         fm1_irq_off();
         for (i = 0; i < lp_cnt; i++)
-            if (lp_ev[i].note & LP_PART)
+            if (lp_part(&lp_ev[i]) == 1u)
                 lp_ev[i].note &= 127u, lp_ev[i].pad = 1;
         lp_change = 1;
         fm1_irq_on();
@@ -1072,40 +1348,47 @@ UI_SMALL static void syn_tick(void)
     }
 }
 
-/* the graph of the LAYER pages: the layer's sound and the keyboard (the split) */
+/* ui_draw.c, icons.c: a line of a list (icon < 0: none); what KNOB k (0..3) does, in a line */
+UI_SMALL static void list_line(int32_t row, int lit, int32_t icon, const char *s, const char *right, int there);
+UI_SMALL static void list_knob(int32_t row, uint32_t k, const char *s);
+UI_SMALL static void cv_icon(int32_t x, int32_t y, uint32_t id, uint16_t c);
+/* a track's sound as a line of a list: its synth's icon, its name, the synth */
+UI_SMALL static void sound_line(int32_t row, const track_t *t, int lit, int there)
+{
+    const char *e = ENGINES[t->eng_req % NENGINES]->name;
+    char nm[16];
+    if (t->user && t->user <= UP_SLOTS && up_used(t->user - 1u))
+        up_name(t->user - 1u, nm);
+    else
+        str_cpy(nm, preset_name(t->eng_req, t->preset), sizeof nm);
+    list_line(row, lit, (int32_t)engine_icon(e), nm, e, there);
+}
+/* the LAYER pages: the two sounds, below them where on the keyboard each plays */
 UI_SMALL static void graph_layer(void)
 {
     const track_t *l = &trk[1];
-    const engine_t *e = ENGINES[l->eng_req % NENGINES];
-    char nm[16];
+    char c[16];
     uint32_t m = layer_mode(), i;
     int32_t sp = l->p[P_LYSPLIT] - 4, x;
-    if (l->user && l->user <= UP_SLOTS && up_used(l->user - 1u))
-        up_name(l->user - 1u, nm);
-    else
-        str_cpy(nm, preset_name(l->eng_req, l->preset), sizeof nm);
-    if (m == LY_MULTI) {                              /* 0.6: two parts, the layer on its channel */
-        char c[16];
-        str_cpy(c, "MULTI  CH ", sizeof c);
-        fmt_int(c + str_len(c), (int32_t)layer_ch());
-        cv_text(8, 4, &FONT_S, c, C_GRAY);
-    } else {
-        cv_text(8, 4, &FONT_S, m == LY_SPLIT ? "SPLIT, FOR A MIDI KEYBOARD" : m ? "LAYER" : "LAYER OFF", m ? C_GRAY : C_DIM);
-    }
-    cv_text(8, 22, &FONT_S, nm, m ? C_WHITE : C_GRAY);
-    cv_text(8, 40, &FONT_S, e->name, C_DIM);
-    for (i = 0; i < 61u; i++) {                       /* the keys C2..C7 (36..96): where each sound plays */
+    sound_line(0, TSEL == l ? &trk[0] : TSEL, 0, 1);
+    sound_line(1, l, m != 0u, m != 0u);
+    for (i = 0; i < 61u; i++) {                       /* the keys C2..C7 (36..96) */
         uint32_t note = 36u + i;
-        int on2 = m == LY_LAYER || m == LY_MULTI || (m == LY_SPLIT && (int32_t)note < sp);
+        int on2 = m == LY_LAYER || m >= LY_MULTI || (m == LY_SPLIT && (int32_t)note < sp);
         int on1 = m != LY_SPLIT || (int32_t)note >= sp;
-        x = 40 + (int32_t)i * 3;
-        cv_rect(x, 62, 2, 7, on1 ? C_HI : C_LINE);
-        cv_rect(x, 73, 2, 7, on2 ? TE_COL[1] : C_LINE);
+        x = 26 + (int32_t)i * 7 / 2;
+        cv_rect(x, 48, 2, 8, on1 ? C_HI : C_LINE);
+        cv_rect(x, 62, 2, 8, on2 ? C_HI : C_LINE);
         if (note % 12u == 0u)
-            cv_rect(x, 82, 1, 3, C_DIM);
+            cv_rect(x, 73, 1, 3, C_DIM);
     }
-    cv_text(8, 58, &FONT_S, "1", C_HI);
-    cv_text(24, 69, &FONT_S, "2", m ? TE_COL[1] : C_DIM);
+    cv_icon(6, 45, engine_icon(ENGINES[(TSEL == l ? &trk[0] : TSEL)->eng_req % NENGINES]->name), C_GRAY);
+    cv_icon(6, 59, engine_icon(ENGINES[l->eng_req % NENGINES]->name), m ? C_GRAY : C_DIM);
+    if (m == LY_MULTI) {                              /* 0.6: two parts, the layer on its channel */
+        str_cpy(c, "MIDI CHANNEL ", sizeof c);
+        fmt_int(c + str_len(c), (int32_t)layer_ch());
+    }
+    cv_text(6, 80, &FONT_S, m == LY_MULTI ? c : m == LY_SPLIT ? "FOR A MIDI KEYBOARD" : m == LY_LOOP ? "ONLY THE LOOP PLAYS IT" : "", C_GRAY);
 }
 /* the PADS page: a bank as it lies on a keyboard, each pad lit while its drum sounds */
 UI_SMALL static void graph_pads(void)
@@ -1137,19 +1420,16 @@ UI_SMALL static void graph_morph(void)
     int32_t w = xv[X_MORPH] * 200 / 127;
     for (k = 0; k < 2u; k++) {
         const syn_snap_t *s = k ? &syn_b : &syn_a;
-        char nm[16];
-        int32_t y = 6 + (int32_t)k * 22;
-        cv_text(8, y, &FONT_S, AB[k], s->ok ? C_WHITE : C_DIM);
-        if (s->ok)
-            str_cpy(nm, preset_name(s->eng, s->preset), sizeof nm);
+        if (!s->ok)
+            list_knob((int32_t)k, k + 1u, k ? "THIS SOUND AS B" : "THIS SOUND AS A");
         else
-            str_cpy(nm, "--", sizeof nm);
-        cv_text(28, y, &FONT_S, nm, s->ok ? C_GRAY : C_DIM);
+            list_line((int32_t)k, 0, s->ok ? (int32_t)engine_icon(ENGINES[s->eng % NENGINES]->name) : -1, s->ok ? preset_name(s->eng, s->preset) : "EMPTY", AB[k], s->ok);
     }
-    cv_rect(20, 62, 200, 1, C_LINE);
-    cv_rect(20 + w - 1, 56, 3, 13, C_WHITE);
-    cv_text(8, 56, &FONT_S, "A", C_DIM);
-    cv_text(226, 56, &FONT_S, "B", C_DIM);
+    cv_text(6, 56, &FONT_S, "A", C_GRAY);
+    cv_text(226, 56, &FONT_S, "B", C_GRAY);
+    cv_rect(20, 63, 200, 2, C_LINE);
+    cv_rect(20, 62, w, 4, TE_MID[0]);
+    cv_rr(20 + w - 3, 53, 5, 22, C_HI);
 }
 /* 0.7, the graph of the UNDO page: the sound's steps, the newest on top, the one playing lit */
 UI_SMALL static void graph_hist(void)
@@ -1157,17 +1437,16 @@ UI_SMALL static void graph_hist(void)
     uint32_t rows = 6u, k, total = hist_n + hist_r + 1u, now = hist_n;   /* index 0 the oldest; now: hist_cur */
     uint32_t top = total - 1u;
     if (hist_cmp_on) {
-        cv_text(8, 6, &FONT_S, "COMPARING:", C_GRAY);
-        cv_text(8, 24, &FONT_S, "THE SOUND AS LOADED", C_WHITE);
-        cv_text(8, 50, &FONT_S, "CMP EDIT: YOUR EDITS BACK", C_DIM);
+        list_line(0, 1, -1, "THE SOUND AS LOADED", "NOW", 1);
+        list_knob(1, 1, "BACK TO YOUR EDITS");
         return;
     }
     if (top >= rows && now + rows / 2u < top)
         top = now + rows / 2u < rows - 1u ? rows - 1u : now + rows / 2u;
     for (k = 0; k < rows && k <= top; k++) {
-        uint32_t i = top - k, y = 2u + k * 15u;
+        uint32_t i = top - k;
         const hist_t *h, *older;
-        char lab[15], tag[6];                         /* (14 letters: EDITED stays clear on the right) */
+        char lab[20], tag[8];
         if (i == now) {
             h = &hist_cur;
         } else if (i < now) {
@@ -1176,7 +1455,7 @@ UI_SMALL static void graph_hist(void)
             h = &hist[(hist_head + (i - now - 1u)) % HIST_N];
         }
         if (!i) {
-            str_cpy(lab, "(OLDEST)", sizeof lab);
+            str_cpy(lab, "START", sizeof lab);
         } else {
             uint32_t j = i - 1u;
             older = j == now ? &hist_cur : j < now ? &hist[(hist_head + HIST_N - (now - j)) % HIST_N]
@@ -1184,18 +1463,13 @@ UI_SMALL static void graph_hist(void)
             hist_label(older, h, lab, sizeof lab);
         }
         if (i == now)
-            str_cpy(tag, "NOW", sizeof tag);
+            str_cpy(tag, hist_edited ? "EDITED" : "NOW", sizeof tag);
         else {
             tag[0] = i < now ? '-' : '+';
             fmt_int(tag + 1, (int32_t)(i < now ? now - i : i - now));
         }
-        if (i == now)
-            cv_rr(0, (int32_t)y, 240, 15, C_LINE);
-        cv_text(6, (int32_t)y, &FONT_S, tag, i == now ? C_WHITE : C_DIM);
-        cv_text(46, (int32_t)y, &FONT_S, lab, i == now ? C_WHITE : i < now ? C_GRAY : C_DIM);
+        list_line((int32_t)k, i == now, -1, lab, tag, i <= now);
     }
-    if (hist_edited)
-        cv_text(184, 2, &FONT_S, "EDITED", C_AMB);
 }
 
 /* the graph of the MATRIX page: the six slots, source > destination and amount, the one turned lit */

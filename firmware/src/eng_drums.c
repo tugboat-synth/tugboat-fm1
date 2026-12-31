@@ -116,10 +116,10 @@ static int drm_done(track_t *t, voice_t *v)
 static const preset_t DRUMS_PRESETS[] = {
     /* {KIT, TUNE, DECAY, TONE, KICK, SNARE, HATS, PERC}, (no ADSR), POLY */
 #define DRP(n, k, tu, de, to, rev) {n, {k, tu, de, to, 100, 100, 100, 100}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, rev), XP(P_ATDST + 1, MD_ROLL)}
-    DRP("KIT 808", 0, 0, 0, 0, 4),     DRP("KIT 909", 1, 0, 0, 0, 4),      DRP("KIT 606", 2, 0, 0, 0, 4),
-    DRP("KIT 80S", 3, 0, 0, 0, 24),    DRP("RHYTHM BOX", 4, 0, 0, 0, 10),  DRP("KIT TRAP", 5, 0, 0, 0, 4),
-    DRP("BOOM BAP", 6, 0, 0, 0, 6),    DRP("LOFI KIT", 7, 0, 0, 0, 8),     DRP("KIT TECHNO", 8, 0, 0, 0, 10),
-    DRP("KIT DISCO", 9, 0, 0, 0, 12),    DRP("KIT JAZZ", 11, 0, 0, 0, 16),
+    DRP("KIT 808", 0, 0, 0, 0, 10),     DRP("KIT 909", 1, 0, 0, 0, 14),      DRP("KIT 606", 2, 0, 0, 0, 14),
+    DRP("KIT 80S", 3, 0, 0, 0, 28),    DRP("RHYTHM BOX", 4, 0, 0, 0, 18),  DRP("KIT TRAP", 5, 0, 0, 0, 12),
+    DRP("BOOM BAP", 6, 0, 0, 0, 14),    DRP("LOFI KIT", 7, 0, 0, 0, 16),     DRP("KIT TECHNO", 8, 0, 0, 0, 16),
+    DRP("KIT DISCO", 9, 0, 0, 0, 18),    DRP("KIT JAZZ", 11, 0, 0, 0, 24),
 #undef DRP
 };
 

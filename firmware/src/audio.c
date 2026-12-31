@@ -27,7 +27,6 @@ static volatile uint32_t scope_w;                  /* (ui_draw.c scope_snap read
 
 #define BOOT_FADE 16384u                               /* (26.1) samples of the power-on fade-in (0.37 s) */
 static uint32_t boot_fade;
-static volatile uint8_t boot_hold;                     /* silence goes out: the codec is still muted (main.c) */
 
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
@@ -36,9 +35,7 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
 #if FELUCCA_UAC
     uac_tap(usb_full_now ? usb_out : out, n);           /* the USB audio input: the master output, or at full level */
 #endif
-    if (boot_hold)
-        memset(out, 0, 2u * n * sizeof *out);
-    for (i = 0; i < n && boot_fade < BOOT_FADE && !boot_hold; i++, boot_fade++) {   /* (26.1) the output rises from silence after
+    for (i = 0; i < n && boot_fade < BOOT_FADE; i++, boot_fade++) {   /* (26.1) the output rises from silence after
                                                          * power-on: no jump to the knob's level (Clipper #40) */
         out[2u * i] = (out[2u * i] * (int32_t)boot_fade) >> 14;
         out[2u * i + 1u] = (out[2u * i + 1u] * (int32_t)boot_fade) >> 14;
@@ -105,7 +102,7 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
         knob_tick();
         if (shed_req) {
             shed_req = 0;
-#if FELUCCA_BENCH
+#if FELUCCA_BENCH > 1
             prof_stop = prof_stop ? prof_stop : prof_h + 4u;
 #endif
             shed_voice();
@@ -134,7 +131,7 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
                     diag_peak_ui = pct;                 /* (26.1: the top bar's gauge, ui_frame.c) */
             }
         }
-#if FELUCCA_BENCH
+#if FELUCCA_BENCH > 1
         if (!prof_stop || prof_h != prof_stop) {
             prof_r[prof_h & 63u][0] = (uint16_t)us;
             prof_h++;
@@ -150,7 +147,7 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
         if (shed_long >= SHED_LONG)
             shed_req = 1, shed_long = 0;
         song.cpu_q8 = (song.cpu_q8 * 15u + (us * 256u) / (HALF_FRAMES * 1000000u / FS)) / 16u;
-#if FELUCCA_BENCH
+#if FELUCCA_BENCH > 1
         if (fm1_audio_free_half() != half && !diag_stall && !prof_stop)
             prof_stop = prof_h + 4u;
 #endif

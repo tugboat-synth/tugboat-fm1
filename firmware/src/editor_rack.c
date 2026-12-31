@@ -19,7 +19,9 @@ UI_SMALL static int ed_rack_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
     if (cmd == ED_LAYER || cmd == ED_PADS) {
         track_t *t = cmd == ED_PADS ? PADS : &trk[1];
         rc = 0;
-        if (n >= 2u && a[0] == 127u) {
+        if (n >= 2u && t == PADS && PADS->p[P_PDMODE] == PD_LOOP) {
+            rc = 1;                                         /* (their part is lent to the loop) */
+        } else if (n >= 2u && a[0] == 127u) {
             if (!a[1] || a[1] > UP_SLOTS || !up_used(a[1] - 1u))
                 rc = 1;
             else

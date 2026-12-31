@@ -110,6 +110,9 @@ static void scope_write(uint32_t n)
 #include "../firmware/src/ui_draw.c"
 #include "../firmware/src/ui_vis.c"
 #include "../firmware/src/ui_layers.c"
+#if !TUGBOAT_SYNTH                           /* (Tugboat: ui_knob.c has it) */
+static int32_t hint_text(int32_t x, int32_t y, const char *s, uint16_t c, int draw) { (void)x; (void)y; (void)s; (void)c; (void)draw; return 0; }
+#endif
 #include "../firmware/src/ui_menu.c"
 #include "../firmware/src/ui_input.c"
 #include "../firmware/src/splash.c"

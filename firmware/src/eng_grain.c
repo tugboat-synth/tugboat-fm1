@@ -446,10 +446,10 @@ static void grain_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
  * user samples, SRC from 4.) POS moves through each source: LFO DEST SHP scans it */
 static const preset_t GRAIN_PRESETS[] = {
     /* name, {SRC, POS, SIZE, DENS, PTCH, SPRD, RAND, TONE}, {A D S R}, fenv, mono, sends */
-    {"ANGEL HALO", {4, 90, 72, 108, 12, 56, 12, 108}, {90, 100, 127, 108}, 0, 0, FX(0, 52, 30, 92)},
-    {"CRYSTAL PAD", {5, 96, 110, 100, 12, 14, 4, 112}, {96, 100, 127, 104}, 0, 0, FX(0, 36, 24, 84)},
-    {"FROZEN PAD", {6, 108, 127, 127, 0, 4, 0, 100}, {80, 100, 127, 100}, 0, 0, FX(0, 50, 14, 70)},
-    {"DARK DRONE", {6, 14, 116, 90, -12, 24, 18, 64}, {100, 100, 127, 110}, 0, 0, FX(0, 30, 14, 82)},
+    {"ANGEL HALO", {4, 90, 72, 108, 12, 56, 12, 108}, {76, 100, 127, 108}, 0, 0, FX(0, 52, 30, 92)},
+    {"CRYSTAL PAD", {5, 96, 110, 100, 12, 14, 4, 112}, {78, 100, 127, 104}, 0, 0, FX(0, 36, 24, 84)},
+    {"FROZEN PAD", {6, 108, 127, 127, 0, 4, 0, 100}, {72, 100, 127, 100}, 0, 0, FX(0, 50, 14, 70)},
+    {"DARK DRONE", {6, 14, 116, 90, -12, 24, 18, 64}, {80, 100, 127, 110}, 0, 0, FX(0, 30, 14, 82)},
 };
 #else
 static const preset_t GRAIN_PRESETS[] = {

@@ -9,6 +9,7 @@ static uint8_t emu_cmd, emu_bad[240 * 240];          /* a pixel that showed some
 static uint16_t emu_seen[240 * 240][4];              /* the values it went through in this frame */
 static uint8_t emu_n[240 * 240];
 static void fm1_lcd_hw_init(void) {}
+static void fm1_lcd_light(void) {}
 static void fm1_lcd_baud(uint32_t b) { (void)b; }
 static void fm1_lcd_wait(void);
 static void fm1_lcd_deselect(void) {}

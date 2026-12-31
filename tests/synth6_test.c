@@ -180,8 +180,8 @@ static void t_storage(void)
             p6.t[i].x[0] = (uint8_t)(i ? IT_FUZZ : IT_FLANGER), p6.t[i].x[1] = 12, p6.t[i].x[4] = 100;
         }
         p6.sum = proj_hash(&p6, sizeof p6 - 4u);
+        proj_import(&proj_slot[2], &pj, (int)sizeof pj);   /* (26.1: no slots: the one read last) */
         good = proj_import(&proj_slot[1], &p6, (int)sizeof p6);
-        proj_import(&proj_slot[2], &pj, (int)sizeof pj);   /* (another slot read after it: its own) */
         proj_apply(&proj_slot[1], 1);
         ok(good && song.g[G_FX1T] == FT_FLANGER && song.g[G_FX1A] == 12 && song.g[G_FX1M] == 100,
            "a SLOOP 2.6 project (FUN6): its track 1's INSERT on the instrument");

@@ -67,7 +67,7 @@ static const icon_map_t ICON_MAP[] = {
     {"SAVE", ICON_SAVE}, {"ENG", ICON_WAVE}, {"TYPE", ICON_WAVE}, {"SOUND", ICON_SAVE}, {"CLRSQ", ICON_CLEAR},
     {"CLRLP", ICON_CLEAR}, {"INIT", ICON_CLEAR}, {"ERASE", ICON_CLEAR}, {"CH", ICON_MIDI}, {"LOW", ICON_TONE},
     {"MID", ICON_TONE}, {"HIGH", ICON_TONE}, {"COMP", ICON_LEVEL}, {"DUST", ICON_NOISE}, {"LO-FI", ICON_NOISE}, {"PRE", ICON_TIME},
-    {"USB", ICON_MIDI}, {"IN", ICON_MIDI}, {"OUT", ICON_MIDI}, {"A4", ICON_TUNE}, {"UNDO", ICON_LOOP},
+    {"USB", ICON_MIDI}, {"IN", ICON_MIDI}, {"OUT", ICON_MIDI}, {"A4", ICON_TUNE}, {"UNDO", ICON_UNDO},
     /* engines (eng_*.c edit[] labels) */
     {"NOISE", ICON_NOISE}, {"CUT", ICON_CUTOFF}, {"RES", ICON_RESO}, {"DRIVE", ICON_DRIVE},
     {"GAIN", ICON_DRIVE}, {"DIST", ICON_DRIVE}, {"SUST", ICON_DRIVE}, {"FUZZ", ICON_DRIVE}, {"OCTAVE", ICON_OCTAVE}, {"FILTER", ICON_CUTOFF}, {"BIAS", ICON_SHAPE},
@@ -243,7 +243,7 @@ UI_SMALL static uint32_t tab_icon(const char *title)
         {"PADS", ICON_PADS}, {"MORPH", ICON_SWEEP}, {"RANDOM", ICON_DICE}, {"UNDO", ICON_UNDO},
         {"TEMPO", ICON_TEMPO}, {"EQ+COMP", ICON_CONSOLE}, {"MASTER", ICON_LEVEL}, {"TUNING", ICON_TUNE}, {"MIDI", ICON_MIDI}, {"MIDI 2", TAB(ICON_MIDI, '2')},
         {"PRESETS", ICON_LIST}, {"USER", ICON_K_USER}, {"CLEAR", ICON_CLEAR},
-        {"ARP", ICON_ARP}, {"ARP 2", ICON_SWING}, {"SPICE", ICON_DICE}, {"LOOP", ICON_LOOP},
+        {"ARP", ICON_ARP}, {"ARP 2", ICON_SWING}, {"SPICE", ICON_DICE}, {"LOOP", ICON_LOOP}, {"TRACK", ICON_LAYER}, {"TIME", ICON_TEMPO},
         {"LOOK", ICON_SCREEN}, {"LIGHTS", ICON_LIGHT}, {"USB+CPU", ICON_CHIP}, {"SYSTEM", ICON_DIAL}, {"BT+MPE", ICON_BT}};
     uint32_t i;
     for (i = 0; i < NELEM(T); i++)

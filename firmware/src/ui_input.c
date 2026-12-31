@@ -569,7 +569,8 @@ UI_SMALL static void project_new(void)
         }
         fm1_irq_on();
     }
-    TDRUM->p[P_E0] = DRUM_DEFAULT_KIT;
+    if (is_drum(TDRUM))
+        TDRUM->p[P_E0] = DRUM_DEFAULT_KIT;
     for (i = 0; i < G_COUNT; i++)
         if (i != G_SLOT && (i != G_DRCH || TUGBOAT_SYNTH) && i != G_SYNC && i != G_MIDI && i != G_ROUTE)
             song.g[i] = GP[i].def;
@@ -856,6 +857,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
 }
 
 #if TUGBOAT_SYNTH
+UI_SMALL static void loop_pick(int32_t steps) { lp_sel = (uint8_t)clamp((int32_t)loop_sel() + (steps > 0 ? 1 : -1), loop_track_page() ? 1 : 0, lp_n); }
 UI_SMALL static void edit_alg(int32_t steps)                    /* ALGORITHM: which effect, layout, filter, operator; else the synth */
 {
     int16_t *vp;
@@ -863,6 +865,11 @@ UI_SMALL static void edit_alg(int32_t steps)                    /* ALGORITHM: wh
     const page_t *pg = cur_page();
     const param_desc_t *d = page_alg(pg, &vp, &id);
     int32_t old, i;
+    if (loop_page() && loop_state() >= 3u) {            /* the looper: which track the knobs are for; 0 the keys */
+        loop_pick(steps);
+        ui.alg_t = 40, ui.force = 1;
+        return;
+    }
     if (ui.home || ui.brw_t || !d || !vp || d->max <= d->min) {   /* (the list open: its groups, on any page) */
         synth_step(steps);
         return;
@@ -1198,6 +1205,15 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
         layer_key(e >> 8, e & 31u, (e >> 7) & 1u);
     }
 #if TUGBOAT_SYNTH
+    if (held == LY_STEP) {                                /* SEQ + PRESETS: through the loop, a bar a click */
+        int32_t s = panel_enc(EN_PRESET);
+        if (s && lp_seek(accel(EN_PRESET, s, (int32_t)(lp_len / LP_BAR))))
+            used[held] = 1;
+        if ((s = panel_enc(EN_ALGO)) != 0 && loop_state() >= 3u) {   /* .. + ALGORITHM: the track, as on its pages */
+            loop_pick(s);
+            ui.alg_t = 40, ui.force = 1, used[held] = 1;
+        }
+    }
     if (km_layer(held))
         km_knobs(held);
     else
@@ -1562,6 +1578,11 @@ UI_SMALL static void ui_input(void)
          * page and TRACKS only (the drum track: its kits); elsewhere a stray turn would throw away the sound
          * being edited. Every detent counts */
         uint32_t total, cur = preset_pos(&total);
+#if TUGBOAT_SYNTH
+        if (loop_page() && loop_sel())
+            loop_sound(s);                              /* (the looper: the chosen track's) */
+        else
+#endif
         if (is_drum(TSEL))
             TDRUM->p[P_E0] = (int16_t)clamp(TDRUM->p[P_E0] + s, 0, DRUM_KITS - 1);
         else if (!ui.home && !ui.brw_t && cur_page()->graph == GR_BROWSE)

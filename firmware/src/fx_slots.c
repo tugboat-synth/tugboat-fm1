@@ -41,7 +41,8 @@ static int32_t fs_fb[2][CTL], fs_fbhp[2], fs_fbg;       /* what goes round again
 static uint8_t fs_lay, fs_fb_on;
 static int32_t fs_e = 32768, fs_in0 = 32768, fs_in1 = 32768;   /* the whole of it in (a new LAYOUT); this block's */
 static uint32_t fs_still = FS_IDLE;                     /* blocks of silence in and out */
-static int32_t fs_lvl = 4096;                           /* the sound's LEVEL and trim, Q12 (fs_ins) */
+static int32_t fs_lvl = 4096, fs_lvl0 = 4096;           /* the sound's LEVEL and trim, Q12 (fs_ins); the block before's */
+static uint8_t fs_old;                                  /* a sound loaded: the old one still fades out through its effects as they were */
 #define FSQ(x, g) ((int32_t)(((int64_t)(x) * (g)) >> 15))
 
 /* the lines of the chorus, the delay and the room, cleared a piece a block once nothing uses them (64 KB at once would take
@@ -86,7 +87,7 @@ static int32_t fs_val(uint32_t id, uint32_t mt)
 static void fs_vals(fxsl_t *s, uint32_t k, int fresh)
 {
     uint32_t id = G_FXT(k), j;
-    if (song.g[id] != s->type)
+    if (song.g[id] != s->type || (!fresh && fs_old))
         return;
     s->v[0] = (int16_t)fs_val(id + 1u, MT_FXM + k);
     for (j = 1; j < 4u; j++) {
@@ -318,6 +319,14 @@ static uint32_t lvl_sum(const int32_t *b, uint32_t n)
         s += (uint32_t)(b[i] < 0 ? -(b[i] >> 6) : b[i] >> 6);
     return s;
 }
+/* b times fs_lvl0 .. fs_lvl, or one over it; a function of its own: it runs a few blocks after a new sound, from flash (app.ld) */
+static __attribute__((noinline)) void fs_ramp(int32_t *b, int inv, uint32_t n)
+{
+    int32_t g0 = inv ? (int32_t)((4096u << 12) / (uint32_t)fs_lvl0) : fs_lvl0, g1 = inv ? (int32_t)((4096u << 12) / (uint32_t)fs_lvl) : fs_lvl;
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        b[i] = (int32_t)(((int64_t)b[i] * (g0 + (((g1 - g0) * (int32_t)i) >> CTL_LOG2)) + 2048) >> 12);
+}
 /* an effect that replaces the sound, on b (the middle) and side. How hard it is driven does not follow the sound's LEVEL
  * (nor its trim): turned up to full before, down again after */
 static void fs_ins(fxsl_t *s, int32_t *b, int32_t *side, uint32_t n, int32_t mix, int fresh)
@@ -342,7 +351,9 @@ static void fs_ins(fxsl_t *s, int32_t *b, int32_t *side, uint32_t n, int32_t mix
         EACH4(i, n, { wide |= (uint32_t)side[i]; })
         if (wide)
             sa = (int32_t)lvl_sum(b, n);
-        if (lv != 4096)
+        if (lv != fs_lvl0)
+            fs_ramp(b, 1, n);                           /* (a new level: no step) */
+        else if (lv != 4096)
             EACH4(i, n, { b[i] = (int32_t)(((int64_t)b[i] * up + 2048) >> 12); })
         if (s->type == FT_DRIVE) {
             fs_drive(s, a, b, n, mix, fresh);
@@ -352,7 +363,9 @@ static void fs_ins(fxsl_t *s, int32_t *b, int32_t *side, uint32_t n, int32_t mix
             q[1] = (int16_t)a, q[2] = (int16_t)bb, q[3] = (int16_t)c, q[4] = (int16_t)(mix >= 32768 ? 127 : mix / 258);
             ins_run(&s->s, q, b, n, fresh && s->e == 32768);   /* (put in under a sound: its line fills first) */
         }
-        if (lv != 4096)
+        if (lv != fs_lvl0)
+            fs_ramp(b, 0, n);
+        else if (lv != 4096)
             EACH4(i, n, { b[i] = (int32_t)(((int64_t)b[i] * lv + 2048) >> 12); })
         if (sa) {                                       /* the side as loud as the effect left the middle */
             int32_t g, g0 = s->sg && !fresh ? s->sg : 32768;
@@ -705,7 +718,13 @@ static void fx_slots(int32_t *l, int32_t *r, uint32_t n)
     if (pk > 3)
         fs_still = 0;
     now = fs_still >= FS_IDLE || (!pk && !fs[0].type && !fs[1].type && !fs[2].type && !fs[3].type);
-    fs_lvl = now ? lv : mix_glide(fs_lvl, lv);
+    i = fs_old;                                         /* (the old sound at its own level to its end, then the new one's) */
+    fs_old = trk[0].xf_snd && trk[0].xf_on && trk[0].xf;
+    fs_lvl0 = fs_lvl;
+    if (!fs_old || now)
+        fs_lvl = now || i ? lv : mix_glide(fs_lvl, lv);
+    if (now)
+        fs_lvl0 = fs_lvl;
     for (k = 0; k < 3u; k++)
         fs_clean(k);
     for (k = 0; k < FX_SLOTS; k++) {

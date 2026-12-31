@@ -31,7 +31,7 @@ mkdir -p "$OUT"
 CCS="${CC:-cc} -O1 -Wall -Wno-unused-function"
 CC="$CCS -DTUGBOAT_SYNTH=0"
 fail=0
-run() { echo "== $1"; shift; "$@" || fail=1; }
+run() { local what="$1"; echo "== $1"; shift; "$@" || { echo "FAILED: $what"; fail=1; }; }
 # the long ones that share no file with the others run beside them, BG_MAX at a time (1: one after another); settle waits
 # for all of them, prints what they said and counts their failures
 BG_MAX="${BG_MAX:-4}"
@@ -113,6 +113,7 @@ run "punch-in FX: 16 effects, bounded, dry after release, FX-held keys" "$OUT/pu
 $CC -O2 -w -DTUGBOAT_SYNTH=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/library_test" tests/library_test.c -lm
 run "the library: every sound speaks, in tune, ends; every effect level, bounded; the lists and the live set" "$OUT/library_test"
 run "the editor's sets: synths, favourites, sizes" python3 tests/sets_test.py
+run "the editor's songs: what tools/gen_songs.py makes of web/songs/src, every sound there" python3 tests/songs_test.py
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/ui_pages_test" tests/ui_pages_test.c -lm
 run "live UI: pages, layers (punch, steps, erase, roll, key, mix), holds, drums, REC, fuzz" "$OUT/ui_pages_test" "$OUT"
 # no divide by 0 (the FM-1 runs with the div0 trap off, hal/fm1_irq.h: a real one would give a wrong value
@@ -154,6 +155,16 @@ $SYN -o "$OUT/pedal_test" tests/pedal_test.c -lm
 run "Tugboat, the sustain pedal in every voice mode; SEND CC comes back to its own knob" "$OUT/pedal_test"
 $SYN -o "$OUT/fx_change_test" tests/fx_change_test.c -lm
 run "Tugboat, every effect put in, bypassed, turned: no crack, no old sound, no thump" "$OUT/fx_change_test"
+$SYN -o "$OUT/sound_change_test" tests/sound_change_test.c -lm
+for w in 0 1 2; do
+    run "every sound to the next, the one before, one anywhere ($w), keys held and struck: no click, nothing lost" "$OUT/sound_change_test" 0 1 $w
+done
+$SYN -o "$OUT/legato_test" tests/legato_test.c -lm
+run "every bass and lead: a key pressed over a held one is as loud as on its own, with GLIDE and without" "$OUT/legato_test"
+$SYN -o "$OUT/usb_level_test" tests/usb_level_test.c -lm
+run "the sound over USB at full level whatever the volume knob says" "$OUT/usb_level_test"
+$SYN -o "$OUT/save_quiet_test" tests/save_quiet_test.c -lm
+run "the FM-1 saves by itself only when nothing sounds and nobody plays, a MIDI keyboard too" "$OUT/save_quiet_test"
 $SYN -o "$OUT/strike_test" tests/strike_test.c -lm
 run "Tugboat, notes struck again, bent far, reverbs put in again" "$OUT/strike_test"
 $SYN -o "$OUT/looper_test" tests/looper_test.c -lm
@@ -264,7 +275,7 @@ $SYN -o "$OUT/hist_ui_test" tests/hist_ui_test.c -lm -lpthread
 run "Tugboat 0.7 on the FM-1: UNDO (steps, back, forward), COMPARE, EDITED, a sound loaded, RANDOM by section and FMX's operators, FAV, KBD HOLD, 15 arp modes, the arp kept" "$OUT/hist_ui_test" "$OUT/hist_ui"
 mkdir -p "$OUT/eng_list"
 $SYN -o "$OUT/eng_list_test" tests/eng_list_test.c -lm -lpthread
-run "Tugboat 26.1 on the FM-1: ENGINE, every synth in one list with its icon and name; FX > KEEP" "$OUT/eng_list_test" "$OUT/eng_list"
+run "Tugboat 26.1 on the FM-1: ENGINE, every synth in one list with its icon and name; effects kept only while a song is on" "$OUT/eng_list_test" "$OUT/eng_list"
 $SYN -o "$OUT/split_test" tests/split_test.c -lm -lpthread
 run "Tugboat 0.7, the voices on both cores: every preset, the same output with and without the split (one core, inline)" "$OUT/split_test"
 run "Tugboat 0.7, the voices on both cores: core 1 as a thread (CORES=2)" env CORES=2 "$OUT/split_test"

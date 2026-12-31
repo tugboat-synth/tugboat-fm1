@@ -137,6 +137,7 @@ static void fm1_fault(const fm1_crash_t *c)
     if (fm1_c1_on)                                      /* (SLOOP 2.8.3, X0X ed35a45) a crash beside the second core: one */
         fm1_cpu1_bar();                                 /* core until power-off (a misread on core 0 can't be caught) */
     fm1_audio_stop();
+    fm1_lcd_light();                                    /* (a crash before the end of lcd_init) */
     lcd_fill(0, 0, 240, 240, RGB(160, 0, 0));
     draw_text_box(0, 8, 240, &FONT_S, "FELUCCA CRASH", C_WHITE, 1);
     hexs(b, c->vec);
@@ -184,7 +185,8 @@ UI_SMALL static void felucca_init(void)
         }
         track_defaults_steps(t);              /* the sequencers start empty */
     }
-    TDRUM->p[P_E0] = DRUM_DEFAULT_KIT;        /* the 808 kit */
+    if (is_drum(TDRUM))
+        TDRUM->p[P_E0] = DRUM_DEFAULT_KIT;        /* the 808 kit */
     song.sel = 0;
     song.master_q12 = 2048;
     autosave_resume();                        /* the project as it was left (project.c) */
@@ -197,22 +199,6 @@ UI_SMALL static void felucca_init(void)
     layers_init();                            /* the panel's layer buttons for the keys (ui_layers.c) */
     go_home();
     ui.force = 1;
-}
-
-/* the codec's mute comes off after 0.25 s of silence with its clocks running, and the sound fades in 40 ms later; it used
- * to come off before the clocks ran, a pop at every start. 1: done */
-static int audio_open(void)
-{
-    static uint32_t t0;
-    if (!boot_hold)
-        return 1;
-    if (!t0)
-        t0 = fm1_ms | 1u;
-    if (fm1_ms - t0 >= 250u)
-        fm1_audio_mute(0);
-    if (fm1_ms - t0 >= 290u)
-        boot_hold = 0;
-    return !boot_hold;
 }
 
 static void fm1_main(void)
@@ -235,7 +221,7 @@ static void fm1_main(void)
 #endif
     settings_init();
 #if FELUCCA_BT
-    bt_boot(bootguard.failed);                          /* (its supplies before the screen, the audio and core 1) */
+    bt_boot(bootguard.failed);                          /* (its supplies before the screen and core 1) */
 #endif
     lcd_init();
     scr_fast = lcd_baud == 0u;
@@ -271,11 +257,10 @@ static void fm1_main(void)
             song.master_q12 = (k10 * k10) >> 8;
         }
     }
-    cpu1_boot();                                        /* (0.7) the second core: at power-on, before the audio and the
+    cpu1_boot();                                        /* (0.7) the second core: at power-on, before the interrupts and the
                                                          * timers (X0X: started later it never reaches its entry);
                                                          * if it does not answer, Tugboat runs on one core (cpu1.c) */
-    boot_hold = 1;
-    audio_init();
+    fm1_irq_attach(FM1_IRQ_ALNK0, isr_alnk0, 3);        /* the sound may start (audio_init) */
 #if FELUCCA_CDC
     usb_cdc_on = usb_serial;                            /* menu USB SERIAL (persist_boot read it): before USB starts */
 #endif
@@ -307,7 +292,6 @@ static void fm1_main(void)
         while ((t = fm1_ms - t0) < SPL_MS && !fm1_in.buttons && !fm1_in.notes) {
             uint32_t from = fm1_ticks(), due;
             fm1_wdt_feed();
-            audio_open();
 #if TUGBOAT_SYNTH
             led_sea(t, SPL_MS);
 #endif
@@ -329,8 +313,6 @@ static void fm1_main(void)
         } else
             lcd_fill(0, 0, 240, 240, C_BLACK);
     }
-    while (!audio_open())
-        fm1_wdt_feed();
     scr_p = scr_pp = 0u, scr_ms = 0;                    /* the sea becomes HOME's wave, the rest slides in: ui_draw */
 
 #if FELUCCA_BT
@@ -400,10 +382,8 @@ static void fm1_main(void)
 #if FELUCCA_ARRANGER
             persist_flush_now();                        /* an update ends in a reset: RAM-only work first */
 #endif
-            fm1_audio_mute(1);                          /* (it ends in a reset) */
             if (flash_ok)
                 ota_session();                          /* returns only if nothing was committed */
-            fm1_audio_mute(0);
             lcd_fill(0, 0, 240, 240, C_BLACK);
             ui.force = 1;
         }
@@ -481,7 +461,6 @@ UI_SMALL void fm1_cstart(void)
     uint32_t *s, *d, p3, src, wdt, boot_mode;
     fm1_cpu1_halt();                            /* (SLOOP 2.8.3, X0X 20353c9) a second core left running by the reset would
                                                  * read the RAM cleared below (fm1_sys.h: registers only) */
-    fm1_audio_mute(1);                          /* before anything else: no pop (audio_open) */
     fm1_time_init();
     fm1_supplies_stock();                       /* (2.7) VDC14 1.60 V, SYSVDD 1.38 V, as M-VAVE's firmware: both cores
                                                  * read the flash and SRAM right on every unit (fm1_sys.h) */
@@ -517,6 +496,16 @@ UI_SMALL void fm1_cstart(void)
     fm1_boot.p3_rst = (uint8_t)p3;
     fm1_boot.rst_src = src;
     fm1_boot.wdt_con = (uint8_t)wdt;
+    if (boot_mode != BOOT_RECOVERY) {
+#ifdef BT_RAILS
+        if (!bootguard.failed)
+            bt_rails = (uint8_t)(fm1_power_stock() != 0);   /* M-VAVE's own supplies, before the sound chip's clocks (ChoralRoot) */
+#endif
+        audio_init();                           /* before all that takes time: the sound chip pops when its clocks come late
+                                                 * (hal/fm1_audio.h). Silence, and no interrupt of its own, until the synth is
+                                                 * ready in fm1_main (rack_set, the settings and the like end with them on) */
+        fm1_irq_mask(FM1_IRQ_ALNK0);
+    }
 #if FELUCCA_OTA
     if (boot_mode == BOOT_RECOVERY || recovery_key())
         recovery_main();

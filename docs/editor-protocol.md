@@ -290,7 +290,7 @@ empty). Numbers are 5 × 7 bit (u35, LSB first); data is pack7.
 | 35 BK_GET | id, offset u35, count (2 × 7 bit, 1..256) | id, rc (0 ok, 1 arguments, 5 the snapshot is gone: LIST again), offset u35, count, pack7 data |
 | 36 BK_PUT | op 0 begin: id 0..9 (8: v9, 9: v10), length u35, CRC-32 u35 · op 1 data: id, offset u35, pack7 (≤ 256 bytes, in order) · op 2 commit: id · op 3 abort: id | op, id, rc: 0 ok, 1 arguments, 2 not a valid object (CRC, magic, sizes, ranges), 3 stop the song first (projects and preset banks; since 2.5 the settings too when their song order differs), 4 flash, 5 no begin for this object (or more than 15 s ago) |
 
-Tugboat 26.1 adds **15**, the loop (`firmware/src/loop_store.c`: a 32-byte header, then 6 bytes a note; length 0 = no loop; rc 3
+Tugboat 26.1 adds **15**, the loop (`firmware/src/loop_store.c`: a 32-byte header, then 6 bytes a note; from v19 also `LOP2`: up to 160 bars, a level for each of 16 tracks, then 7 bytes a note; length 0 = no loop; rc 3
 while it plays or records), and **16**, the colours of CUSTOM and whether THEME is LIGHT (`theme_t` in `gfx.c`; length 0 = none; restore it after the
 settings, which turn CUSTOM off). Bluetooth's keys are never in a backup.
 
@@ -580,7 +580,7 @@ G_COUNT is 61. The effects are globals, but belong to the sound:
 | global | what |
 |---|---|
 | 34 | the layout: 1>2>3>4, 1\|2\|3\|4, 1>234, 123>4, 12\|34, 1>2>34, 12>3>4, 1>23>4, LOOP (2 and 3 go round), DUB (2, 3, 4 go round) |
-| 35 | KEEP: 1: a new sound or synth leaves the effects as they are (not part of the sound) |
+| 35 | no setting: 1 while a song is on (a loop record with bit 4 of `more`): a new sound leaves the effects as they are, and every track goes through them |
 | 36 | the feedback of LOOP and DUB |
 | 37 + 5k .. 41 + 5k | slot k (0..3): TYPE, MIX, A, B, C |
 | 57 + k | slot k's mode: 0 INSERT, 1 SEND, 2 BYPASS |

@@ -4,7 +4,7 @@ static uint32_t arrangement_ready(void)
 {
     uint32_t i, ready = 0;
     for (i = 0; i < ARR_SCENES; i++)
-        if (proj_ok(&proj_slot[i])) ready |= 1u << i;
+        if (!TUGBOAT_SYNTH && proj_ok(&proj_slot[i])) ready |= 1u << i;
     return ready;
 }
 
@@ -12,9 +12,9 @@ static uint32_t arrangement_ready(void)
  * chain (seq.c chain_*) plays each of its sections this long */
 static uint32_t section_bars(uint32_t s)
 {
-    const project_t *p = &proj_slot[s & 3u];
+    const project_t *p = TUGBOAT_SYNTH ? 0 : &proj_slot[s & 3u];
     uint32_t k, bars = 1;
-    if (!proj_ok(p))
+    if (TUGBOAT_SYNTH || !proj_ok(p))
         return 1;
     for (k = 0; k < (TUGBOAT_SYNTH ? 1u : NTRK); k++) {   /* (Tugboat: track 1's sequencer only) */
         uint32_t len = (uint32_t)clamp(p->t[k].p[P_SLEN], 1, NSTEP), u = div_units((uint32_t)p->t[k].p[P_SDIV] % NDIV_STEP);
@@ -40,7 +40,8 @@ static void arrangement_apply(uint32_t scene)
         t->arp_ch[0] = t->arp_ch[1] = t->arp_ch[2] = 0;
         t->rskip_lanes = 0;
     }
-    proj_apply(&proj_slot[scene], 0);
+    if (!TUGBOAT_SYNTH)
+        proj_apply(&proj_slot[scene], 0);
     sync_reload = 1;
     ui.force = 1;
 }
@@ -51,13 +52,15 @@ static project_t song_keep __attribute__((section(".pool")));
 static uint8_t song_kept;
 static void song_backup(void)                  /* (audio ISR: seq_start) */
 {
+    if (TUGBOAT_SYNTH)                             /* (no songs) */
+        return;
     proj_capture(&song_keep);
     song_kept = 1;
 }
 static void song_restore(void)                 /* (audio ISR: seq_stop) */
 {
     uint32_t i;
-    if (!song_kept)
+    if (TUGBOAT_SYNTH || !song_kept)
         return;
     song_kept = 0;
     for (i = 0; i < NTRK; i++) {

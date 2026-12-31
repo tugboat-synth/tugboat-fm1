@@ -190,6 +190,8 @@ static int bt_unit_read(void *ctx, uint32_t off, uint8_t *dst, uint32_t n)
     return st_read(FM_UNIT + (off - FMV_UNIT), dst, n);
 }
 
+#define BT_RAILS 1
+static uint8_t bt_rails;                                /* fm1_power_stock ran at power-on (main.c) */
 static void bt_boot(uint32_t failed)                    /* power-on, after persist_boot: does the radio start? */
 {
     static const struct ble_rf_trims SDK = {{0x0B, 0x0B}, {1, 7, 4, 7, 11, 1, 7}, {0}, {0}};
@@ -201,7 +203,7 @@ static void bt_boot(uint32_t failed)                    /* power-on, after persi
     if (!ble_vm_scan(bt_unit_read, 0, &info, &bt.trims, 0, 0))
         bt.trims = SDK;                                 /* (none: the SDK's; the radio measures the rest itself) */
     fm1_rf_cal_on = 1;
-    bt.go = (uint8_t)(fm1_power_stock() != 0);          /* M-VAVE's own supplies: the radio needs them */
+    bt.go = (uint8_t)(bt_rails || fm1_power_stock() != 0);          /* M-VAVE's own supplies: the radio needs them */
     if (bt.go)
         ble_hw_wl82_attach();                           /* its interrupts, masked: here, as main.c write-protects the
                                                          * table (fm1_guard_lock_top) before bt_start */

@@ -21,7 +21,7 @@ UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENG
 /* at most 5 characters, and no wider than maxw */
 UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int32_t maxw)
 {
-    str_cpy(d, src, is_eng_name(src) ? 8 : TUGBOAT_SYNTH && maxw >= 54 ? 7 : 6);   /* engine names are kept whole */
+    str_cpy(d, src, is_eng_name(src) ? 8 : TUGBOAT_SYNTH && maxw >= 56 ? 8 : TUGBOAT_SYNTH && maxw >= 54 ? 7 : 6);   /* engine names are kept whole */
     while (d[0] && text_w(f, d) > maxw)
         d[str_len(d) - 1u] = 0;
 }
@@ -153,10 +153,10 @@ UI_SMALL static void scr_end(void)
 }
 /* full redraw: the strips (head, columns, graph, foot) cover the rest, so only
  * the space between them is cleared, then the rules are drawn */
-UI_SMALL static void sep_draw(void)                       /* the lines between the columns (the settings: none) */
+UI_SMALL static void sep_draw(void)                       /* the lines between the columns */
 {
     uint32_t i;
-    for (i = 1; i < 4u && (ui.home || cur_page()->scope != SC_SET); i++)
+    for (i = 1; i < 4u; i++)
         scr_fill(i * 60u - 1u, Y_LABEL + 2, 1, Y_SEP_END - Y_LABEL - 2, C_LINE);
 }
 UI_SMALL static void draw_frame(void)
@@ -194,7 +194,7 @@ static void frame_foot(uint32_t n, uint32_t at, const uint16_t *ic, const char *
  * out as the new one comes in: both are drawn, the old one with the state it had. Pictures that are (nearly) the same stay */
 #define SLIDE_MS 200u
 static struct {
-    uint8_t home, page, hg, on, still, look, full, cols, lines;            /* .. the page shown; sliding; its picture stays; drawing columns */
+    uint8_t home, page, hg, on, still, look, full, cols;            /* .. the page shown; sliding; its picture stays; drawing columns */
     uint8_t o_home, o_page, o_hg;                       /* the one going out */
     int8_t dir;
     uint32_t frame, t0, t1;                             /* the last frame that drew a page; since when the columns slide, the picture */
@@ -231,7 +231,7 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     if (icon == ICON_AUTO)
         icon = icon_for_label(label);
     fit(l, label, &FONT_S, 54 - LABEL_X);
-    fit(v, val, &FONT_S, TUGBOAT_SYNTH || is_eng_name(val) ? 56 : 40);   /* engine names whole */
+    fit(v, val, &FONT_S, TUGBOAT_SYNTH || is_eng_name(val) ? 58 : 40);   /* engine names whole */
     fit(u, unit, &FONT_S, 54 - text_w(&FONT_S, v) - 3);
     str_cpy(key, l, 8);                                 /* cache key: texts + colour + gauge */
     str_cpy(key + str_len(key), "|", 2);
@@ -573,8 +573,8 @@ static uint32_t loop_sig(void);                       /* ui_frame.c */
 static void graph_loop(void);
 static uint32_t build_sig(void);
 static uint32_t set_sig(void);                        /* ui_menu.c: the settings' pages */
-static void set_columns(void);
-static void graph_set(void);
+static void graph_set(const page_t *pg);
+static const char *mi_name(uint32_t i);
 static void graph_build(void);
 static void loop_screen(const char *title, const char *hint);   /* ui_keys.c */
 #endif
@@ -625,6 +625,8 @@ UI_SMALL static uint32_t graph_signature(void)
 #if TUGBOAT_SYNTH
     if (pg->graph == GR_SET)
         h ^= set_sig();
+    if (pg->fam == FAM_GLO && song.playing)          /* (TEMPO: the beat) */
+        h ^= (clk_beat + 1u) * 40503u;
     if (pg->graph == GR_SCALE)
         h ^= fm1_in.notes * 40503u;
     if (pg->graph == GR_SCALE && chord_build(t))
@@ -675,6 +677,22 @@ UI_SMALL static int32_t list_roll(uint32_t key, uint32_t at, uint32_t n, uint32_
     lroll.key = key, lroll.at = at;
     lroll.off = lroll.off > 1 || lroll.off < -1 ? lroll.off / 2 : 0;
     return lroll.off;
+}
+/* a line of a list, the same on every page: its icon, its name, what it is at the right; the one in use lit */
+UI_SMALL static void list_line(int32_t row, int lit, int32_t icon, const char *s, const char *right, int there)
+{
+    int32_t y = 4 + row * 17;
+    if (lit)
+        cv_rr(0, y, 240, 17, C_LINE);
+    if (icon >= 0)
+        cv_icon(6, y + 2, (uint32_t)icon, !there ? C_DIM : lit ? C_WHITE : C_GRAY);
+    cv_text(icon >= 0 ? 26 : 6, y, &FONT_S, s, !there ? C_DIM : lit ? C_WHITE : C_GRAY);
+    cv_text(236 - text_w(&FONT_S, right), y, &FONT_S, right, lit && there ? C_GRAY : C_DIM);
+}
+UI_SMALL static void list_knob(int32_t row, uint32_t k, const char *s)
+{
+    knob_badge(4, 5 + row * 17, ICON_KNOB_1 + k, C_HI);
+    cv_text(26, 4 + row * 17, &FONT_S, s, C_GRAY);
 }
 UI_SMALL static void graph_engines(uint32_t by)
 {
@@ -1139,8 +1157,7 @@ UI_SMALL static void graph_content(void)
             graph_loop();
             break;
         case GR_SET:
-            cv_oy = 0;
-            graph_set();
+            graph_set(pg);
             break;
         case GR_PADS:
             graph_pads();
@@ -1181,7 +1198,7 @@ UI_SMALL static void graph_content(void)
         }
     }
 #if TUGBOAT_SYNTH                                       /* (26.1) the value turned last: always there, always in its place */
-    if (!ui.home && !ui.brw_t && pg->graph != GR_BROWSE && pg->graph != GR_SLOTS && pg->graph != GR_USER && pg->graph != GR_ROLL && pg->graph != GR_LOOP && pg->graph != GR_ENGS && pg->graph != GR_SET) {
+    if (!ui.home && !ui.brw_t && pg->graph != GR_BROWSE && pg->graph != GR_SLOTS && pg->graph != GR_USER && pg->graph != GR_ROLL && pg->graph != GR_LOOP && pg->graph != GR_ENGS) {
         cv_oy = 0;
         readout();
     }
@@ -1339,7 +1356,7 @@ UI_SMALL static void column_of(uint32_t c, const param_desc_t *d, const int16_t 
     kp_n = d->fmt == F_ENUM || d->fmt == F_ONOFF ? (uint32_t)(d->max - d->min + 1) : 0u;
     kp_zero = kp_n == 2u ? *vp != d->min : d->min < 0 && d->max > 0 ? -d->min * 1000 / (d->max - d->min) : d->fmt == F_CDB ? 500 : 0;
     kp_bar = (uint8_t)home_col_bar(vp);
-    if (d->names == N_GO)
+    if (DESC_GO(d))
         kp_n = 1;                                       /* (turned, it does it) */
     if (mac_of(d) >= 0) {                               /* a macro: the picture of what it moves */
         icon = icon_for_label(mac_to[mac_of(d)]);
@@ -1361,17 +1378,6 @@ UI_SMALL static void draw_columns(void)
     char val[12];
     const char *unit;
 #if TUGBOAT_SYNTH
-    if (!ui.home && cur_page()->scope == SC_SET) {
-        set_columns();
-        return;
-    }
-    if (!slide.cols && ui.col[0][0] == 1)               /* (after the settings' lines: what is between the columns) */
-        scr_clear(0, Y_LABEL, 240, Y_SEP_END - Y_LABEL), sep_draw();
-    if (slide.cols && slide.lines) {
-        slide_clip(0, 240);
-        for (c = 1; c < 4u; c++)
-            cv_rect((int32_t)c * 60 - 1, 2, 1, Y_SEP_END - Y_LABEL - 2, C_LINE);
-    }
     for (c = 0; c < 4u; c++) {
         int16_t *vp = 0;
         const param_desc_t *d = ui.home ? home_param(c, &vp) : page_desc(cur_page(), c, &vp);
@@ -1451,9 +1457,9 @@ UI_SMALL static void draw_columns(void)
         int used = up_used(ui.uslot);
         up_slot_label(val, ui.uslot);
         draw_column(0, "SLOT", val, "", VAL(0u), (int32_t)ui.uslot * 1000 / (int32_t)(UP_SLOTS - 1u), ICON_AUTO);
-        draw_column(1, "LOAD", "--", "", used ? C_HI : C_DIM, -1, ICON_AUTO);
-        draw_column(2, "ERASE", "--", "", used ? C_HI : C_DIM, -1, ICON_AUTO);
-        draw_column(3, "SAVE", "--", "", C_HI, -1, ICON_AUTO);
+        draw_column(1, "LOAD", TUGBOAT_SYNTH ? "TURN" : "--", "", used ? C_HI : C_DIM, -1, ICON_AUTO);
+        draw_column(2, "ERASE", TUGBOAT_SYNTH ? "TURN" : "--", "", used ? C_HI : C_DIM, -1, ICON_AUTO);
+        draw_column(3, "SAVE", TUGBOAT_SYNTH ? "TURN" : "--", "", C_HI, -1, ICON_AUTO);
         return;
     }
     if (cur_page()->scope == SC_STEP) {                 /* (1.0, SLOOP 2.7.2) NOTES: NOTE PITCH LEN FORCE of the note under edit */
@@ -1628,7 +1634,7 @@ UI_SMALL static void slide_ink(uint32_t *n)
 UI_SMALL static uint32_t slide_full(void)
 {
     uint32_t g = cur_page()->graph;
-    return !ui.home && (g == GR_BROWSE || g == GR_SLOTS || g == GR_USER || g == GR_ROLL || g == GR_ENGS || g == GR_LOOP || g == GR_SET);
+    return !ui.home && (g == GR_BROWSE || g == GR_SLOTS || g == GR_USER || g == GR_ROLL || g == GR_ENGS || g == GR_LOOP);
 }
 /* does the page change with this frame, and by a tab? */
 UI_SMALL static int32_t slide_way(uint32_t t)            /* 0 .. 240, t ms after it began: quick off, slow in */
@@ -1664,7 +1670,6 @@ UI_SMALL static void cols_strip(void)                    /* the four columns in 
     uint32_t i;
     int old;
     slide.cols = 1;
-    slide.lines = slide.on && !slide.o_home && !ui.home && (PAGES[slide.o_page].scope == SC_SET || cur_page()->scope == SC_SET);   /* (each page brings its own) */
     cv_begin(240, Y_SEP_END - Y_LABEL, C_BLACK);
     FT0;
     if (!slide.on)
@@ -1682,7 +1687,7 @@ UI_SMALL static void cols_strip(void)                    /* the four columns in 
     FT1(5);
     slide.cols = 0;
     cv_ox = cv_x0 = 0, cv_x1 = 240;
-    for (i = 1; i < 4u && !slide.lines && (ui.home || cur_page()->scope != SC_SET); i++)
+    for (i = 1; i < 4u; i++)
         cv_rect((int32_t)i * 60 - 1, 2, 1, Y_SEP_END - Y_LABEL - 2, C_LINE);
     cv_blit(0, Y_LABEL);
 }
@@ -1798,9 +1803,10 @@ UI_SMALL static void ui_draw_all(void)
         page_entered();
     }
     pads_tick();
-    if (rec_go) {                                       /* the take started: say so */
+    if (rec_go) {                                       /* the take started: say so (Tugboat: the top bar's red disc does) */
         rec_go = 0;
-        ui_message("RECORDING");
+        if (!TUGBOAT_SYNTH)
+            ui_message("RECORDING");
     }
     if (ft_bars) {                                      /* a free take closed: the loop it made */
         char m[24];
@@ -1837,7 +1843,7 @@ UI_SMALL static void ui_draw_all(void)
     }
 #if TUGBOAT_SYNTH
     if ((rec_wait || ft_on || lp_first) && !ui.menu) {  /* REC: the loop, until the take is closed */
-        loop_screen("REC", ui.brw_t ? "" /* (another sound: its name) */ : ft_on ? "REC: LOOP IT  PLAY: DROP" : lp_first ? "REC: LOOP IT" : "PLAY: GO   REC: CANCEL");
+        loop_screen("REC", ui.brw_t ? "" /* (another sound: its name) */ : ft_on ? "~R LOOP IT  ~L DROP" : lp_first ? "~R LOOP IT" : "~L GO  ~R CANCEL");
         ui_timers();
         ui.force = 0;
         return;

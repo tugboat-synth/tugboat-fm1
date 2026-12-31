@@ -16,6 +16,9 @@ static int project_used(uint32_t slot);
 static int up_used(uint32_t k);              /* user presets: upreset.c */
 static int up_load(uint32_t k);
 static int up_load_to(track_t *t, uint32_t k);
+#if TUGBOAT_SYNTH
+static void loop_keep(void);                          /* ui_synth.c */
+#endif
 static uint32_t up_count(void);
 static uint32_t up_nth(uint32_t n);
 static uint32_t up_rank(uint32_t slot);
@@ -525,9 +528,9 @@ UI_SMALL static void go_home(void)
 
 /* the parts' sounds at power-on (engine, preset): bass, pad, lead */
 #if TUGBOAT_SYNTH                  /* Tugboat: the instrument plays TUGBOAT (HYBRID's first patch) */
-static const uint8_t TRK_DEF[NPART][2] = {{ENGI_HYBRID, 0}, {1, 0}, {4, 5}};
+static const uint8_t TRK_DEF[NPART][2] = {{ENGI_HYBRID, 0}, {1, 0}, {4, 5}, [NPART - 1] = {NPART > 3 ? 0 : 4, NPART > 3 ? 0 : 5}};
 #else
-static const uint8_t TRK_DEF[NPART][2] = {{0, 0}, {1, 0}, {4, 5}};   /* ANALOG 808 BOOM, DIGITAL RHODES, SAMPLE LOFI FLUTE */
+static const uint8_t TRK_DEF[NPART][2] = {{0, 0}, {1, 0}, {4, 5}, [NPART - 1] = {NPART > 3 ? 0 : 4, NPART > 3 ? 0 : 5}};   /* ANALOG 808 BOOM, DIGITAL RHODES, SAMPLE LOFI FLUTE */
 #endif
 UI_SMALL static uint32_t trk_def_engine(uint32_t i) { return i < NPART ? TRK_DEF[i][0] : 0u; }
 
@@ -580,6 +583,7 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
 #if TUGBOAT_SYNTH
     if (t == &trk[0]) {
         hist_before_load();
+        loop_keep();
         part_unsilence(t);
     }
 #endif
@@ -636,7 +640,7 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
     if (t == &trk[0])
     {
         fx_adopt();                                  /* (26.1: DRIVE, CHOR .. into the slots) */
-        if (song.g[G_FXKEEP])                        /* KEEP: as they were */
+        if (fx_kept())                               /* a song: as they were */
             fxs_put(keep_fx);
     }
     mseq_init(t);                                    /* (0.8) the MOD SEQ: the shapes to start from */
@@ -654,7 +658,7 @@ UI_SMALL static void set_engine_of(track_t *t, uint32_t ei)
         return;
 #if TUGBOAT_SYNTH
     if (t == &trk[0])
-        hist_before_load();
+        hist_before_load(), loop_keep();
 #endif
     sound_fade_begin(t);
     fm1_irq_off();
@@ -1175,11 +1179,25 @@ UI_SMALL static void find_open(uint32_t groups)              /* a turn of ALGORI
         find_by = FB_SYNTH;
     ui.brw_t = FIND_T, ui.brw_eng = (uint8_t)groups;
 }
-UI_SMALL static void find_left(void)                         /* the list is gone: PRESETS goes on from the sound that plays, not from a group it is not in */
+UI_SMALL static void fav_match(void)                         /* the sound playing is a favourite: that one */
+{
+    uint32_t b[FAV_N], nf = fav_list(b), i, n, cur = base_pos(&n);
+    if ((fav_at >= 0 && (uint32_t)fav_at < nf && b[fav_at] == cur) || fav_key() == FAV_NONE)
+        return;
+    for (i = 0; i < nf; i++)
+        if (b[i] == cur) {
+            fav_at = (int8_t)i;
+            break;
+        }
+}
+UI_SMALL static void find_left(void)                         /* no list on the screen (it is gone, at power-on, a sound from the editor or MIDI): PRESETS
+                                                              * goes on from the sound that plays, not from a group it is not in */
 {
     uint32_t at, pos, n;
     if (find_by == FB_SYNTH || is_drum(TSEL))
         return;
+    if (find_by == FB_MINE)
+        fav_match();
     n = find_sounds(~0u, &at, &pos);
     if (!n || pos >= n)
         find_by = FB_SYNTH, ui.force = 1;
@@ -1192,7 +1210,7 @@ UI_SMALL static void find_close(void)
 }
 UI_SMALL static int find_walk(int32_t s)                     /* SELECT, the list on the screen: how it is grouped. The sound stays */
 {
-    uint32_t was = find_by, i, cur, n, b[FAV_N], nf;
+    uint32_t was = find_by;
     if (!ui.brw_t || is_drum(TSEL))
         return 0;
     find_open(1);                                       /* (the groups: what ALGORITHM turns now) */
@@ -1201,12 +1219,8 @@ UI_SMALL static int find_walk(int32_t s)                     /* SELECT, the list
         return 1;
     settings_later = 1;
     ui.force = 1;
-    if (find_by == FB_MINE && fav_at < 0)               /* (the sound playing is a favourite: that one) */
-        for (i = 0, nf = fav_list(b), cur = base_pos(&n); i < nf; i++)
-            if (b[i] == cur) {
-                fav_at = (int8_t)i;
-                break;
-            }
+    if (find_by == FB_MINE)
+        fav_match();
     return 1;
 }
 UI_SMALL static void sound_step(int32_t s)                    /* PRESETS: the next sound of the group, round */

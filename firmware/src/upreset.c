@@ -661,7 +661,7 @@ UI_SMALL static int up_load_to(track_t *t, uint32_t k)
                                                          * preset's (an older preset's HOLD meant nothing there) */
 #if TUGBOAT_SYNTH
     if (t == &trk[0])
-        hist_before_load();                             /* (0.7: the edits a step of their own, ui_synth.c) */
+        hist_before_load(), loop_keep();                /* (0.7: the edits a step of their own, ui_synth.c) */
 #endif
     sound_fade_begin(t);
     if (keep_arp)
@@ -678,7 +678,7 @@ UI_SMALL static int up_load_to(track_t *t, uint32_t k)
         fxs_take(was);
         fxs_put(up_fx_get(r, fx) ? fx : 0);
         fx_adopt();                                     /* (one from before: its DRIVE, INSERT, sends) */
-        if (song.g[G_FXKEEP])                           /* (KEEP: as they were) */
+        if (fx_kept())                                  /* (a song: as they were) */
             fxs_put(was);
     }
     if (up_has_ms(r))                                   /* (0.8) its MOD SEQ, or the shapes to start from */

@@ -57,13 +57,13 @@ static void mallet_strike(track_t *t, voice_t *v, md_voice *s, uint32_t inc, int
     const int16_t *p = t->p;
     const int32_t k = clamp(p[P_E0], 0, ML_NUM - 1), note = clamp(v->note, 24, 108);
     const ml_t *M = &ML[k];
-    int32_t gs[2u * ML_M], top = 1, i, q, base, at, up = note > M->from ? (note - M->from) * M->drop / 12 : 0;
+    int32_t gs[2u * ML_M], top = 1, i, q, base, at, at0, up = note > M->from ? (note - M->from) * M->drop / 12 : 0;
     s->nm = s->nb = 0, s->inc = inc, s->low = 20000;
-    s->c = M->c + (note - 72) * (note < 72 ? M->lo : M->hi) / 16 + (fx_p(p[P_E1]) - 64) * 14 + ((shape - (64 << 8)) >> 5) + md_vary(&s->nz, 40);
+    s->c = M->c + (note - 72) * (note < 72 ? M->lo : M->hi) / 16 + (fx_p(p[P_E1]) - 64) * 14 + ((shape - (64 << 8)) >> 5) + md_vary(&s->nz, 8);
     s->p = M->p;
     s->mu = fx_exp2((note < 84 ? note - 84 : 0) * 17) * M->mu >> 15;                   /* the mallet to the bar: a low bar is long and heavy */
     q = fx_exp2((64 - fx_p(p[P_E2])) * 10 + md_vary(&s->nz, 12));
-    at = clamp(M->p0 + ((fx_p(p[P_E3]) - 64) * 3 >> 1) + md_vary(&s->nz, 5), 0, 120);
+    at0 = clamp(M->p0 + ((fx_p(p[P_E3]) - 64) * 3 >> 1), 0, 120), at = clamp(at0 + md_vary(&s->nz, 1), 0, 120);
     /* as loud at every pitch: a mode swings the wider the slower it is */
     base = (int32_t)(((uint64_t)inc * 11u) >> 20) * 127 / clamp(v->vel, 16, 127);
     base = base * 1100 / (s->mu + 60);
@@ -77,7 +77,7 @@ static void mallet_strike(track_t *t, voice_t *v, md_voice *s, uint32_t inc, int
         f = (int32_t)((x * 44100u) >> 32);
         if (M->p0 >= 0) {
             j = i < 3 ? FREE[i] : FREE[2] + (uint32_t)(i - 2) * 16384u;
-            in = osc_sine((((uint32_t)at * j) << 9) + (i & 1 ? 0u : 0x40000000u)) >> 1;
+            in = osc_sine((((uint32_t)(i ? at : at0) * j) << 9) + (i & 1 ? 0u : 0x40000000u)) >> 1;
         }
         d = (M->d0 + (f * (i ? M->d2 : M->d1) >> 10) + (((f >> 5) * (f >> 5)) >> 10) * M->sq) / 16 + md_vary(&s->nz, 2);
         d = md_q(clamp(d, 1, 280), q, 15);
@@ -105,7 +105,7 @@ static void mallet_strike(track_t *t, voice_t *v, md_voice *s, uint32_t inc, int
     for (i = 0; i < (int32_t)s->nm; i++)
         s->m[i].g = (int16_t)(gs[i] * 128 / top);
     q = (int32_t)v->vel - 112;
-    md_hit(s, md_q(6390000, fx_exp2(q * 256 / 36 + md_vary(&s->nz, 12)), 15));
+    md_hit(s, md_q(6390000, fx_exp2(q * 256 / 50 + md_vary(&s->nz, 6)), 15));
 }
 /* UNISON (voice.c unison_spread): struck in step the voices would stack; so each a little later, up to 11 ms */
 static __attribute__((unused)) void mallet_spread(track_t *t, voice_t *v, uint32_t r) { ((mallet_t *)eng_ram(t))->v[nw_ix(t, v)].wait = (uint8_t)(r >> 28); }
@@ -145,11 +145,11 @@ static void mallet_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 }
 static const preset_t MALLET_PRESETS[] = {
     /* {MODEL, MALET, DECAY, POS, TONE, TUBE, MOTOR, RATE}, {A D S R} */
-    {"MARIMBA", {ML_MARIM, 64, 64, 64, 64, 64, 0, 60}, {0, 127, 127, 112}, 0, 0, FX(0, 0, 0, 22)},
-    {"XYLOPHONE", {ML_XYLO, 64, 64, 64, 64, 64, 0, 60}, {0, 127, 127, 112}, 0, 0, FX(0, 0, 0, 20)},
+    {"MARIMBA", {ML_MARIM, 64, 64, 64, 64, 64, 0, 60}, {0, 127, 127, 112}, 0, 0, FX(0, 0, 0, 30)},
+    {"XYLOPHONE", {ML_XYLO, 64, 64, 64, 64, 64, 0, 60}, {0, 127, 127, 112}, 0, 0, FX(0, 0, 0, 30)},
     {"VIBRAPHONE", {ML_VIBES, 64, 64, 64, 64, 64, 70, 74}, {0, 127, 127, 84}, 0, 0, FX(0, 0, 0, 28)},
     {"SOFT VIBES", {ML_VIBES, 30, 74, 58, 50, 80, 0, 60}, {0, 127, 127, 92}, 0, 0, FX(0, 0, 14, 44)},
-    {"GLOCKENSPIEL", {ML_GLOCK, 64, 64, 64, 64, 0, 0, 60}, {0, 127, 127, 118}, 0, 0, FX(0, 0, 0, 34), XP(P_TRANS + 1, 12)},
+    {"GLOCKENSPIEL", {ML_GLOCK, 56, 64, 64, 64, 0, 0, 60}, {0, 127, 127, 118}, 0, 0, FX(0, 0, 0, 34), XP(P_TRANS + 1, 12, XP_KEY(MT_AMP, 50))},
     {"CELESTA", {ML_CELST, 64, 64, 64, 64, 50, 0, 60}, {0, 127, 127, 90}, 0, 0, FX(0, 0, 0, 30), XP(P_TRANS + 1, 12)},
     {"KALIMBA", {ML_KALIM, 64, 64, 64, 64, 0, 0, 60}, {0, 127, 127, 108}, 0, 0, FX(0, 0, 10, 30)},
     {"MUSIC BOX", {ML_MBOX, 64, 64, 64, 64, 0, 0, 60}, {0, 127, 127, 118}, 0, 0, FX(0, 0, 0, 36), XP(P_TRANS + 1, 12)},

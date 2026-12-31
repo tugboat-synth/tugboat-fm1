@@ -81,6 +81,7 @@ UI_SMALL static int ed_bench_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
         fm1_plainexec(FM_WAVES, FM_WAVES_END, a[1], &r);
         ed_bk_u32(r.found), ed_bk_u32(r.called), ed_bk_u32(r.wrong), ed_bk_u32(r.cold), ed_bk_u32(r.warm);
     }
+#if FELUCCA_BENCH > 1
     else if (op == 6u) {
         uint32_t i;
         for (i = 0; i < PROF_N; i++)
@@ -96,6 +97,7 @@ UI_SMALL static int ed_bench_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
         if (a[1] == 127u)
             prof_stop = 0;
     }
+#endif
     else if (op == 8u && n == 3u) {                         /* the panel written at lsb / (a[1] + 1), a[2] rows, and read back */
         uint32_t i, r, bad = 0, x = 1u + fm1_ms, t;
         uint8_t id[4], px[24];

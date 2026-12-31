@@ -216,18 +216,18 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 
 static const preset_t FORMANT_PRESETS[] = {
     /* VOWEL VOWL2 TALK SHIFT | BUZZ BREATH Q RAND ; vowels A E I O U over 0..127 */
-    {"CHOIR AAH", {0, 0, 0, 0, 40, 22, 60, 0}, {85, 90, 115, 95}, 0, 0, FX(0, 60, 10, 70)},
-    {"SOUL OOH", {110, 0, 0, 0, 30, 30, 55, 0}, {70, 90, 115, 90}, 0, 0, FX(0, 60, 10, 70)},
-    {"TALKBOX", {32, 95, 60, 0, 100, 4, 75, 0}, {4, 70, 110, 40}, 0, 1, FX(10, 15, 20, 25),
+    {"CHOIR AAH", {0, 0, 0, 0, 40, 22, 60, 0}, {74, 90, 115, 95}, 0, 0, FX(0, 60, 10, 70), XP(XP_KEY(MT_AMP, -50))},
+    {"SOUL OOH", {110, 0, 0, 0, 30, 30, 55, 0}, {70, 90, 115, 90}, 0, 0, FX(0, 60, 10, 70), XP(XP_KEY(MT_AMP, -50))},
+    {"TALKBOX", {32, 95, 60, 0, 100, 4, 75, 0}, {4, 70, 110, 40}, 0, 1, FX(10, 15, 20, 30),
      XP(P_GLIDE + 1, 60, P_LD_PIT + 1, 2, P_LRATE + 1, 89)},
     /* SLOOP 2.5: a reedy harmonica, a hand tremolo that comes in on long notes */
-    {"ROBOT", {40, 40, 0, 0, 127, 0, 110, 0}, {0, 60, 110, 20}, 0, 1, FX(10, 0, 20, 15), XP(P_GLIDE + 1, 20)},
-    {"VOX PAD", {20, 100, 110, 0, 50, 30, 60, 10}, {80, 90, 118, 90}, 0, 0, FX(0, 60, 15, 70)},
+    {"ROBOT", {40, 40, 0, 0, 127, 0, 110, 0}, {0, 60, 110, 20}, 0, 1, FX(10, 14, 20, 26), XP(P_GLIDE + 1, 20)},
+    {"VOX PAD", {20, 100, 110, 0, 50, 30, 60, 10}, {72, 90, 118, 90}, 0, 0, FX(0, 60, 15, 70), XP(XP_KEY(MT_AMP, -50))},
 #if TUGBOAT_SYNTH
     /* Tugboat 0.3 */
-    {"MALE CHOIR", {20, 0, 0, -5, 50, 20, 60, 10}, {80, 90, 115, 95}, 0, 0, FX(0, 60, 10, 70)},
+    {"MALE CHOIR", {20, 0, 0, -5, 50, 20, 60, 10}, {72, 90, 115, 95}, 0, 0, FX(0, 60, 10, 70), XP(XP_KEY(MT_AMP, -50))},
     /* 26.1: a dubstep "yoi": U to I in one note, an octave down */
-    {"YOI BASS", {120, 58, 82, 0, 127, 0, 100, 0}, {0, 90, 116, 16}, 0, 1, FX(24, 0, 0, 4), XP(P_GLIDE + 1, 20, P_TRANS + 1, -12)},
+    {"YOI BASS", {120, 58, 82, 0, 127, 0, 100, 0}, {0, 90, 116, 16}, 0, 1, FX(24, 12, 0, 8), XP(P_GLIDE + 1, 20, P_TRANS + 1, -12)},
 #endif
 };
 

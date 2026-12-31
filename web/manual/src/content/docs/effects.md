@@ -40,7 +40,7 @@ Page **FX MODE**, one knob for each effect:
 - **SEND**: the sound stays as it is and the effect is added. For delays and reverbs.
 - **BYPASS**: off.
 
-Effects are saved with the sound. To keep them while you change sounds, turn **KEEP** on, on page **FX MORE**.
+Effects are saved with the sound: another sound brings its own.
 
 ## For everything you hear
 

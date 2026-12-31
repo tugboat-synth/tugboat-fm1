@@ -19,13 +19,17 @@ static void stutr_run(void *st, const int16_t *p, const int32_t *in, int32_t *l,
         s->half = s->len > STU_N, s->len &= ~1u;                /* (a long one, at a slow tempo: every other sample) */
         s->at = 0, s->g = 32767;
     }
+    if (!on && s->on && s->at < s->len)
+        s->g = 0;                                               /* (over before the slice was all written: what follows it is an older one) */
     s->on = on;
     for (i = 0; i < n; i++) {
         int32_t a = l[i], b = r[i];
         if (on || s->w) {
-            if (on && s->at < s->len) {                        /* the first time: written, and heard */
+            if (s->at < s->len) {                              /* the first time: written, and heard */
                 uint32_t m = s->len - s->at;
-                if (!s->half)
+                if (!on)
+                    ;
+                else if (!s->half)
                     s->q[0][s->at] = fx_q(a), s->q[1][s->at] = fx_q(b);
                 else if (s->at & 1u)
                     s->q[0][s->at >> 1] = fx_q((a + s->pa) >> 1), s->q[1][s->at >> 1] = fx_q((b + s->pb) >> 1);

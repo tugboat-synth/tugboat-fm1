@@ -17,7 +17,7 @@ names = json.loads(re.search(r"const ENG_ID = (\[.*?\]);", html)[1])
 core, gone = (set(json.loads(re.search(k + r" = (\[.*?\])", html)[1])) for k in ("SET_CORE", "SET_GONE"))
 fxmods = set(re.findall(r'\["([A-Z]+)", "[^"]+", "[^"]+", "\w+", "rkg', html[html.index("const FX_MODS"):html.index("const fxModOf")]))
 bank = {(names[int(e)], n) for e, l in json.loads(gen_brand.kinds()).items() if int(e) < len(names) for n in l}
-NEEDS = {("PHAT", "TUBE BASS"): "VALVE", ("CLAVI", "ROCK GUITAR"): "AMP"}     # factory sounds that play through an effect module
+NEEDS = {("PHAT", "TUBE BASS"): "VALVE", ("PHAT", "QUAKE BASS"): "DIMEN", ("CLAVI", "ROCK GUITAR"): "AMP"}     # factory sounds that play through an effect module
 sets = [(i, e.split(), x.split(), f and f.split("|")) for i, e, x, f in
         re.findall(r'\{ id: "(\w+)",[^\n]*? eng: "([^"]+)",\s*fx: "([^"]+)",\s*favs: (?:"([^"]+)"|null)', html)]
 cat = ROOT / "build" / "site" / "webapp" / "editor" / "modules" / "catalog.json"

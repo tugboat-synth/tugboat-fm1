@@ -12,7 +12,7 @@ You need an FM-1, a USB cable that carries data, and Chrome or Edge on a compute
 The FM-1 restarts by itself and shows the boat.
 
 :::caution
-Tugboat is a beta. It has bugs and there is no warranty.
+There is no warranty. Save a backup before you install.
 :::
 
 ## Updates

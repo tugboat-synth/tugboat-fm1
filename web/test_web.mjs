@@ -867,14 +867,14 @@ async function editorV5() {
     && names.indexOf("ED_MICRO_GET") + 1 === C.MICRO_GET && names.indexOf("ED_MICRO_SET") + 1 === C.MICRO_SET
     && names.indexOf("ED_FILL_GET") + 1 === C.FILL_GET && names.indexOf("ED_FILL_SET") + 1 === C.FILL_SET
     && /ED_FM6_GET = 68, ED_FM6_PUT, ED_FM6_LIST, ED_FM6_ERASE/.test(ec) && C.FM6_GET === 68 && C.FM6_ERASE === 71
-    && /#define ED_PROTO \(TUGBOAT_SYNTH \? 18u : 11u\)/.test(ec) && /ed_b\(ED_PROTO\);/.test(ec)
+    && /#define ED_PROTO \(TUGBOAT_SYNTH \? 19u : 11u\)/.test(ec) && /ed_b\(ED_PROTO\);/.test(ec)
     && /enum \{ ED_FMX_GET = 90, ED_FMX_PUT, ED_FMX_STORE \};/.test(readFileSync(join(HERE, "../firmware/src/editor_fmx.c"), "utf8"))
     && C.FMX_GET === 90 && C.FMX_STORE === 92
     && /enum \{ ED_MSEQ_GET = 93, ED_MSEQ_PUT, ED_TUNE_GET, ED_TUNE_PUT, ED_KBD = 99 \};/.test(readFileSync(join(HERE, "../firmware/src/editor_fmx.c"), "utf8"))
     && C.MSEQ_GET === 93 && C.MSEQ_PUT === 94 && C.TUNE_GET === 95 && C.TUNE_PUT === 96 && C.RESTART === 98 && C.KBD === 99
     && /enum \{ ED_HY_GET = 77, ED_HY_PUT \};/.test(readFileSync(join(HERE, "../firmware/src/editor_hybrid.c"), "utf8")) && C.HY_GET === 77 && C.HY_PUT === 78
     && /enum \{ ED_DSYN_LIST = 72, ED_DSYN_GET, ED_DSYN_PUT, ED_DSYN_STORE, ED_DSYN_PLAY \};/.test(readFileSync(join(HERE, "../firmware/src/editor_dsyn.c"), "utf8"))
-    && C.DSYN_LIST === 72 && C.DSYN_PLAY === 76, "v5..v18: command numbers and INFO == editor.c / editor_dsyn.c / editor_hybrid.c / editor_fmx.c");
+    && C.DSYN_LIST === 72 && C.DSYN_PLAY === 76, "v5..v19: command numbers and INFO == editor.c / editor_dsyn.c / editor_hybrid.c / editor_fmx.c");
   const enumNames = (id) => (new RegExp(`${id}\\[\\] = \\{([^}]*)\\}`).exec(pc) || [])[1]
     .replace(/#if TUGBOAT_SYNTH[\s\S]*?#endif/g, "").replace(/\/\*.*?\*\//g, "").split(",").map((x) => x.trim().replace(/"/g, "")).filter(Boolean);
   const chord = E.parse[C.DESC](await rq(E.req.desc(0, 49)));
@@ -1642,7 +1642,7 @@ function editorTabs() {
   { const n = E.parse[E.CMD.HOME]([2, 0, 7, 0, 3, 67, 85, 84, 1, 5, 83, 87, 69, 76, 76, 0, 0, 0, 5, 83, 72, 80, 49, 43]), k = E.parse[E.CMD.PADS]([0, 23, 3, 0]);
     ok(js(n.names) === js([{ own: false, name: "CUT" }, { own: true, name: "SWELL" }, { own: false, name: "" }, { own: false, name: "SHP1+" }]) && js(E.req.macName(1, "AB")) === js([E.CMD.HOME, [3, 1, 65, 66]])
       && js(k) === js({ rc: 0, engine: 23, preset: 3, user: 0 }) && js(E.req.pads(23, 3)) === js([109, [23, 3]]), "HOME 2 and 3 (the macros' names) and PADS, as editor_home.c and editor_rack.c send them"); }
-  ok(tabs.length === 19 && js(tabs) === js(TABS) && js(panels.map((x) => x[1]).sort()) === js(TABS.filter((x) => !VIEWS.includes(x)).sort()) && panels.every(([a, b]) => a === b),
+  ok(tabs.length === 20 && js(tabs) === js(TABS) && js(panels.map((x) => x[1]).sort()) === js(TABS.filter((x) => !VIEWS.includes(x)).sort()) && panels.every(([a, b]) => a === b),
     `editor: ${tabs.length} tabs, one panel each, the parts of a sound share Synth's (${tabs.join(" ")})`);
   ok(/localStorage\.setItem\(TAB_KEY/.test(html) && /try \{ localStorage/.test(html) && /history\.replaceState\([^)]*"#" \+ name\)/.test(html)
     && /addEventListener\("hashchange"/.test(html), "editor: last tab in localStorage (try/catch) and in the URL hash");

@@ -10,7 +10,7 @@
  *    new table; the voices' phases keep running (no click when it comes back: tested as bounded)
  * 4. POS: HARMON gets brighter from 0 to 127; ENV -> SHP moves it (a sweep)
  * 5. DTN and SUB: two oscillators beat, the sub adds an octave down
- * 6. a user table (USR1, a RAM image of it): plays its spectrum, shows its name; an empty or erased one is silent
+ * 6. a user table (USR1, a RAM image of it): plays its spectrum, shows its name; an empty or erased one plays a factory table
  * 7. bounded and finite: every preset, eight-note chords, random POS / DTN / SUB / RES / DRV / MODL
  * 8. cost: host instructions a voice-sample (callgrind), against HYBRID INIT, reported
  * DEMODIR: every preset playing a phrase (WAV). Exit status: the number of failed checks. */
@@ -237,6 +237,7 @@ static void t_pos(void)
     snprintf(w, sizeof w, "POS on HARMON: brighter at 127 than at 0 (%.3f vs %.3f)", b1, b0);
     check(w, b1 > 3 * b0);
     trk[0].p[P_E1] = 0, trk[0].p[P_ED_SHP] = 63, trk[0].p[P_SUS] = 0, trk[0].p[P_DEC] = 90;   /* ENV -> SHP */
+    trk[0].p[P_E2] = trk[0].p[P_E3] = trk[0].p[P_LD_SHP] = 0;             /* (alone: WT BASIC has a detune, a sub and an LFO on it) */
     {
         static int32_t b[CTL];
         uint32_t i, k;
@@ -315,8 +316,9 @@ static void t_user(void)
     trk[0].p[P_E4] = 127;
     build(WT_NFACTORY);
     r = play(57, 40, 0, 0, 1);
-    snprintf(w, sizeof w, "an empty user slot: silent (rms %.0f), no crash", r);
-    check(w, r < 1);
+    snprintf(w, sizeof w, "an empty user slot: a factory table, not silence (rms %.0f)", r);
+    check(w, r > 500);
+    wt_changed(WT_USR0);
     memset(u, 0, sizeof *u);
     wt_list.e[WT_USR0].state = WT_USER;
     memcpy(wt_list.e[WT_USR0].name, "MYTABLE", 7);

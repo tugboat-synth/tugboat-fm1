@@ -14,6 +14,7 @@ static uint32_t stale;                                  /* the first answer afte
 static uint32_t win0, win1, cmd, lo, hi, rows, fm1_lcd_timeouts;
 static uint32_t fm1_ticks(void) { return (uint32_t)(now += 7u); }
 static void fm1_lcd_hw_init(void) {}
+static void fm1_lcd_light(void) {}
 static void fm1_lcd_baud(uint32_t b) { (void)b; }
 static void fm1_lcd_wait(void) { if (now < busy) now = busy; }
 static void fm1_lcd_deselect(void) {}

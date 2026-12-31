@@ -75,7 +75,7 @@ static const preset_t SUPER_PRESETS[] = {
     /* {DETUN, MIX, SUB, NOISE, CUT, RES, HPF, WAVE}, {A D S R}, ENV -> FILTER */
     {"SUPERSAW", {60, 100, 0, 0, 104, 6, 0, 0}, {0, 90, 110, 46}, 10, 0, FX(0, 0, 26, 40)},
     {"TRANCE LEAD", {74, 110, 0, 10, 110, 10, 20, 0}, {0, 90, 120, 50}, 0, 0, FX(0, 0, 50, 56), XP(P_SPREAD + 1, 60)},
-    {"SUPER PAD", {70, 110, 20, 6, 70, 10, 0, 0}, {84, 100, 120, 100}, 20, 0, FX(0, 0, 20, 84), XP(P_SPREAD + 1, 70)},
+    {"SUPER PAD", {70, 110, 20, 6, 70, 10, 0, 0}, {76, 100, 120, 100}, 20, 0, FX(0, 0, 20, 84), XP(P_SPREAD + 1, 70)},
     {"BIG DROP", {80, 120, 70, 6, 96, 6, 0, 0}, {0, 86, 90, 30}, 24, 0, FX(16, 0, 0, 34)},
     {"FUTURE CHORD", {66, 118, 50, 0, 70, 14, 0, 0}, {6, 84, 84, 40}, 30, 0, FX(0, 20, 14, 50), XP(P_SPREAD + 1, 60)},
     /* a film trailer's brass hit, low and long */

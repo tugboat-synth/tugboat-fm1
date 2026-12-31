@@ -399,7 +399,7 @@ static void vis_meters(void)
         char lab[2] = {(char)(i < 4u ? '1' + i : 'M'), 0};
         for (k = 0; k < 24u; k++) {
             int32_t y = 206 - (int32_t)k * 8;
-            uint16_t col = (int32_t)k < on ? (k < 18u ? c : k < 22u ? TE_COL[2] : RGB(255, 44, 52)) : TE_G1;
+            uint16_t col = (int32_t)k < on ? (k < 18u ? VU_GRN : k < 22u ? VU_YEL : VU_RED) : TE_G1;
             if ((int32_t)k == pk && pk > 0)
                 col = C_WHITE;
             cv_rect(x0, y - 5, 35, 6, col);

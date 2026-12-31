@@ -156,19 +156,19 @@ static void clavi_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 }
 static const preset_t CLAVI_PRESETS[] = {
     /* {MODEL, DECAY, MUTE, CLICK, CUT, RES, AUTO, TWANG}, {A D S R} */
-    {"CLAVINET", {CV_NECK, 70, 20, 40, 104, 20, 20, 70}, {0, 127, 127, 52}, 0, 0, FX(0, 0, 0, 10)},
-    {"FUNKY WAH", {CV_BOTH, 60, 30, 50, 60, 84, 50, 84}, {0, 127, 127, 50}, 0, 0, FX(10, 0, 0, 8)},
-    {"MUTED CLAV", {CV_NECK, 40, 100, 50, 96, 30, 30, 80}, {0, 127, 127, 48}, 0, 0, FX(0, 0, 14, 10)},
-    {"PHASE CLAV", {CV_BOTH, 70, 20, 40, 108, 20, 10, 76}, {0, 127, 127, 52}, 0, 0, FX(0, 0, 0, 12), XP(P_ITYPE + 1, 6, P_IMIX + 1, 90)},
+    {"CLAVINET", {CV_NECK, 70, 20, 40, 104, 20, 20, 70}, {0, 127, 127, 52}, 0, 0, FX(0, 10, 0, 22)},
+    {"FUNKY WAH", {CV_BOTH, 60, 30, 50, 60, 84, 50, 84}, {0, 127, 127, 50}, 0, 0, FX(10, 0, 10, 22), XP(XP_KEY(MT_AMP, 50))},
+    {"MUTED CLAV", {CV_NECK, 40, 84, 50, 96, 30, 30, 80}, {0, 127, 127, 48}, 0, 0, FX(0, 0, 16, 22)},
+    {"PHASE CLAV", {CV_BOTH, 70, 20, 40, 108, 20, 10, 76}, {0, 127, 127, 52}, 0, 0, FX(0, 0, 0, 24), XP(P_ITYPE + 1, 6, P_IMIX + 1, 90)},
     {"HARPSICHORD", {CV_HARP8, 80, 0, 50, 122, 0, 0, 70}, {0, 127, 127, 66}, 0, 0, FX(0, 0, 0, 30)},
     {"HARPSI 8+4", {CV_HARP4, 80, 0, 50, 124, 0, 0, 74}, {0, 127, 127, 66}, 0, 0, FX(0, 0, 0, 34)},
-    {"NYLON GUITAR", {CV_NYLON, 70, 0, 40, 120, 0, 0, 64}, {0, 127, 127, 80}, 0, 0, FX(0, 0, 0, 30)},
+    {"NYLON GUITAR", {CV_NYLON, 70, 0, 40, 120, 0, 0, 64}, {0, 127, 127, 80}, 0, 0, FX(0, 0, 0, 30), XP(XP_KEY(MT_AMP, 50))},
     {"STEEL GUITAR", {CV_STEEL, 70, 0, 50, 124, 0, 0, 70}, {0, 127, 127, 80}, 0, 0, FX(0, 0, 0, 30)},
-    {"CLEAN GUITAR", {CV_EGTR, 70, 0, 20, 122, 0, 0, 70}, {0, 127, 127, 76}, 0, 0, FX(0, 24, 0, 24)},
-    {"MUTED GUITAR", {CV_EGTR, 40, 90, 30, 100, 10, 10, 70}, {0, 127, 127, 58}, 0, 0, FX(0, 0, 18, 14)},
-    {"FINGER BASS", {CV_EBASS, 70, 0, 20, 118, 0, 0, 60}, {0, 127, 127, 68}, 0, 1, FX(0, 0, 0, 0)},
-    {"UPRIGHT BASS", {CV_EBASS, 44, 40, 60, 78, 0, 0, 110}, {0, 127, 127, 60}, 0, 1, FX(0, 0, 0, 16)},
-    {"ROCK GUITAR", {CV_EGTR, 90, 0, 30, 122, 0, 0, 80}, {0, 127, 127, 72}, 0, 0, FX(0, 0, 10, 20), XP(P_ITYPE + 1, 18, P_IB + 1, 104)},
+    {"CLEAN GUITAR", {CV_EGTR, 70, 0, 20, 122, 0, 0, 70}, {0, 127, 127, 76}, 0, 0, FX(0, 24, 0, 24), XP(XP_KEY(MT_AMP, 50))},
+    {"MUTED GUITAR", {CV_EGTR, 40, 90, 30, 100, 10, 10, 70}, {0, 127, 127, 58}, 0, 0, FX(0, 10, 18, 24), XP(XP_KEY(MT_AMP, 50))},
+    {"FINGER BASS", {CV_EBASS, 70, 0, 20, 118, 0, 0, 60}, {0, 127, 127, 68}, 0, 1, FX(0, 0, 0, 14)},
+    {"UPRIGHT BASS", {CV_EBASS, 44, 40, 60, 78, 0, 0, 110}, {0, 127, 127, 60}, 0, 1, FX(0, 0, 0, 20)},
+    {"ROCK GUITAR", {CV_EGTR, 90, 0, 30, 122, 0, 0, 80}, {0, 127, 127, 72}, 0, 0, FX(0, 10, 10, 26), XP(P_ITYPE + 1, 18, P_IB + 1, 104)},
 };
 #define CLAVI_MORE MODF_TWO_CORES, 0, clavi_spread, 0
 static const engine_t ENG_CLAVI = {

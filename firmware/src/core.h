@@ -17,7 +17,7 @@
 static volatile uint32_t diag_late;      /* halves the DMA had already moved past: since power-on */
 static volatile uint8_t diag_stall;      /* a flash erase or write held the interrupts (saving, in silence): the next half is not
                                          * counted as late */
-#if FELUCCA_BENCH                       /* where a block's time goes (tools/bench.py prof): the ticks (24 MHz) since the last mark, to stage k */
+#if FELUCCA_BENCH > 1                   /* where a block's time goes (tools/bench.py prof): the ticks (24 MHz) since the last mark, to stage k */
 #define PROF_N 14u
 static uint32_t prof_t[PROF_N], prof_m[PROF_N], prof_at;   /* .. and the longest single one */
 static uint16_t prof_r[64][PROF_N], prof_hc[64];        /* the last 64 halves (us per stage), until one voice was shed */
@@ -45,9 +45,13 @@ static volatile uint32_t diag_peak_ed;   /* the same, since the editor's last PI
 #define NVOICE 8                 /* voices per part, and the budget shared by all parts (Tugboat: -DNVOICE=12 / 16) */
 #endif
 #define NPOLY NVOICE
+#if defined(TUGBOAT_SYNTH) && TUGBOAT_SYNTH && !(defined(BOARD_SMK37) && BOARD_SMK37)
+#define NPART 4                  /* synth parts: the keys, the layer, the pads, one more for the loop (looper.c); no drum track */
+#else
 #define NPART 3                  /* synth parts: tracks 1..3 */
+#endif
 #define NTRK 4                   /* + the drum track */
-#define TRK_DRUM 3
+#define TRK_DRUM (NPART > 3 ? NTRK : 3)   /* (NTRK: there is none) */
 enum { V_POLY, V_MONO, V_LEGATO, V_UNISON, V_PUNI2, V_PUNI4 };   /* P_VOICE (Tugboat 0.3: UNI2 / UNI4, poly unison) */
 static inline int voice_poly(int m) { return m == V_POLY || m >= V_PUNI2; }   /* a note per key, its own voices */
 #define NSTEP 64
@@ -232,7 +236,8 @@ enum { MD_OFF, MD_VIB, MD_CUT, MD_SHP, MD_WAH, MD_TREM, MD_ROLL };   /* (26.1: R
 #define P_LYSPLIT P_SGATE
 #define P_LYOCT P_SDIV
 #define P_LYCH P_SLEN            /* Tugboat 0.6, MULTI: the MIDI channel (1..16) the layer's sound answers on its own */
-enum { LY_OFF, LY_LAYER, LY_SPLIT, LY_MULTI };   /* MULTI (0.6): two parts, the layer on its own channel (bi-timbral) */
+enum { LY_OFF, LY_LAYER, LY_SPLIT, LY_MULTI, LY_LOOP };   /* MULTI (0.6): two parts, the layer on its own channel (bi-timbral);
+                                                        * LOOP (26.1): the loop plays it alone, the sound it was recorded with (ui_synth.c loop_keep) */
 /* Tugboat 0.4: the matrix's sources and destinations (P_MnSRC, P_MnDST; voice.c mod_matrix) */
 #define MX_SLOTS 12u             /* (1.0: 12; slots 1..6 at P_M1SRC, 7..12 at P_M7SRC: mx_pid) */
 #define MX_SLOTS6 6u
@@ -379,6 +384,7 @@ typedef struct {
     int16_t l3rnd;               /* .. its S&H value */
     int16_t vdrift, vdtgt;       /* (0.9) VINTAGE: the voice's slow pitch drift now, and where it goes (Q15) */
     uint8_t ch;                  /* the MIDI channel its note came on (MPE: its own bend, pressure, slide) */
+    uint8_t lay;                 /* (26.1) the loop's track + 1 it plays for (its level: voice.c lay_gain), 0: a key's (in the padding) */
 #endif
 } voice_t;
 
@@ -410,6 +416,12 @@ typedef struct {
 #define ARP(m, rt, o, g) .arp = {(m) + 1, (rt) + 1, (o) + 1, (g) + 1}
 #define PAT(n) .pat = (n)
 #define XP(...) .x = {__VA_ARGS__}  /* XP(P_GLIDE + 1, 30, P_ED_PIT + 1, 8): parameter id + 1, value */
+/* in an XP: the first slot of the matrix, the key -> d (MT_AMP: up to 1.5 x, even from low to high; MT_CUT: 64 = a semitone a key) */
+#if TUGBOAT_SYNTH
+#define XP_KEY(d, a) P_M1SRC + 1, MS_KEY, P_M1DST + 1, d, P_M1AMT + 1, a
+#else
+#define XP_KEY(d, a) 0, 0, 0, 0, 0, 0
+#endif
 
 struct track;
 typedef struct {
@@ -630,15 +642,17 @@ static track_t trk[NTRK];        /* the instrument: three parts and the drum tra
 static song_t song;
 #if TUGBOAT_SYNTH
 /* Tugboat 0.6: the layer in MULTI (the two sounds two parts: the layer on its own MIDI channel, its own controls) */
-static inline int layer_multi(void) { return trk[1].p[P_LYMODE] == LY_MULTI; }
+static inline int layer_multi(void) { return trk[1].p[P_LYMODE] == LY_MULTI || trk[1].p[P_LYMODE] == LY_LOOP; }   /* (a part of its own) */
+static inline int layer_chan(void) { return trk[1].p[P_LYMODE] == LY_MULTI; }   /* .. that a MIDI channel plays */
 /* the part whose performance controls (bend, mod wheel, pressure, pedal: part_ctl) a track follows: the instrument's,
  * the layer's own in MULTI */
-static inline uint32_t ctl_part(const track_t *t) { return t == &trk[2] ? 2u : layer_multi() ? (uint32_t)(t - trk) % NPART : 0u; }
+static inline uint32_t ctl_part(const track_t *t) { return t >= &trk[2] ? (uint32_t)(t - trk) : layer_multi() ? (uint32_t)(t - trk) % NPART : 0u; }
 /* 26.1: the pads (of a MIDI controller): a drum machine of their own on their own channel, part 3 (trk[2]), whatever the
  * layer or a split does. Kept in its pattern parameters, as the layer's: P_PDMODE, and P_PDCH (its default 64: 10) */
 #define P_PDMODE P_SSWING
 #define P_PDCH P_SGATE
-enum { PD_NEW, PD_ON, PD_OFF };  /* NEW: not set up yet (an older project; ui_synth.c mpads_tick) */
+enum { PD_NEW, PD_ON, PD_OFF, PD_LOOP };   /* LOOP: lent to the loop, a sound of its own (ui_synth.c loop_keep) */
+                                   /* NEW: not set up yet (an older project; ui_synth.c mpads_tick) */
 #define PADS (&trk[2])
 static inline uint32_t pads_ch(void) { return trk[2].p[P_PDCH] >= 1 && trk[2].p[P_PDCH] <= 16 ? (uint32_t)trk[2].p[P_PDCH] : 10u; }
 static inline uint32_t layer_ch(void) { return (uint32_t)(trk[1].p[P_LYCH] < 1 ? 1 : trk[1].p[P_LYCH] > 16 ? 16 : trk[1].p[P_LYCH]); }
@@ -677,15 +691,17 @@ static uint32_t div_samples(uint32_t div) { return div_units(div) / (uint32_t)so
 /* length of the delay's TIME (N_DLY order) in samples at the song tempo (rounded down) */
 static uint32_t dly_samples(uint32_t d) { return dly_units(d) / (uint32_t)song.g[G_BPM]; }
 #define TSEL (&trk[song.sel])    /* the selected track */
-#define TDRUM (&trk[TRK_DRUM])
-static int is_drum(const track_t *t) { return t == TDRUM; }
+#define TDRUM (&trk[3])
+static int is_drum(const track_t *t) { return NPART <= 3 && t == TDRUM; }
 /* silent: MUTE, or another track is soloed */
 static int trk_silent(const track_t *t)
 {
     uint32_t i = (uint32_t)(t - trk);
 #if TUGBOAT_SYNTH
+    if (i == 3u)
+        return NPART <= 3;                             /* (the loop's own: what the loop plays) */
     if (i)      /* Tugboat: only the instrument (track 1) sounds, its layer (track 2) and the pads (track 3) when on */
-        return i == 2u ? trk[2].p[P_PDMODE] != PD_ON : i != 1u || (trk[1].p[P_LYMODE] != LY_LAYER && trk[1].p[P_LYMODE] != LY_SPLIT && trk[1].p[P_LYMODE] != LY_MULTI);
+        return i == 2u ? trk[2].p[P_PDMODE] != PD_ON && trk[2].p[P_PDMODE] != PD_LOOP : i != 1u || (trk[1].p[P_LYMODE] != LY_LAYER && trk[1].p[P_LYMODE] != LY_SPLIT && !layer_multi());
 #endif
     return t->p[P_MUTE] || (song.solo && !((song.solo >> i) & 1u));
 }

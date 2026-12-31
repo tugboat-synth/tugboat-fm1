@@ -13,7 +13,7 @@ static void obie_note_on(track_t *t, voice_t *v)
 {
     obie_v *s = &((obie_t *)eng_ram(t))->v[nw_ix(t, v)];
     if (nw_silent(v))
-        s->z.a = s->z.b = 0, s->ph[1] += 0x47000000u, s->ph[2] += 0x93000000u, s->ph[3] += 0xC1000000u;
+        s->z.a = s->z.b = 0, s->ph[1] = s->ph[0] + 0x17000000u, s->ph[2] = s->ph[0] + 0x0B000000u, s->ph[3] = s->ph[0] + 0x25000000u;
 }
 static __attribute__((unused)) void obie_spread(track_t *t, voice_t *v, uint32_t r)      /* UNISON: the voices not in step (voice.c unison_spread) */
 {
@@ -55,7 +55,7 @@ static void obie_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 static const preset_t OBIE_PRESETS[] = {
     /* {WAVE, INTVL, DETUN, FAT, CUT, RES, MORPH, PW}, {A D S R}, ENV -> FILTER */
     {"JUMP BRASS", {OB_SAW, 0, 50, 1, 60, 10, 0, 0}, {4, 80, 110, 40}, 34, 0, FX(0, 0, 0, 34), XP(P_VINT + 1, 30)},
-    {"OBIE PAD", {OB_SAW, 0, 60, 1, 56, 20, 0, 0}, {80, 100, 120, 96}, 20, 0, FX(0, 20, 0, 66), XP(P_VINT + 1, 50)},
+    {"OBIE PAD", {OB_SAW, 0, 60, 1, 56, 20, 0, 0}, {74, 100, 120, 96}, 20, 0, FX(0, 20, 0, 66), XP(P_VINT + 1, 50)},
     {"OBIE STRINGS", {OB_SAW, 12, 50, 1, 84, 6, 0, 0}, {60, 100, 120, 80}, 6, 0, FX(0, 30, 0, 56), XP(P_VINT + 1, 40)},
     {"NOTCH SWEEP", {OB_SP, 0, 50, 1, 64, 50, 64, 40}, {60, 100, 120, 90}, 0, 0, FX(0, 0, 20, 60), XP(P_LRATE + 1, 20, P_LD_FLT + 1, 40)},
     {"SLOW GROWL", {OB_SAW, 0, 40, 1, 34, 56, 0, 0}, {0, 118, 60, 70}, 50, 1, FX(0, 0, 14, 40), XP(P_TRANS + 1, -12, P_ED_FLT + 1, 10)},

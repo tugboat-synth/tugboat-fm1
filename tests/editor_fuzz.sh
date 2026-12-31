@@ -26,4 +26,4 @@ S=${2:-1}
 "$OUT/editor_fuzz" 6 $((N / 100)) "$S"       # backup / section / autosave round trips give the project and the sound back
 # the reproducers: all must pass
 $CCF -o "$OUT/editor_repro" tests/editor_repro.c -lm
-for r in 1 2 3 4 5 6 7 8; do "$OUT/editor_repro" $r; done
+for r in 1 2 3 4 5 6 7 8 9; do "$OUT/editor_repro" $r; done

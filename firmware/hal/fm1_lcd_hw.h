@@ -3,7 +3,8 @@
 /* FM-1 LCD wiring: SPI1 on PC9 CLK, PC10 DO, PC7 CS,
  * PC8 D/C; backlight PA2, active low. The panel protocol is src/lcd.c.
  *
- *   fm1_lcd_hw_init()          pins, backlight on, SPI1 master at BAUD 4
+ *   fm1_lcd_hw_init()          pins, SPI1 master at BAUD 4; the light stays as it was found (off)
+ *   fm1_lcd_light()            backlight on: once the panel shows a picture, or its reset and waking are seen as jumps
  *   fm1_lcd_baud(b)            SPI1 clock = lsb / (b + 1)
  *   fm1_lcd_send_cmd(c)        D/C low, CS low, one byte (then fm1_lcd_wait)
  *   fm1_lcd_send_data(p, n)    D/C high, CS low, DMA n bytes from RAM p
@@ -35,14 +36,18 @@ static uint32_t fm1_lcd_timeouts;
 
 FM1_INLINE void fm1_lcd_hw_init(void)
 {
-    FM1_LCD_PA_OUT &= ~FM1_LCD_BL;
-    FM1_LCD_PA_DIR &= ~FM1_LCD_BL;
     FM1_LCD_IOMAP_CON1 |= 0x10u;
     FM1_LCD_PC_OUT |= FM1_LCD_CS;
     FM1_LCD_PC_OUT &= ~(FM1_LCD_DC | FM1_LCD_CLK | FM1_LCD_DO);
     FM1_LCD_PC_DIR &= ~(FM1_LCD_CS | FM1_LCD_DC | FM1_LCD_CLK | FM1_LCD_DO);
     FM1_LCD_SPI_CON = 0x4021u;
     FM1_LCD_SPI_BAUD = 4u;
+}
+
+FM1_INLINE void fm1_lcd_light(void)            /* (PA2 also feeds the keys: none reads closed before this) */
+{
+    FM1_LCD_PA_OUT &= ~FM1_LCD_BL;
+    FM1_LCD_PA_DIR &= ~FM1_LCD_BL;
 }
 
 FM1_INLINE void fm1_lcd_baud(uint32_t b) { FM1_LCD_SPI_BAUD = b; }

@@ -155,7 +155,7 @@ the base.
 | PHASE | 2864 | 2612 |
 | VPS | 2128 | 2224 |
 | DRUMS | 9600 | |
-| the 12 synths of the library | | 2908 (OBIE) to 5112 (PHAT) |
+| the 12 synths of the library | | 2908 (OBIE) to 5404 (PHAT) |
 | the 37 effects | | 440 (RING) to 1568 (AMP) |
 | **all 17, in whole pages** | **109312** | **106240** |
 

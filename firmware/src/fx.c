@@ -233,7 +233,11 @@ static inline int32_t knee(int32_t x)
 /* the USB audio input at full level (menu USB AUDIO = FULL): the same output stage with its own state,
  * fed as if MASTER were all the way up, so the recording level does not follow the knob. The DAC path
  * (master_pre, lim_dac) is untouched. audio.c sets usb_full_now for a render while the computer records. */
+#if TUGBOAT_SYNTH
+#define usb_full 1u                       /* (26.1) always: the volume knob is for the speaker and the jack */
+#else
 static uint8_t usb_full;                 /* menu USB AUDIO: 0 MASTER (follows the knob), 1 FULL (panel.c lights_word) */
+#endif
 static uint8_t usb_full_now;             /* this render fills usb_out (audio.c) */
 static int32_t usb_out[2u * CTL];
 /* the visualiser's input (audio.c fills the scope with it): the mix as if MASTER were all the way up, so the
@@ -1443,6 +1447,13 @@ static void djf_process(int32_t *l, int32_t *r, uint32_t n)
 #if TUGBOAT_SYNTH
 #include "bus.c"              /* Tugboat 0.3: the master EQ and compressor */
 #endif
+#if TUGBOAT_SYNTH
+static uint8_t loop_dry;                               /* a bit a part */
+#define LOOP_DRY(i) (loop_dry >> (i) & 1u)
+/* the loop's own sound (LY_LOOP) goes past the effects; a song's (G_FXKEEP): through them */
+#else
+#define LOOP_DRY(i) 0u
+#endif
 static int32_t master_cur = -1;                        /* the volume knob, ramped per sample (no zipper) */
 static void mix_block(int32_t *out, uint32_t n)
 {
@@ -1457,8 +1468,17 @@ static void mix_block(int32_t *out, uint32_t n)
     events_block(n);
     PROF(1);
     duck_block(n * (uint32_t)song.g[G_BPM]);
+#if TUGBOAT_SYNTH
+    {
+        uint32_t lent = song.g[G_FXKEEP] ? 0u : 8u | (uint32_t)(trk[1].p[P_LYMODE] == LY_LOOP) << 1 | (uint32_t)(trk[2].p[P_PDMODE] == PD_LOOP) << 2;
+        for (i = 1; i < NPART; i++)
+            if (!trk[i].tail)                           /* (while it is silent: no crack) */
+                loop_dry = (uint8_t)((loop_dry & ~(1u << i)) | (lent & 1u << i));
+    }
+#endif
     for (i = 0; i < NPART; i++)
-        mix_part(&trk[i], n);
+        if (!LOOP_DRY(i))
+            mix_part(&trk[i], n);
 #if !TUGBOAT_SYNTH || BOARD_SMK37                                  /* (Tugboat 1.2: no drum machine: nothing to render; its sounds are
                                                      * out of the image) */
     drums.a0 = TDRUM->att;                              /* the drum track's mute / solo fade */
@@ -1489,6 +1509,9 @@ static void mix_block(int32_t *out, uint32_t n)
 #if TUGBOAT_SYNTH
     PROF(5);
     fx_slots(mix_l, mix_r, n);                          /* 26.1: the sound's effects */
+    for (i = 1; i < NPART; i++)
+        if (LOOP_DRY(i))
+            mix_part(&trk[i], n);                           /* (the loop's own sound: not through the effects of the one played now) */
 #endif
     PROF(6);
     click_render(mix_l, mix_r, n);                      /* the metronome: its own voice (drums.c), any kit, any mute */

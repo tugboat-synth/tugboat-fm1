@@ -549,7 +549,7 @@ static __attribute__((noinline)) void px_string_block(px_string_blk_t *B, px_str
             S->bk = 0;
             S->bn = per >> 16;
             S->bd = (uint32_t)(((uint64_t)per * (uint32_t)pos) >> 33);   /* pos / 2 of a period */
-            S->nz_a = S->nz_b = px_rand(&S->rng) | 1u;
+            S->nz_a = S->nz_b = 1085u * 2654435761u | 1u;     /* (always the same: with a new burst each time a pluck was up to 8 dB louder or softer) */
             S->trig = 0;
         }
     }

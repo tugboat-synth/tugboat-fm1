@@ -357,20 +357,20 @@ static void drawbar_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 
 static const preset_t DRAWBAR_PRESETS[] = {
     /* name, {REG, SUB, BODY, TOP, PERC, CLICK, DRIVE, ROTR}, {A D S R}, fenv, mono */
-    {"SOUL ORGAN", {3, 0, 0, 0, 0, 25, 10, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 22)},
+    {"SOUL ORGAN", {3, 0, 0, 0, 0, 25, 10, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 28)},
     {"GOSPEL", {6, 0, 0, 0, 1, 60, 40, 2}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 0, 30)},
-    {"JAZZ ORGAN", {4, 0, 0, 0, 4, 60, 8, 0}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 22)},
-    {"DIRTY B3", {5, 0, 0, 0, 0, 60, 90, 2}, {0, 64, 127, 40}, 0, 0, FX(30, 0, 6, 20)},
+    {"JAZZ ORGAN", {4, 0, 0, 0, 4, 60, 8, 0}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 28)},
+    {"DIRTY B3", {5, 0, 0, 0, 0, 60, 90, 2}, {0, 64, 127, 40}, 0, 0, FX(30, 0, 6, 28)},
     /* 90s house: the percussive organ that plays bass lines and chords */
-    {"HOUSE ORGAN", {13, 2, 0, 1, 1, 80, 22, 0}, {0, 60, 96, 22}, 0, 0, FX(0, 10, 12, 18)},
+    {"HOUSE ORGAN", {13, 2, 0, 1, 1, 80, 22, 0}, {0, 60, 96, 22}, 0, 0, FX(0, 10, 12, 26)},
     /* SLOOP 2.5: {REG, SUB, BODY, TOP, PERC, CLICK, DRIVE, ROTR} */
-    {"ROCK ORGAN", {7, 0, 0, 0, 0, 50, 80, 2}, {0, 64, 127, 40}, 0, 0, FX(20, 0, 6, 20)},
+    {"ROCK ORGAN", {7, 0, 0, 0, 0, 50, 80, 2}, {0, 64, 127, 40}, 0, 0, FX(20, 0, 6, 28)},
     {"CHAPEL", {12, 0, 0, 0, 0, 10, 0, 1}, {20, 64, 127, 60}, 0, 0, FX(0, 0, 0, 50)},
-    {"REGGAE ORGAN", {2, 0, 0, 0, 0, 60, 10, 0}, {0, 52, 0, 24}, 0, 0, FX(0, 0, 10, 15)},
+    {"REGGAE ORGAN", {2, 0, 0, 0, 0, 60, 10, 0}, {0, 76, 30, 36}, 0, 0, FX(0, 0, 10, 28)},
 #if TUGBOAT_SYNTH
     /* Tugboat 0.3 */
     /* 26.1: a 60s combo organ (bright, no rotor), a ballad's Hammond with the rotor slow */
-    {"COMBO ORGAN", {11, 0, 2, 2, 0, 10, 24, 0}, {0, 64, 127, 12}, 0, 0, FX(0, 0, 0, 16), XP(P_LRATE + 1, 78, P_LD_PIT + 1, 1)},
+    {"COMBO ORGAN", {11, 0, 2, 2, 0, 10, 24, 0}, {0, 64, 127, 12}, 0, 0, FX(0, 12, 0, 26), XP(P_LRATE + 1, 78, P_LD_PIT + 1, 1)},
     {"PALE ORGAN", {5, -2, -1, 1, 4, 24, 26, 1}, {2, 64, 127, 46}, 0, 0, FX(0, 0, 0, 40)},
 #endif
 };

@@ -78,6 +78,7 @@ def app_files(out, version, fw_name):
         if (app / "editor" / f).exists():
             keep["editor/" + f] = app / "editor" / f
     keep["editor/wavetables.bin"] = app / "editor" / "wavetables.bin"
+    keep["editor/songs/songs.json"] = app / "editor" / "songs" / "songs.json"
     for f in sorted((app / "editor" / "modules").glob("*")):
         keep["editor/modules/" + f.name] = f
     for f in ICONS:
@@ -176,6 +177,8 @@ def main(pkg, version, out):
     (ed / "index.html").write_text(online.replace('download="tugboat-editor.html"', dl), encoding="utf-8")
     (ed / "tugboat-editor.html").write_text(offline_editor(ed_html.replace("<!--BANNER-->", "")), encoding="utf-8")
     (inst / "index.html").write_text(REDIRECT, encoding="utf-8")
+    (ed / "songs").mkdir(exist_ok=True)
+    shutil.copy(HERE / "songs" / "songs.json", ed / "songs")   # (tools/gen_songs.py)
     app_files(out, version, name)
     page = (HERE / "site" / "index.html").read_text(encoding="utf-8")
     for mark in ("/*FILM*/null/*FILM-END*/", "/*FM1-MODEL*/"):

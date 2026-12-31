@@ -77,6 +77,9 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #include "../firmware/src/arranger.c"
 #endif
 #include "../firmware/src/seq.c"
+#if defined(__PI32V2__) && TUGBOAT_SYNTH
+lp_ev_t lp_ev[LP_MAX];                  /* (project.c's on the FM-1) */
+#endif
 COLD_END
 
 static uint32_t sr_hash = 2166136261u;

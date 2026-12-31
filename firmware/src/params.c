@@ -27,7 +27,8 @@ static const char *const N_CLICK[] = {"OFF", "REC", "ON"};   /* G_CLOCK is the m
 static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const N_DASH[] = {"--"};
 static const char *const N_SYNC[] = {"INT", "USB", "TRS"};   /* G_SYNC: the tempo and PLAY / STOP from (seq.c mclk) */
-static const char *const N_GO[] = {"--", "GO"};
+static const char *const N_GO[] = {TUGBOAT_SYNTH ? "TURN" : "--", TUGBOAT_SYNTH ? "TURN" : "GO"};
+#define DESC_GO(d) ((d)->names == N_GO || ((d)->names && (d)->names[0] == (d)->names[1]))   /* an action: a turn to the right does it */
 static const char *const N_SLCR[] = {"OFF", "GATE", "STUT"};             /* SL_OFF .. SL_STUT (slicer.c) */
 static const char *const N_FMODEL[] = {"SVF", "MOOG", "MS20", "DIODE", "SEM", "NOTCH", "BP", "HP"};   /* P_FMODEL: FM_* */
 static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"};   /* SL_DEN */
@@ -66,7 +67,7 @@ static const char *const N_IBITS[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9
 static const char *const N_IRATE[] = {"689", "919", "1.1k", "1.4k", "1.8k", "2.2k", "2.8k", "3.7k", "4.4k", "5.5k",
                                       "7.4k", "8.8k", "11k", "15k", "22k", "44k", 0};
 #endif
-static const char *const N_LYMODE[] = {"OFF", "LAYER", "SPLIT", "MULTI"};   /* LY_OFF .. LY_MULTI */
+static const char *const N_LYMODE[] = {"OFF", "LAYER", "SPLIT", "MULTI", "LOOP"};   /* LY_OFF .. LY_LOOP */
 static const char *const N_L2MODE[] = {"FREE", "KEY"};                  /* L2_FREE, L2_KEY */
 static const char *const N_MSRC[] = {"OFF", "LFO1", "LFO2", "ENV1", "ENV2", "VEL", "KEY", "MW", "AT", "RAND", "SLIDE",
                                      "SEQ1", "SEQ2", "SEQ3", "SEQ4",   /* (0.8: the MOD SEQ's lanes) */
@@ -313,7 +314,7 @@ static const param_desc_t GP[G_COUNT] = {
     [G_DRDLY] = PD("COMP", F_PCT, 0, 127, 0),         /* G_COMP */
     [G_DMODE] = PE("MODE", N_DMODE, 0),                /* 1.0 */
     [G_FXLAY] = PE("LAYOT", N_FXLAY, FL_1234),          /* 26.1 */
-    [G_FXKEEP] = {"KEEP", F_ONOFF, 0, 1, 0, 0, 0},     /* a new sound leaves the effects as they are */
+    [G_FXKEEP] = {"KEEP", F_ONOFF, 0, 1, 0, 0, 0},     /* no setting: a song is on, a new sound leaves its effects as they are (loop_store.c LS_KEEP) */
     [G_FX1S] = PE("FX1", N_FXMODE, FM_INSERT), [G_FX2S] = PE("FX2", N_FXMODE, FM_INSERT),
     [G_FX3S] = PE("FX3", N_FXMODE, FM_INSERT), [G_FX4S] = PE("FX4", N_FXMODE, FM_INSERT),
     [G_FXFB] = PD("FDBK", F_PCT, 0, 127, 0),         /* (LOOP and DUB; edit_alg turns it up) */
@@ -810,12 +811,12 @@ enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE,
        FAM_COUNT };
 #define ID_CUT 0xFEu                          /* page_id: the engine's cutoff, its resonance */
 #define ID_RES 0xFDu
-enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM, SC_SYN, SC_SET };   /* SC_SYN: ui_synth.c; SC_SET: settings of the FM-1, a line a knob (ui_menu.c) */
+enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM, SC_SYN, SC_SET };   /* SC_SYN: ui_synth.c; SC_SET: settings of the FM-1 (ui_menu.c) */
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
        GR_SLCR, GR_LAYER, GR_MORPH, GR_MATRIX, GR_FMX, GR_HIST, GR_MSEQ, GR_LOOP, GR_ROUTE, GR_ENGS, GR_PADS, GR_SET };
 #if TUGBOAT_SYNTH
 #define G_SPKEQ 0xFCu                                   /* GLO > MASTER: the small speaker's EQ */
-enum { MI_THEME, MI_COLOR, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_USB, MI_SERIAL, MI_RATE, MI_CLKOUT,
+enum { MI_THEME, MI_COLOR, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_SERIAL, MI_RATE, MI_CLKOUT,
        MI_MPE, MI_BT, MI_FORGET, MI_CPU1, MI_PANEL, MI_ABOUT, MI_RESET, MI_COUNT };
 #endif
 
@@ -855,7 +856,7 @@ static const page_t PAGES[] = {
     {"FX 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_FX3A, G_FX3B, G_FX3C, G_FX3M}, ALG(G_FX3T)},
     {"FX 4", FAM_FX, SC_GLOBAL, GR_NONE, {G_FX4A, G_FX4B, G_FX4C, G_FX4M}, ALG(G_FX4T)},
     {"FX MODE", FAM_FX, SC_GLOBAL, GR_ROUTE, {G_FX1S, G_FX2S, G_FX3S, G_FX4S}, ALG(G_FXLAY)},
-    {"FX MORE", FAM_FX, SC_GLOBAL, GR_ROUTE, {G_FXFB, G_FXKEEP, 0xFF, 0xFF}, ALG(G_FXLAY)},
+    {"FX MORE", FAM_FX, SC_GLOBAL, GR_ROUTE, {G_FXFB, 0xFF, 0xFF, 0xFF}, ALG(G_FXLAY)},
 #else
     {"FX", FAM_FX, SC_TRACK, GR_FX, {P_DIST, P_CHOR, P_DLY, P_REV}},
 #endif
@@ -918,7 +919,7 @@ static const page_t PAGES[] = {
     {"BT+MPE", FAM_GLO, SC_SET, GR_SET, {MI_BT, MI_FORGET, MI_MPE, MI_CLKOUT}},   /* (26.1: the settings are pages like the others) */
     {"LOOK", FAM_GLO, SC_SET, GR_SET, {MI_THEME, MI_COLOR, 0xFF, 0xFF}},
     {"LIGHTS", FAM_GLO, SC_SET, GR_SET, {MI_LIGHTS, MI_KEYS, MI_NOTES, 0xFF}},
-    {"USB+CPU", FAM_GLO, SC_SET, GR_SET, {MI_USB, MI_RATE, MI_SERIAL, MI_CPU1}},
+    {"USB+CPU", FAM_GLO, SC_SET, GR_SET, {MI_RATE, MI_SERIAL, MI_CPU1, 0xFF}},
     {"SYSTEM", FAM_GLO, SC_SET, GR_SET, {MI_ACCEL, MI_PANEL, MI_ABOUT, MI_RESET}},
 #else
     {"MASTER", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DUST, G_DUCK, G_FILT, G_ROLL}},
@@ -939,14 +940,16 @@ static const page_t PAGES[] = {
                                                                                 * vary; (0.9) TURNG: MUTAT SEED LOOP */
 #endif
 #if TUGBOAT_SYNTH
-    {"LOOP", FAM_SEQ, SC_SYN, GR_LOOP, {58, 59, 0xFF, 0xFF}},   /* (26.1) X_LPLEV X_LPQNT: looper.c */
+    {"LOOP", FAM_SEQ, SC_SYN, GR_LOOP, {58, 59, 68, 69}},   /* (26.1) X_LPLEV X_LPQNT X_LPSND X_LPSYN: looper.c */
+    {"TRACK", FAM_SEQ, SC_SYN, GR_LOOP, {58, 70, 71, 72}},   /* .. X_LPLEV X_LPMUTE X_LPSOLO X_LPPIT: the track ALGORITHM picks */
+    {"TIME", FAM_SEQ, SC_SYN, GR_LOOP, {73, 74, 75, 76}},   /* .. X_LPAT X_LPBPM X_LPCLK X_LPCNT */
 #else
     {"NOTES", FAM_SEQ, SC_STEP, GR_ROLL, {0, 1, 2, 3}},   /* (1.0, after SLOOP 2.7.2: the NOTES editor; "STEP" before) */
     {"PATTERN", FAM_SEQ, SC_TRACK, GR_STEPS, {P_SLEN, P_SDIV, P_SSWING, P_SGATE}},
-#endif
-    {"SONG", TUGBOAT_SYNTH ? FAM_TRK : FAM_SEQ, SC_SONG, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (Tugboat: out of reach) */
+    {"SONG", FAM_SEQ, SC_SONG, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (Tugboat: no song, tracks or drum grid) */
     {"TRACKS", FAM_TRK, SC_TRK, GR_TRK, {0, 1, 2, 3}},   /* REC button; TRACK LEVEL LEN PAN */
     {"DRUMS", FAM_TRK, SC_DRUM, GR_NONE, {0xFF,0xFF,0xFF,0xFF}},
+#endif
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
 /* a page not there for the sound selected (0.6: FMX's own pages on another engine): the page walks pass it */
@@ -974,6 +977,7 @@ static int page_for_drum(const page_t *pg)
 
 #if TUGBOAT_SYNTH
 static const param_desc_t *syn_desc(uint32_t id, int16_t **valp);   /* ui_synth.c */
+static const param_desc_t *mi_desc(uint32_t i, int16_t **valp);     /* ui_menu.c */
 static int16_t spk_eq_on(void);
 #endif
 #if TUGBOAT_SYNTH
@@ -1100,7 +1104,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = 0;
         return 0;
     }
-    if (pg->scope == SC_STEP || pg->scope == SC_TRK || pg->scope == SC_SET) {
+    if (pg->scope == SC_STEP || pg->scope == SC_TRK || (!TUGBOAT_SYNTH && pg->scope == SC_SET)) {
         *valp = 0;
         return 0;
     }
@@ -1127,6 +1131,8 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
 #if TUGBOAT_SYNTH
     if (pg->scope == SC_SYN)
         return syn_desc(id, valp);
+    if (pg->scope == SC_SET)
+        return mi_desc(id, valp);
 #endif
     *valp = &TSEL->p[id];
 #if TUGBOAT_SYNTH

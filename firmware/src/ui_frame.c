@@ -42,13 +42,14 @@ UI_SMALL static uint32_t fam_pages(uint32_t fam, uint8_t *idx, uint32_t cap, uin
 }
 UI_SMALL static void text_r(int32_t x, int32_t y, const char *s, uint16_t c) { cv_text(x - text_w(&FONT_S, s), y, &FONT_S, s, c); }
 
-/* the top bar's gauges, 54 x 11 at 134, 4. Left and right as they leave the FM-1 (6 dB in 3 pixels, 32 dB; up at once, down
+/* the top bar's gauges, 62 x 11 at 149, 3: the loudspeaker and the level, a gap, the voices and the chip. Left and right, before the volume knob: the sound itself, the same at every volume (6 dB in 3 pixels, 32 dB; up at once, down
  * 20 dB in 0.25 s); a loudspeaker, the volume: its three waves (turned, the foot says it as a number); a dot for every voice this
  * sound may use, lit while it sounds, half lit once its key is up; a chip, filled as far as the sound takes of its time (the
  * worst 6 ms of the last ones): orange from 85 %, red from 95 %, where it would crackle */
 #define METER_W 16
-#define GAUGE_W 54
-#define GAUGE_X 134   /* (.. 187; the tempo from 190) */
+#define GAUGE_W 62
+#define GAUGE_X 149   /* (.. 210; the tempo before it, up to 142; the battery from 217) */
+#define GAUGE_Y 3     /* (everything in the bar is centred on row 8) */
 static struct { int32_t px[2]; uint32_t vol, cpu, voc, held, ring, sig, was; } gauge;   /* what they show; was: as on the screen */
 UI_SMALL static void gauge_tick(void)
 {
@@ -79,7 +80,6 @@ UI_SMALL static void gauge_tick(void)
             a = a < 0 ? -a : a;
             pk = a > pk ? a : pk;
         }
-        pk = pk * (int32_t)song.master_q12 >> 12;
         for (k = 0; pk && pk < 16384; k++)              /* octaves under full, then within one */
             pk <<= 1;
         to = pk ? (METER_W - 3) * 16 - (int32_t)k * 48 + ((pk - 16384) * 3 >> 10) : 0;
@@ -117,33 +117,39 @@ UI_SMALL static void gauge_draw(int32_t x, int32_t y)
     uint32_t c, i, k = gauge.cpu;
     gauge.was = gauge.sig;
     for (c = 0; c < 2u; c++) {
-        cv_rr(x, y + 1 + (int32_t)c * 5, METER_W, 4, C_LINE);
-        if (gauge.px[c])
-            cv_rr(x, y + 1 + (int32_t)c * 5, gauge.px[c], 4, C_HI);
+        cv_rr(x + 14, y + 1 + (int32_t)c * 5, METER_W, 4, C_LINE);
+        if (gauge.px[c]) {                              /* green, yellow from -12 dB, red from -3 */
+            int32_t n = gauge.px[c], yy = y + 1 + (int32_t)c * 5;
+            cv_rr(x + 14, yy, n, 4, n > 14 ? VU_RED : n > 10 ? VU_YEL : VU_GRN);
+            if (n > 14)
+                cv_rect(x + 24, yy, 4, 4, VU_YEL);
+            if (n > 10)
+                cv_rect(x + 15, yy, 9, 4, VU_GRN), cv_rect(x + 14, yy + 1, 1, 2, VU_GRN);
+        }
     }
-    cv_rect(x + 18, y + 4, 2, 3, C_GRAY);               /* the loudspeaker, its waves the volume (0: a cross) */
-    cv_rect(x + 20, y + 3, 1, 5, C_GRAY);
-    cv_rect(x + 21, y + 2, 1, 7, C_GRAY);
+    cv_rect(x, y + 4, 2, 3, C_GRAY);               /* the loudspeaker, its waves the volume (0: a cross) */
+    cv_rect(x + 2, y + 3, 1, 5, C_GRAY);
+    cv_rect(x + 3, y + 2, 1, 7, C_GRAY);
     for (i = 0; i < 3u && gauge.vol; i++) {
         int32_t n = (int32_t)gauge.vol - (int32_t)i * 4, a = (int32_t)i;
         uint16_t w = n >= 3 ? C_HI : n > 0 ? C_AMB : C_LINE;
-        cv_rect(x + 23 + a * 2, y + 4 - a, 1, 3 + a * 2, w);
+        cv_rect(x + 5 + a * 2, y + 4 - a, 1, 3 + a * 2, w);
         if (a)
-            cv_rect(x + 22 + a * 2, y + 3 - a, 1, 1, w), cv_rect(x + 22 + a * 2, y + 7 + a, 1, 1, w);
+            cv_rect(x + 4 + a * 2, y + 3 - a, 1, 1, w), cv_rect(x + 4 + a * 2, y + 7 + a, 1, 1, w);
     }
     for (i = 0; i < 5u && !gauge.vol; i++)
-        cv_rect(x + 23 + (int32_t)i, y + 3 + (int32_t)i, 1, 1, C_WHERE), cv_rect(x + 23 + (int32_t)i, y + 7 - (int32_t)i, 1, 1, C_WHERE);
+        cv_rect(x + 5 + (int32_t)i, y + 3 + (int32_t)i, 1, 1, C_WHERE), cv_rect(x + 5 + (int32_t)i, y + 7 - (int32_t)i, 1, 1, C_WHERE);
     for (i = 0; i < gauge.voc && i < 8u; i++)           /* the voices: four and four */
-        cv_rect(x + 30 + (int32_t)(i & 3u) * 3, y + 1 + (int32_t)(i >> 2) * 5, 2, 4,
+        cv_rect(x + 38 + (int32_t)(i & 3u) * 3, y + 1 + (int32_t)(i >> 2) * 5, 2, 4,
                 i < gauge.held ? C_HI : i < gauge.held + gauge.ring ? C_AMB : TE_DIM[0]);
     for (i = 0; i < 3u; i++) {                          /* the chip: its pins, its case, how full */
-        cv_rect(x + 46 + (int32_t)i * 2, y, 1, 11, C_GRAY);
-        cv_rect(x + 43, y + 3 + (int32_t)i * 2, 11, 1, C_GRAY);
+        cv_rect(x + 54 + (int32_t)i * 2, y, 1, 11, C_GRAY);
+        cv_rect(x + 51, y + 3 + (int32_t)i * 2, 11, 1, C_GRAY);
     }
-    cv_rect(x + 44, y + 1, 9, 9, C_GRAY);
-    cv_rect(x + 45, y + 2, 7, 7, C_BLACK);
+    cv_rect(x + 52, y + 1, 9, 9, C_GRAY);
+    cv_rect(x + 53, y + 2, 7, 7, C_BLACK);
     i = (k * 7u + 50u) / 100u;
-    cv_rect(x + 45, y + 9 - (int32_t)i, 7, (int32_t)i, k >= 95u ? TE_RED : k >= 85u ? C_WHERE : C_HI);
+    cv_rect(x + 53, y + 9 - (int32_t)i, 7, (int32_t)i, k >= 95u ? TE_RED : k >= 85u ? C_WHERE : C_HI);
 }
 
 UI_SMALL static void frame_head1(const char *a, const char *b);
@@ -153,7 +159,7 @@ UI_SMALL static void frame_gauge(void)
     if (gauge.sig != gauge.was) {
         cv_begin(GAUGE_W, 11, C_BLACK);
         gauge_draw(0, 0);
-        cv_blit(GAUGE_X, Y_HEAD + 4);
+        cv_blit(GAUGE_X, Y_HEAD + GAUGE_Y);
     }
 }
 UI_SMALL static void frame_head(const char *a, const char *b)
@@ -181,7 +187,7 @@ UI_SMALL static void frame_head1(const char *a, const char *b)
         return;
     ui.head_sig = sig;
     cv_begin(240, H_HEAD, C_BLACK);
-    gauge_draw(GAUGE_X, 4);
+    gauge_draw(GAUGE_X, GAUGE_Y);
     for (i = 0; a[i] && a[i] == b[i]; i++)
         ;
     if (((ui.home || ui.brw_t) && !ui.menu && ui.layer == LY_PLAY) || ui.layer == LY_HOME) {    /* HOME, the list of sounds: the tug */
@@ -203,19 +209,22 @@ UI_SMALL static void frame_head1(const char *a, const char *b)
     }
     if (a[i])                                           /* ("ENV" "ENV 2": once) */
         x = cv_text(x, 1, &FONT_S, a, C_GRAY) + 8;
-    x = cv_text(x, 1, &FONT_S, ly_lock != LY_PLAY ? "LOCKED" : b, ly_lock != LY_PLAY ? C_WHERE : C_HI);   /* (up to 120: the marks) */
-    if (kb && x < 104) {                                /* a keyboard is connected: four white keys, three black */
-        cv_rr(105, 4, 14, 10, C_GRAY);
-        for (k = 0; k < 3; k++)
-            cv_rect(108 + k * 3, 4, 2, 6, C_BLACK), cv_rect(108 + k * 3, 10, 1, 4, C_BLACK);
-    }
-    if (rec && !song.playing)                           /* (26.1: one place: a disc, armed; the triangle, playing; red: it records) */
-        te_disc(126, 9, 4, TE_RED);
-    if (song.playing)
-        for (i = 0; i < 5u; i++)
-            cv_rect(122 + (int32_t)i * 2, 4 + (int32_t)i, 2, 10 - 2 * (int32_t)i, rec ? TE_RED : C_HI);
+    x = cv_text(x, 1, &FONT_S, ly_lock != LY_PLAY ? "LOCKED" : b, ly_lock != LY_PLAY ? C_WHERE : C_HI);   /* (up to 104: the marks) */
     fmt_int(t, song.g[G_BPM]);
-    text_r(214, 1, t, ui.bpm_t ? C_WHITE : C_GRAY);
+    text_r(142, 1, t, ui.bpm_t ? C_WHITE : C_GRAY);
+    k = 142 - text_w(&FONT_S, t) - 12;                  /* right before the tempo: the triangle, playing; a red disc, recording; a red ring, armed */
+    if (kb && x < k - 20) {                             /* a keyboard is connected: four white keys, three black */
+        cv_rr(k - 18, 3, 14, 10, C_GRAY);
+        for (i = 0; i < 3u; i++)
+            cv_rect(k - 15 + (int32_t)i * 3, 3, 2, 6, C_BLACK), cv_rect(k - 15 + (int32_t)i * 3, 9, 1, 4, C_BLACK);
+    }
+    if (rec) {
+        te_disc(k + 4, 8, 4, TE_RED);
+        if (!song.playing)
+            te_disc(k + 4, 8, 2, C_BLACK);
+    } else if (song.playing)
+        for (i = 0; i < 7u; i++)
+            cv_rect(k + 1 + (int32_t)i, 4 + (int32_t)(i * 2u / 3u), 1, 9 - 2 * (int32_t)(i * 2u / 3u), C_HI);
     cv_rr(217, 4, 17, 9, C_GRAY);
     cv_rr(218, 5, 15, 7, C_BLACK);
     cv_rect(234, 6, 2, 5, C_GRAY);
@@ -325,6 +334,12 @@ UI_SMALL static uint32_t alg_what(char *b, uint32_t size, uint32_t whole)
     uint32_t id = 0;
     const param_desc_t *d = ui.home || ui.brw_t ? 0 : page_alg(pg, &vp, &id);
     b[0] = 0;
+    if ((loop_page() || ui.layer == LY_STEP) && loop_state() >= 3u) {   /* the looper's track */
+        str_cpy(b, loop_sel() ? "TRACK " : "KEYS", size);
+        if (loop_sel())
+            fmt_int(b + 6, (int32_t)loop_sel());
+        return ICON_NONE;
+    }
     if (d && vp && d->max > d->min) {
         char v[12];
         const char *u, *nm;
@@ -358,14 +373,23 @@ UI_SMALL static void frame_foot(uint32_t n, uint32_t at, const uint16_t *ic, con
     nm[0] = oc[0] = 0;
     if (home) {
         uint32_t k, pos, own = find_sounds(~0u, &k, &pos);   /* (26.1: among its group's, as PRESETS turns them) */
-        if (pos < own)
+        if (pos >= own && !ui.brw_t)
+            find_left(), own = find_sounds(~0u, &k, &pos);
+        if (pos < own) {
             fmt_int(nm, (int32_t)pos + 1);
-        else
-            str_cpy(nm, "-", 2);                        /* (a new sound: none of them) */
-        str_cpy(nm + str_len(nm), "/", 2);
+            str_cpy(nm + str_len(nm), "/", 2);
+        }
         fmt_int(nm + str_len(nm), (int32_t)own);
+        if (pos >= own)                                 /* (a new sound is none of them: only how many there are) */
+            str_cpy(nm + str_len(nm), own == 1u ? " SOUND" : " SOUNDS", 8);
         if (song.octave)
             oc[0] = song.octave > 0 ? '+' : '-', oc[1] = (char)('0' + (song.octave < 0 ? -song.octave : song.octave)), oc[2] = 0;
+    } else if ((loop_page() || ui.layer == LY_STEP) && loop_sel()) {             /* the looper: the chosen track's sound */
+        const track_t *t = loop_trk();
+        if (user_of(t) < UP_SLOTS)
+            up_name(user_of(t), nm);
+        else if (ENGINES[t->eng_req % NENGINES]->npresets)
+            str_cpy(nm, preset_name(t->eng_req, t->preset), sizeof nm);
     } else if (user_of(TSEL) < UP_SLOTS)
         up_name(user_of(TSEL), nm);
     else if (e->npresets)
@@ -396,7 +420,11 @@ UI_SMALL static void frame_foot(uint32_t n, uint32_t at, const uint16_t *ic, con
             knob_badge(0, 1, ICON_KNOB_M, C_WHITE), x = 20;
         cv_text(x, 1, &FONT_S, ui.msg, C_WHITE);
     } else if (hint[0]) {
-        cv_text(4, 1, &FONT_S, hint, C_DIM);
+        hint_text(hint[0] == '~' ? 0 : 4, 1, hint, C_GRAY, 1);
+        if (ui.layer == LY_STEP && loop_state() >= 3u) {    /* (the looper, SEQ held: ALGORITHM still picks the track) */
+            knob_badge(225, 1, ICON_KNOB_A, C_HI);
+            text_r(221, 1, al, C_HI);
+        }
     } else {
         uint16_t c = ui.alg_t ? C_WHITE : C_HI;
         knob_badge(225, 1, ICON_KNOB_A, c);
@@ -419,14 +447,19 @@ UI_SMALL static void frame_foot(uint32_t n, uint32_t at, const uint16_t *ic, con
                 *q = '/';
                 x = cv_text(x, 1, &FONT_S, q, C_DIM);
             } else {
-                x = cv_text(23, 1, &FONT_S, nm, home ? C_WHERE : C_HI);
+                x = cv_text(23, 1, &FONT_S, nm, home && mark == 2u ? C_WHERE : home ? C_DIM : C_HI);
             }
             for (i = 0; i < 3u; i++)                    /* the arp, HOLD, the chords, the octave */
                 if ((fl >> i & 1u) && x + 14 < r)
                     cv_icon(x + 3, 3, i == 0u ? ICON_ARP : i == 1u ? ICON_HOLD : ICON_SCALE, C_HI), x += 14;
             if (oc[0] && x + 6 + text_w(&FONT_S, oc) < r)
                 cv_text(x + 6, 1, &FONT_S, oc, C_HI);
+        } else {
+            x = 0;
         }
+        i = (uint32_t)(r - HOLD_W - 3 < 137 ? r - HOLD_W - 3 : 137);   /* (in one place, whatever the sound's name) */
+        if (TUGBOAT_SYNTH && !home && !rec_wait && (int32_t)i >= x + 2)
+            hold_badge((int32_t)i, 1);
     }
     cv_blit(0, Y_FOOT);
 }
@@ -436,17 +469,21 @@ UI_SMALL static void readout(void)
 {
     uint32_t c = ui.hot_col & 3u;
     int32_t x = 236;
+    const char *n = ui.big_l[c];
     if (!ui.big_l[c][0])
         for (c = 0; c < 3u && !ui.big_l[c][0]; c++)
             ;
     if (!ui.big_l[c][0])
         return;
+    n = ui.big_l[c];
+    if (cur_page()->scope == SC_SET && !ui.home)             /* (a setting by its whole name) */
+        n = mi_name(cur_page()->id[c]);
     if (ui.big_u[c][0]) {
         text_r(x, 6, ui.big_u[c], C_GRAY);
         x -= text_w(&FONT_S, ui.big_u[c]) + 4;
     }
     cv_text(x - text_w(&FONT_L, ui.big_v[c]), -4, &FONT_L, ui.big_v[c], ui.hot_t ? C_WHITE : C_HI);
-    cv_text(4, 6, &FONT_S, ui.big_l[c], C_GRAY);
+    cv_text(4, 6, &FONT_S, n, C_GRAY);
 }
 
 /* ---- the engines whose values are faders on the real thing; the rest have knobs (a page without a picture: ui_panel.c) */
@@ -503,6 +540,7 @@ UI_SMALL static void face_knob(int32_t cx, int32_t cy, int32_t v, int32_t z, uin
  * and an effect: a picture of them all (ui_panel.c), a list at its edge beside it; a page whose type ALGORITHM turns has it as
  * the first line. cv_oy G_OY: 100 rows */
 /* a list, scrolled to the one set, in column c */
+static int std_show(const page_t *pg);                 /* ui_show.c */
 UI_SMALL static void std_list(uint32_t c, const param_desc_t *d, int32_t v, int32_t y0)
 {
     int32_t x = 2 + (int32_t)c * 60, i, rows = (100 - y0) / 16, cnt = d->max - d->min + 1, cur = v - d->min;
@@ -511,9 +549,9 @@ UI_SMALL static void std_list(uint32_t c, const param_desc_t *d, int32_t v, int3
     for (i = 0; i < rows && first + i < cnt; i++) {
         int32_t y = y0 + i * 16, s = first + i == cur;
         char b[12];
-        fit(b, d->names[first + i], &FONT_S, 54);
+        fit(b, d->names[first + i], &FONT_S, 58);
         if (s)
-            cv_rr(x, y, 56, 16, col);
+            cv_rr(x, y, 57, 16, col);
         cv_text(x + 2, y, &FONT_S, b, s ? C_BLACK : C_DIM);
     }
 }
@@ -623,6 +661,8 @@ UI_SMALL static void graph_std(const page_t *pg)
         cv_text(74, 66, &FONT_S, "PICK AN EFFECT", C_GRAY);
         return;
     }
+    if (std_show(pg))
+        return;
     if (std_master(pg))
         return;
     if (slot >= 0 ? panel_fx((uint32_t)slot, y0) : pg->scope == SC_ENGINE ? std_synth(pg, y0) : std_curve(pg, y0))
@@ -633,7 +673,7 @@ UI_SMALL static void graph_std(const page_t *pg)
         d = page_desc(pg, c, &vp);
         if (!d || !vp || !d->label || d->label[0] == '-' || d->max <= d->min)
             continue;
-        if (d->names == N_GO) {                         /* an action: a turn to the right does it */
+        if (DESC_GO(d)) {                         /* an action: a turn to the right does it */
             cv_text(x + 2, y0 + 20, &FONT_S, "TURN", col);
             for (i = 0; i < 7u; i++)
                 cv_rect(x + 40 + (int32_t)i, y0 + 21 + (int32_t)i, 1, 14 - 2 * (int32_t)i, col);
@@ -883,23 +923,45 @@ UI_SMALL static uint32_t loop_state(void)               /* 0 none 1 armed 2 the 
 {
     return ft_on || lp_first ? 2u : rec_wait ? 1u : lp_empty() ? 0u : !song.playing ? 5u : song.rec ? 3u : 4u;
 }
+#define LOOP_WIN (8u * LP_BAR)                          /* a longer loop: the lanes show 8 bars of it, the strip above them all of it */
+static uint32_t loop_win(uint32_t *from)                /* the ticks the lanes show, and from where */
+{
+    uint32_t w = lp_len > LOOP_WIN ? LOOP_WIN : lp_len;
+    *from = w ? lp_pos() / w * w : 0u;
+    return w;
+}
+UI_SMALL static void loop_time(char *b, uint32_t s)     /* 4:05 */
+{
+    uint32_t n;
+    fmt_int(b, (int32_t)(s / 60u));
+    n = str_len(b);
+    b[n] = ':', b[n + 1u] = (char)('0' + s % 60u / 10u), b[n + 2u] = (char)('0' + s % 10u), b[n + 3u] = 0;
+}
+static uint32_t loop_secs(uint32_t ticks) { return ticks / 32u * 10u / (uint32_t)song.g[G_BPM]; }   /* (60 s a minute, LP_TPB a beat) */
 UI_SMALL static uint32_t loop_sig(void)
 {
-    uint32_t st = loop_state(), x = st == 2u ? ft_on ? ft_t * CTL / (FS / 4u) : lp_clock() / (LP_TPB / 4u) : st >= 3u && lp_len ? lp_pos() * 236u / lp_len : 0u;
-    return st + x * 8u + lp_n * 65537u + lp_top * 7919u + lp_cnt * 104729u + (st == 1u ? ui_wave() * 31u : 0u) +
-           (uint32_t)song.g[G_BPM] * 3571u + (ui.hot_t ? 1000003u * (1u + ui.hot_col) + (uint32_t)lp_level * 257u + (uint32_t)lp_quant * 17u : 0u);
+    uint32_t from, win = loop_win(&from);
+    uint32_t st = loop_state(), x = st == 2u ? ft_on ? ft_t * CTL / (FS / 4u) : lp_clock() / (LP_TPB / 4u) : st >= 3u && lp_len ? (lp_pos() - from) * 236u / win + from / LOOP_WIN * 240u : 0u;
+    return st + x * 8u + lp_mute * 2097169u + lp_solo * 131101u + (loop_sel() ? (uint32_t)(lp_pit[loop_sel() - 1u] + 64) * 6007u : 0u) + lp_n * 65537u + lp_top * 7919u + lp_cnt * 104729u + loop_sel() * 50021u + (loop_sel() ? (uint32_t)lp_lvl[loop_sel() - 1u] * 263u + loop_trk()->preset * 40009u + loop_trk()->eng_req * 9973u : 0u) + (st == 1u ? ui_wave() * 31u : 0u) +
+           (uint32_t)song.g[G_BPM] * 3571u + (ui.hot_t ? 1000003u * (1u + ui.hot_col) + (uint32_t)lp_level * 257u + (uint32_t)lp_quant * 17u + (uint32_t)lp_follow * 5u : 0u);
 }
 UI_SMALL static void graph_loop(void)
 {
-    static const char *const ST[6] = {"EMPTY", "READY", "RECORDING", "LAYER", "PLAYS", "STOPPED"};
-    static const char *const HOW[2][3] = {{"PRESS REC AND PLAY.", "PRESS REC AGAIN WHERE", "IT SHOULD START OVER."},
-                                          {"YOUR FIRST NOTE STARTS IT.", "PRESS REC AGAIN WHERE", "IT SHOULD START OVER."}};
-    uint32_t st = loop_state(), n = lp_n, i, l;
-    int32_t h, px;
+    static const char *const ST[6] = {"EMPTY", "READY", "RECORDING", "ON TOP", "PLAYS", "STOPPED"};
+    static const char *const HOW[2][3] = {{"PRESS ~R AND PLAY.", "PRESS ~R AGAIN WHERE", "IT SHOULD START OVER."},
+                                          {"YOUR FIRST NOTE STARTS IT.", "PRESS ~R AGAIN WHERE", "IT SHOULD START OVER."}};
+    uint32_t st = loop_state(), n = lp_n, i, l, sel = loop_sel();
+    int32_t h, px, top = 34;
+    uint32_t from, win = loop_win(&from);
+    int32_t lo[LP_LAYERS], hi[LP_LAYERS];
     char b[16];
     if (ui.hot_t)
         readout();
-    else
+    else if (sel) {                                     /* a track chosen: its name */
+        str_cpy(b, "TRACK ", sizeof b);
+        fmt_int(b + 6, (int32_t)sel);
+        cv_text(4, -4, &FONT_L, b, C_WHITE);
+    } else
         cv_text(4, -4, &FONT_L, ST[st], st == 1u ? ui_breath(C_GRAY, TE_RED) : st == 2u || st == 3u ? TE_RED : C_WHITE);
     if (!ui.hot_t && st >= 2u) {                        /* how long, how many */
         uint32_t bars = lp_len / LP_BAR, bpm = 0;
@@ -914,56 +976,83 @@ UI_SMALL static void graph_loop(void)
             }
             text_r(236, -2, b, C_HI);
         }
-        if (st > 2u) {
+        if (st > 2u && lp_len > LOOP_WIN) {             /* where in it, how long */
+            loop_time(b, loop_secs(lp_pos()));
+            str_cpy(b + str_len(b), " / ", 4);
+            loop_time(b + str_len(b), loop_secs(lp_len));
+            text_r(236, 12, b, C_GRAY);
+        } else if (st > 2u) {
             fmt_int(b, (int32_t)n);
-            str_cpy(b + str_len(b), n == 1u ? " LAYER" : " LAYERS", 8);
+            str_cpy(b + str_len(b), n == 1u ? " TRACK" : " TRACKS", 8);
             text_r(236, 12, b, C_GRAY);
         }
     }
     if (st < 2u && !(st == 1u && n)) {
         for (i = 0; i < 3u; i++)
-            cv_text(4, 44 + (int32_t)i * 18, &FONT_S, HOW[st][i], i ? C_GRAY : C_HI);
+            hint_text(4, 44 + (int32_t)i * 18, HOW[st][i], i ? C_GRAY : C_HI, 1);
         return;
     }
     if (st == 2u) {                                     /* the first take: a light a beat, no end known yet */
         uint32_t secs = ft_on ? ft_t * CTL / FS : 0u;
         cv_rr(0, 34, 240, 60, C_DEEP);
         for (i = 0; i < lp_cnt; i++) {                  /* the notes so far, over the time so far */
-            uint32_t T = ft_on ? ft_t : lp_clock() - lp_a0;
+            uint32_t T = ft_on ? ft_t >> ft_sh : lp_clock() - lp_a0;
             cv_rect(3 + (int32_t)((uint32_t)lp_ev[i].t * 230u / (T ? T : 1u)) % 232, 90 - ((lp_ev[i].note & 127) % 26) * 2, 3, 3, TE_RED);
         }
         if (ft_on) {
-            fmt_int(b, (int32_t)secs);
-            str_cpy(b + str_len(b), " S", 3);
+            loop_time(b, secs);
             text_r(236, 12, b, C_GRAY);
         }
-        cv_text(4, 104, &FONT_S, "REC WHERE IT STARTS OVER", C_HI);
+        hint_text(4, 104, "~R WHERE IT STARTS OVER", C_HI, 1);
         return;
     }
-    h = n > 4u ? 88 / (int32_t)n : 22;
-    px = lp_len ? 2 + (int32_t)(lp_pos() * 236u / lp_len) : 2;
-    for (l = 0; l < n; l++) {
-        int32_t y = 34 + (int32_t)l * h, lo = 127, hi = 0;
-        uint16_t c = st == 3u && lp_dub && l + 1u == n ? TE_RED : l + 1u == n ? TE_COL[0] : TE_MID[0];
-        cv_rr(0, y, 240, h - (h > 6 ? 2 : 1), C_DEEP);
+    for (l = 0; l < n; l++)
+        lo[l] = 127, hi[l] = 0;
+    for (i = 0; i < lp_cnt; i++)
+        if (lp_ev[i].lay < n) {
+            int32_t nn = lp_ev[i].note & 127;
+            l = lp_ev[i].lay;
+            lo[l] = nn < lo[l] ? nn : lo[l];
+            hi[l] = nn > hi[l] ? nn : hi[l];
+        }
+    if (win && lp_len > win) {                          /* the whole of it: a row a track, the part the lanes show marked */
+        int32_t x = 2 + (int32_t)(from * 236u / lp_len), w = (int32_t)(win * 236u / lp_len), rows = n > 4u ? (int32_t)n : 4;
+        top = 48;
+        cv_rr(0, 30, 240, 15, C_DEEP);
+        cv_rect(x, 30, w < 3 ? 3 : w, 15, C_LINE);
         for (i = 0; i < lp_cnt; i++)
-            if (lp_ev[i].lay == l) {
-                int32_t nn = lp_ev[i].note & 127;
-                lo = nn < lo ? nn : lo;
-                hi = nn > hi ? nn : hi;
+            if ((l = lp_ev[i].lay) < n) {
+                int32_t w1 = (int32_t)(lp_dur(&lp_ev[i]) * 236u / lp_len), x1 = 2 + (int32_t)(lp_ev[i].t * 236u / lp_len);
+                w1 = lp_ev[i].d == LP_OPEN || w1 < 1 ? 1 : w1 > 238 - x1 ? 238 - x1 : w1;
+                cv_rect(x1, 31 + (int32_t)l * 13 / rows, w1, rows > 6 ? 1 : 2, !lp_lev(l) ? C_DIM : sel ? l + 1u == sel ? TE_COL[0] : C_DIM : st == 3u && lp_dub && l + 1u == n ? TE_RED : TE_MID[0]);
             }
+        cv_rect(2 + (int32_t)(lp_pos() * 236u / lp_len), 29, 2, 17, C_WHITE);
+    }
+    h = (122 - top) / (n > 4u ? (int32_t)n : 4);
+    px = win ? 2 + (int32_t)((lp_pos() - from) * 236u / win) : 2;
+    for (l = 0; l < n; l++) {
+        int32_t y = top + (int32_t)l * h, room = h > 9 ? h - 8 : 0;
+        uint16_t c0 = st == 3u && lp_dub && l + 1u == n ? TE_RED : sel ? l + 1u == sel ? TE_COL[0] : C_DIM : l + 1u == n ? TE_COL[0] : TE_MID[0], c;
+        cv_rr(0, y, 240, h - (h > 6 ? 2 : 1), l + 1u == sel ? C_LINE : C_DEEP);
+        if (!lp_lev(l) && c0 != TE_RED)                 /* (its level at 0) */
+            c0 = C_DIM;
         for (i = 0; i < lp_cnt; i++)
             if (lp_ev[i].lay == l) {
-                int32_t x = 2 + (int32_t)(lp_ev[i].t * 236u / lp_len), w = lp_ev[i].d == LP_OPEN ? 3 : (int32_t)(lp_ev[i].d * 236u / lp_len);
-                int32_t room = h > 9 ? h - 8 : 0, yy = y + 2 + (hi > lo ? (hi - (lp_ev[i].note & 127)) * room / (hi - lo) : room / 2);
-                w = w < 2 ? 2 : w;
-                if (x + w > 238) {                      /* (over the end: on from the top) */
-                    cv_rect(2, yy, x + w - 238, h > 6 ? 3 : 2, c);
-                    w = 238 - x;
+                uint32_t t = lp_ev[i].t, d = lp_ev[i].d == LP_OPEN ? 0u : lp_dur(&lp_ev[i]), k;
+                int32_t yy = y + 2 + (hi[l] > lo[l] ? (hi[l] - (lp_ev[i].note & 127)) * room / (hi[l] - lo[l]) : room / 2);
+                c = !sel && lp_part(&lp_ev[i]) && loop_lent(lp_part(&lp_ev[i])) && c0 != TE_RED && lp_lev(l) ? C_GRAY : c0;   /* (the sound it was recorded with, not the keys' one) */
+                for (k = 0; k < 2u; k++) {              /* (over the end: on from the top) */
+                    uint32_t a = k ? 0u : t, z = k ? t + d > lp_len ? t + d - lp_len : 0u : t + d;
+                    int32_t x, w;
+                    if (a >= from + win || (k ? z <= from : z < from || (z == from && d)))
+                        continue;
+                    a = a < from ? from : a, z = z > from + win ? from + win : z;
+                    x = 2 + (int32_t)((a - from) * 236u / win), w = lp_ev[i].d == LP_OPEN ? 3 : (int32_t)((z - a) * 236u / win);
+                    w = w < 2 ? 2 : w > 238 - x ? 238 - x : w;
+                    cv_rect(x, yy, w, h > 6 ? 3 : 2, c);
                 }
-                cv_rect(x, yy, w, h > 6 ? 3 : 2, c);
             }
     }
-    if (st != 5u)
-        cv_rect(px, 32, 2, 90, C_WHITE);
+    if (st != 5u || lp_from)
+        cv_rect(px, top - 2, 2, 124 - top, C_WHITE);
 }

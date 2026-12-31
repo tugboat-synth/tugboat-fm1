@@ -15,7 +15,7 @@ static void linear_note_on(track_t *t, voice_t *v)
     if (nw_silent(v)) {
         uint32_t nz = nw_seed(s->nz, t, v);
         nw_zero(s, sizeof *s);
-        s->nz = nz, s->ph[1] = nz;
+        s->nz = nz, s->ph[1] = 0x20000000u + (nz >> 4);     /* (near ph[0]: far apart, the note began with a hole) */
     }
     s->pa[0] = s->pa[1] = s->pa[2] = 0;
     s->blk = 0;
@@ -89,10 +89,10 @@ static const preset_t LINEAR_PRESETS[] = {
     {"FANTASY", {LA_BELL, 100, 90, 0, 2, 66, 10, 50}, {20, 100, 90, 90}, 10, 0, FX(0, 60, 20, 70), XP(P_VINT + 1, 20)},
     {"STACCATO", {LA_PLUCK, 100, 60, 0, 0, 84, 10, 60}, {0, 76, 30, 80}, 20, 0, FX(0, 50, 10, 80)},
     {"GLASS BELLS", {LA_GLASS, 120, 80, 40, 1, 60, 10, 30}, {0, 104, 0, 88}, 20, 0, FX(0, 40, 26, 64)},
-    {"SOUNDTRACK", {LA_BREATH, 40, 110, 0, 0, 58, 14, 90}, {96, 110, 120, 112}, 20, 0, FX(0, 60, 0, 96), XP(P_VINT + 1, 40)},
+    {"SOUNDTRACK", {LA_BREATH, 40, 110, 0, 0, 58, 14, 90}, {76, 110, 120, 112}, 20, 0, FX(0, 60, 0, 96), XP(P_VINT + 1, 40)},
     {"NEW AGE KEYS", {LA_PICK, 110, 50, 0, 0, 52, 10, 40}, {0, 98, 20, 70}, 34, 0, FX(0, 50, 20, 60)},
     {"GLASS VOICES", {LA_GLASS, 70, 100, 20, 1, 66, 14, 60}, {60, 104, 116, 100}, 10, 0, FX(0, 40, 10, 84), XP(P_VINT + 1, 20)},
-    {"SHAKU FLUTE", {LA_BREATH, 112, 40, 0, 1, 54, 6, 4}, {4, 96, 114, 44}, 0, 1, FX(0, 0, 20, 60), XP(P_ED_PIT + 1, -1, P_LRATE + 1, 70, P_LD_PIT + 1, 1)},
+    {"SHAKU FLUTE", {LA_BREATH, 112, 40, 0, 1, 54, 6, 4}, {4, 96, 114, 44}, 0, 1, FX(0, 0, 20, 60), XP(P_ED_PIT + 1, -1, P_LRATE + 1, 70, P_LD_PIT + 1, 1, P_VOICE + 1, V_MONO)},
 };
 #define LINEAR_MORE MODF_TWO_CORES, 0, linear_spread, 0
 static const engine_t ENG_LINEAR = {

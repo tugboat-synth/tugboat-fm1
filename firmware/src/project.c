@@ -321,7 +321,18 @@ _Static_assert(sizeof(project_v6_t) == 3816u, "format 6 as SLOOP 2.6 stores it")
 _Static_assert(sizeof(project_v2_t) == 2552u && sizeof(project_v1_t) == 688u && sizeof(project_v3_t) == 2584u &&
                sizeof(project_v4_t) == 3112u, "formats 1 / 2 / 3 / 4 as they were stored");
 _Static_assert(sizeof(project_t) <= 3840u, "format 5 fits one flash object (storage.c ST_PAYLOAD_MAX)");
+#if TUGBOAT_SYNTH
+#define SAVE_ROOM                               /* (in RAM, where the loop's notes were: the pool has a fourth part) */
+#else
+#define SAVE_ROOM __attribute__((section(".pool")))
+#endif
+#if TUGBOAT_SYNTH && defined(__PI32V2__)
+extern project_t proj_slot[4];                 /* (26.1: no projects: every use is behind TUGBOAT_SYNTH, the room is the looper's) */
+lp_ev_t lp_ev[LP_MAX] __attribute__((section(".noinit")));
+uint8_t lp_room[4u * sizeof(project_t) - sizeof(lp_ev_t) * LP_MAX] __attribute__((section(".noinit"), used));   /* (as large as they were: what follows stays where it is) */
+#else
 project_t proj_slot[4] __attribute__((section(".noinit")));
+#endif
 
 UI_SMALL static uint32_t proj_hash(const void *p, uint32_t n)   /* FNV-1a over n bytes */
 {
@@ -449,7 +460,7 @@ static uint8_t proj_v6_ins_ok[5];
 UI_SMALL static uint32_t proj_v6_at(const project_t *q)
 {
     uint32_t i;
-    for (i = 0; i < 4u; i++)
+    for (i = 0; i < 4u && !TUGBOAT_SYNTH; i++)
         if (q == &proj_slot[i])
             return i;
     return 4u;
@@ -596,7 +607,7 @@ typedef struct {
     uint8_t snd[3];                                  /* 26.1: which factory sounds they are (snd_mark; before: 0) */
     uint32_t chk;                                    /* proj_hash of the bytes before */
     /* 26.1, after it (an older version reads the 72 bytes before): both sounds' MX_NEW bytes (core.h), 0 (a beta's CHAIN) */
-    uint8_t e[2u * MX_NEW + 1u], ersv;
+    uint8_t e[2u * MX_NEW + 1u], user;               /* (user: 1 + the user preset the sound is, 0 none; the autosave takes it) */
     uint32_t echk;                                   /* proj_hash of everything before */
     uint8_t w[FXS_N + 1u];                           /* 26.1-beta10, after it: the effects (params.c fxs_take), KEEP */
     uint32_t wchk;                                   /* proj_hash of everything before */
@@ -609,7 +620,7 @@ _Static_assert(PROJ_X10_V1 == 72u && PROJ_X10_V2 == 104u && sizeof(proj_x10_t) =
 /* (in .pool, zeroed at boot: .noinit, which keeps proj_slot over a warm reset, has not 504 B left. So a live section
  * stored while playing and not yet written to flash comes back from a warm reset without its block: with steps on
  * track 3, its 1.0 values at their defaults) */
-static proj_x10_t proj_x10s[PROJ_X10_N] __attribute__((section(".pool")));
+static proj_x10_t proj_x10s[PROJ_X10_N] SAVE_ROOM;
 static uint32_t proj_x10_at(const project_t *p);
 UI_SMALL static int proj_x10_valid(const proj_x10_t *x)
 {
@@ -656,7 +667,7 @@ UI_SMALL static void proj_sound(track_t *t, uint32_t k, uint32_t was, uint32_t m
         break;
     }
     t->preset = (uint8_t)at;
-    if (k == 2u && at != PRESET_NONE) {
+    if (k >= 2u && at != PRESET_NONE) {
         int16_t v[P_E0];
         memcpy(v, t->p, sizeof v);
         v[P_VOICE] = e->presets[at].mono ? V_LEGATO : V_POLY;
@@ -664,12 +675,15 @@ UI_SMALL static void proj_sound(track_t *t, uint32_t k, uint32_t was, uint32_t m
         memcpy(&t->p[PROJ_E0], &v[PROJ_E0], (P_E0 - PROJ_E0) * sizeof v[0]);
     }
 }
+UI_SMALL static const uint8_t *proj_new_in(const proj_x10_t *x);
+/* the mark of part k's sound; the fourth part's (26.1) is in the byte a beta's CHAIN had */
+UI_SMALL static uint32_t proj_mark(const proj_x10_t *x, uint32_t k) { return k < 3u ? x->snd[k] : proj_new_in(x) ? x->e[2u * MX_NEW] : 0u; }
 UI_SMALL static void proj_marks(const proj_x10_t *x)   /* the block of a project already loaded (a backup): its sounds' names */
 {
     uint32_t k;
     for (k = 0; k < NPART; k++)
-        if (x->snd[k])
-            proj_sound(&trk[k], k, trk[k].preset == PRESET_NONE ? 0u : trk[k].preset, x->snd[k]);
+        if (proj_mark(x, k))
+            proj_sound(&trk[k], k, trk[k].preset == PRESET_NONE ? 0u : trk[k].preset, proj_mark(x, k));
 }
 UI_SMALL static void proj_x10_seal(proj_x10_t *x, uint32_t sum)
 {
@@ -677,9 +691,9 @@ UI_SMALL static void proj_x10_seal(proj_x10_t *x, uint32_t sum)
     x->magic = PROJ_X10_MAGIC;
     x->sum = sum;
     for (i = 0; i < NPART; i++)
-        x->snd[i] = mod_missing(trk[i].eng_req) ? snd_kept[i] : snd_mark(&trk[i]);
+        *(i < 3u ? &x->snd[i] : &x->e[2u * MX_NEW]) = mod_missing(trk[i].eng_req) ? snd_kept[i] : snd_mark(&trk[i]);
     x->chk = proj_hash(x, PROJ_X10_V1 - 4u);
-    x->ersv = 0;
+    x->user = trk[0].user;                              /* (whether it is still there: autosave_resume) */
     x->echk = proj_hash(x, PROJ_X10_V2 - 4u);
     x->wchk = proj_hash(x, sizeof *x - 4u);
 }
@@ -772,7 +786,7 @@ UI_SMALL static void proj_capture(project_t *p)        /* what is playing now, a
         proj_x10_fill(x->m);
         proj_new_fill(x->e);
         fxs_take(x->w);
-        x->w[FXS_N] = (uint8_t)song.g[G_FXKEEP];
+        x->w[FXS_N] = 0;                                /* (KEEP, an option until 26.1-beta33) */
         proj_x10_seal(x, p->sum);
     }
 #endif
@@ -830,7 +844,7 @@ UI_SMALL static void proj_apply(const project_t *p, int all)
 #if TUGBOAT_SYNTH
         if (k < NPART) {
             const proj_x10_t *x = &proj_x10s[proj_x10_at(p)];
-            proj_sound(t, k, s->preset, p->rsv[0] == TUGBOAT_PROJ_MARK && proj_x10_valid(x) && x->sum == p->sum ? x->snd[k] : 0u);
+            proj_sound(t, k, s->preset, p->rsv[0] == TUGBOAT_PROJ_MARK && proj_x10_valid(x) && x->sum == p->sum ? proj_mark(x, k) : 0u);
         } else
 #endif
         t->preset = (uint8_t)(s->preset == PRESET_NONE ? PRESET_NONE :   /* (26.1: a sound whose TYPE was changed) */
@@ -847,7 +861,6 @@ UI_SMALL static void proj_apply(const project_t *p, int all)
             const proj_x10_t *x = &proj_x10s[proj_x10_at(p)];
             int ours = p->rsv[0] == TUGBOAT_PROJ_MARK && x->sum == p->sum;
             proj_new_set(ours ? proj_new_in(x) : 0, ours ? proj_fx_in(x) : 0);
-            song.g[G_FXKEEP] = ours && proj_fx_in(x) ? x->w[FXS_N] & 1 : 0;
         }
         if (k == 2u && all)
             song.g[G_DMODE] = xm ? (int16_t)clamp((uint8_t)xm[PROJ_X10_DM], GP[G_DMODE].min, GP[G_DMODE].max) : GP[G_DMODE].def;
@@ -971,7 +984,11 @@ UI_SMALL static void project_apply(const project_t *p)
 
 UI_SMALL static void project_load(uint32_t slot)
 {
-    project_t *p = &proj_slot[slot & 3u];
+    project_t *p = TUGBOAT_SYNTH ? 0 : &proj_slot[slot & 3u];
+    if (TUGBOAT_SYNTH) {
+        ui_message("NO PROJECTS");
+        return;
+    }
 #if FELUCCA_ARRANGER
     if (song.playing || transport_req) { ui_message("STOP BEFORE LOAD"); return; }
 #endif
@@ -992,17 +1009,17 @@ UI_SMALL static void project_load(uint32_t slot)
  * ~50 ms: never while something plays); loaded at power-on (autosave_resume) */
 #define AUTOSAVE_IDLE 2500u                    /* ms without input */
 #define AUTOSAVE_GAP 20000u                    /* ms between two saves at least */
-static project_t autosave_buf __attribute__((section(".pool")));
+static project_t autosave_buf SAVE_ROOM;
 static uint32_t autosave_hash, autosave_ms, autosave_checked;
 #if TUGBOAT_SYNTH
 _Static_assert(sizeof(proj_x10_t) <= ST_SIDE_MAX, "the 1.0 block in a project object's side record");
 static uint32_t proj_x10_at(const project_t *p)      /* the 1.0 block beside project p (PROJ_X10_N) */
 {
     uint32_t i;
-    for (i = 0; i < 4u; i++)
+    for (i = 0; i < 4u && !TUGBOAT_SYNTH; i++)
         if (p == &proj_slot[i])
             return i;
-    return p == &autosave_buf ? 5u : p == &song_keep ? 6u : 4u;
+    return p == &autosave_buf ? 5u : !TUGBOAT_SYNTH && p == &song_keep ? 6u : 4u;
 }
 #endif
 /* what the autosave compares: the project's sum and (after Tugboat 1.2) its 1.0 block's, which is not in the project
@@ -1046,7 +1063,6 @@ UI_SMALL static void proj_x10_set(const int8_t *m, const uint8_t *e, const uint8
         fxs_take(b);                                    /* (the project before it brought the effects of an older version) */
         b[FXS_N] = 0;
         proj_new_set(e, w ? w : b);
-        song.g[G_FXKEEP] = (w ? w[FXS_N] : 0) & 1;
         if (!w && k0 >= 0)
             song.g[G_FXT(k0)] = (int16_t)(FT_DELAY + song.g[G_DMODE]);
     }
@@ -1080,17 +1096,38 @@ UI_SMALL static int audio_quiet(void)
     return 1;
 }
 
+#if FELUCCA_FLASH
+/* A save stops the audio, on USB too: not in the gap between two notes, also from a MIDI keyboard, nor in the tail of a reverb.
+ * One that never ends (a hum, a frozen echo) holds it up for STILL_MAX, no longer */
+#define STILL_MAX 30000u                       /* ms */
+static uint32_t note_ms, tail_ms;              /* a note, something in the mix was there last */
+UI_SMALL static void still_watch(void)                  /* main loop */
+{
+    uint32_t i;
+    if (!audio_quiet())
+        note_ms = fm1_ms;
+    for (i = 0; i < 2u * CTL; i++)
+        if (vis_tap[i] > 8 || vis_tap[i] < -8)
+            tail_ms = fm1_ms;
+}
+UI_SMALL static int still(void)
+{
+    uint32_t t = fm1_ms - note_ms;
+    return audio_quiet() && t >= AUTOSAVE_IDLE && (fm1_ms - tail_ms >= 500u || t >= STILL_MAX);
+}
+#endif
 UI_SMALL static void autosave_tick(void)                /* main loop */
 {
 #if FELUCCA_FLASH
     uint32_t h, now = fm1_ms;
+    still_watch();
     if (!flash_ok || song.playing || transport_req || rec_wait || ft_on || ui.menu ||
         now - ui_input_ms < AUTOSAVE_IDLE || now - autosave_ms < AUTOSAVE_GAP || now - autosave_checked < 1000u)
         return;
     autosave_checked = now;
     proj_capture(&autosave_buf);
     h = proj_sig(&autosave_buf);
-    if (h == autosave_hash || !audio_quiet())
+    if (h == autosave_hash || !still())
         return;
     if (proj_st_save(OBJ_AUTOSAVE, &autosave_buf) == 0)
         autosave_hash = h;
@@ -1117,6 +1154,13 @@ UI_SMALL static void autosave_resume(void)              /* power-on: the project
 #if TUGBOAT_SYNTH
     part_unsilence(&trk[0]);                           /* (#39, #42: never a silent power-on; ui.c) */
     trk[1].p[P_MUTE] = 0;                              /* (the layer: its LEVEL is on the LAYER page, no MUTE anywhere) */
+    {   /* which of one's own sounds it is, when that is still there; its place in the group PRESETS turns */
+        const proj_x10_t *x = &proj_x10s[proj_x10_at(q)];
+        uint32_t u = x->sum == q->sum && proj_new_in(x) ? x->user : 0u;
+        if (u && up_used(u - 1u) && up_engine(u - 1u) == trk[0].eng_req)
+            trk[0].user = (uint8_t)u;
+        find_left();
+    }
 #endif
 #endif
 }
@@ -1130,8 +1174,9 @@ UI_SMALL static void autosave_resume(void)              /* power-on: the project
  * CLOCK OUT (seq.c clk_out),
  * with a magic and a CRC. SLOOP 2.7 writes its own (its theme first): each firmware takes only its own back */
 #if TUGBOAT_SYNTH
-#define CLIP_SIDE_MAGIC 0x39504C43u                  /* "CLP9": 26.1's list of sounds (bank.h). fav holds places in it: count up when it changes */
-#define CLIP_SIDE_OLD(m) ((m) == 0x37504C43u || (m) == 0x38504C43u)   /* "CLP7", "CLP8": another list. All is taken but the factory sounds among its favourites */
+#define CLIP_SIDE_MAGIC 0x41504C43u                  /* "CLPA": 26.1's list of sounds (bank.h). fav holds places in it: count up when it changes */
+#define CLIP_SIDE_B15 0x39504C43u                    /* "CLP9": 26.1-beta15's, without BANK_NEW */
+#define CLIP_SIDE_OLD(m) ((m) == 0x37504C43u || (m) == 0x38504C43u || (m) == CLIP_SIDE_B15)   /* "CLP7", "CLP8": another list. All is taken but the factory sounds among its favourites */
 #else
 #define CLIP_SIDE_MAGIC 0x37504C43u                  /* "CLP7" */
 #define CLIP_SIDE_OLD(m) 0
@@ -1247,6 +1292,19 @@ UI_SMALL static void side_fill(side2_t *s)                    /* what the side r
     s->th.crc = st_crc32(&s->th, sizeof s->th - 4u);
 #endif
 }
+#if TUGBOAT_SYNTH
+UI_SMALL static uint16_t fav_b15(uint32_t f)                  /* place f in 26.1-beta15's list -> its place now */
+{
+    uint32_t i, k;
+    for (i = 0; i < NBANK; i++) {
+        for (k = 0; k < NELEM(BANK_NEW) && !str_eq(BANK[i].name, BANK_NEW[k]); k++)
+            ;
+        if (k == NELEM(BANK_NEW) && !f--)
+            return (uint16_t)i;
+    }
+    return FAV_NONE;
+}
+#endif
 UI_SMALL static void side_take(const side2_t *s)              /* a side record read back: each part when it checks out */
 {
     const clip_side_t *r = &s->a;
@@ -1272,6 +1330,10 @@ UI_SMALL static void side_take(const side2_t *s)              /* a side record r
             for (i = 0; i < FAV_N; i++)
                 if (r->fav[i] != FAV_NONE && r->fav[i] & FAV_USER)
                     fav[i] = r->fav[i];
+#if TUGBOAT_SYNTH
+                else if (r->magic == CLIP_SIDE_B15)
+                    fav[i] = r->fav[i] == FAV_NONE ? FAV_NONE : fav_b15(r->fav[i]);
+#endif
     }
 #if TUGBOAT_SYNTH
     if (s->tu.magic == TUNE_SIDE_MAGIC && s->tu.crc == st_crc32(&s->tu, sizeof s->tu - 4u)) {
@@ -1462,8 +1524,6 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
          * still valid in RAM (a warm reset: an update, UPDATE MODE, a crash) may never have reached
          * flash (a live section stored while playing): marked to be written when quiet */
         uint32_t i;
-        if (TUGBOAT_SYNTH)                         /* (26.1: none; what an older firmware left in RAM goes) */
-            memset(proj_slot, 0, sizeof proj_slot);
         for (i = 0; i < 4u && !TUGBOAT_SYNTH; i++)
             if (!proj_ok(&proj_slot[i])) {
                 proj_fetch(i);
@@ -1481,7 +1541,7 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
 #endif
 }
 
-UI_SMALL static int project_used(uint32_t slot) { return proj_ok(&proj_slot[slot & 3u]); }
+UI_SMALL static int project_used(uint32_t slot) { return !TUGBOAT_SYNTH && proj_ok(&proj_slot[slot & 3u]); }
 
 #if FELUCCA_FLASH
 /* SLOOP 2.5: the settings object holds the SYN kits after persist_t (drum_synth.c dsu): firmware before 2.5 reads
@@ -1624,7 +1684,8 @@ UI_SMALL static int factory_reset(void)
             return 1;
     }
 #endif
-    memset(proj_slot, 0, sizeof proj_slot);
+    if (!TUGBOAT_SYNTH)
+        memset(proj_slot, 0, sizeof proj_slot);
     settings.magic = 0;
     bootguard.pending = 0;                             /* an intentional restart, not a failed boot */
     FRESET_REBOOT();
@@ -1726,7 +1787,7 @@ UI_SMALL static uint32_t project_restore(uint32_t slot, const void *raw, uint32_
 #endif
         return 0;
     }
-    if (!flash_ok || proj_st_save(OBJ_PROJECT0 + slot, &autosave_buf))
+    if (TUGBOAT_SYNTH || !flash_ok || proj_st_save(OBJ_PROJECT0 + slot, &autosave_buf))
         return 4;
     memcpy(&proj_slot[slot], &autosave_buf, sizeof proj_slot[slot]);
 #if TUGBOAT_SYNTH
@@ -1758,6 +1819,8 @@ UI_SMALL static void arrangement_save(void)
 UI_SMALL static void section_store(uint32_t s)
 {
     s &= 3u;
+    if (TUGBOAT_SYNTH)
+        return;
     fm1_irq_off();                                      /* (the audio ISR may be applying a section) */
     proj_capture(&proj_slot[s]);
     live_sec = (int8_t)s;
@@ -1767,6 +1830,8 @@ UI_SMALL static void section_store(uint32_t s)
 UI_SMALL static void section_load(uint32_t s)                    /* stopped: the section is the loop now */
 {
     s &= 3u;
+    if (TUGBOAT_SYNTH)
+        return;
     project_apply(&proj_slot[s]);
     live_sec = (int8_t)s;
 }
@@ -1835,7 +1900,7 @@ UI_SMALL static void sections_flush(void)                        /* main loop */
         settings_later = 0;
         song_dirty = 1;                                 /* (settings_save when quiet, with the song) */
     }
-    if ((!sec_dirty && !song_dirty) || song.playing || transport_req || !audio_quiet() || fm1_ms - ui_input_ms < 1500u ||
+    if ((!sec_dirty && !song_dirty) || song.playing || transport_req || !still() || fm1_ms - ui_input_ms < 1500u ||
         fm1_ms - tried < 5000u)
         return;
     tried = fm1_ms;                                     /* (a failed write: again in 5 s, not every frame) */

@@ -19,7 +19,7 @@ export default defineConfig({
         { label: 'Start here', items: ['install', 'first-steps', 'controls'] },
         { label: 'Play', items: ['sounds', 'shape', 'effects', 'chords-and-arp', 'looper', 'layers'] },
         { label: 'Connect', items: ['computer', 'bluetooth', 'keyboards'] },
-        { label: 'Editor', items: ['editor', 'sets', 'simulator'] },
+        { label: 'Editor', items: ['editor', 'sets', 'songs', 'simulator'] },
         { label: 'Look it up', items: ['menus', 'synths', 'effect-list', 'sound-list', 'midi'] },
         { label: 'Help', items: ['problems', 'going-back', 'whats-new'] },
       ],

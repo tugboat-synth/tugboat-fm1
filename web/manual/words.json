@@ -31,8 +31,7 @@
     ],
     "FX/FX MORE": ["Extra settings for the effects.", {
         "*": "Shown by name on the screen.",
-        "FDBK": "How much goes round again in the LOOP and DUB layouts.",
-        "KEEP": "Keep the effects when you change the sound."
+        "FDBK": "How much goes round again in the LOOP and DUB layouts."
       }
     ],
     "FX/FILTER": ["The synth's two main tone settings, usually cutoff and resonance. ALGORITHM picks the kind of filter.", {
@@ -162,7 +161,7 @@
       }
     ],
     "EDIT/LAYER": ["A second sound with the first.", {
-        "MODE": "LAYER: both on every key. SPLIT: one on each side of a key, for a connected keyboard. MULTI: the second on its own MIDI channel.",
+        "MODE": "LAYER: both on every key. SPLIT: one on each side of a key, for a connected keyboard. MULTI: the second on its own MIDI channel. LOOP: only the loop plays it.",
         "SOUND": "The second sound.",
         "SPLIT": "The key where they meet. In MULTI, the channel.",
         "LEVEL": "The volume of the second sound."
@@ -299,7 +298,6 @@
       }
     ],
     "GLO/USB+CPU": ["For the computer connection.", {
-        "USB AUDIO": "MASTER follows the volume knob. FULL is always at full level.",
         "USB RATE": "The sample rate. AUTO suits nearly every computer.",
         "USB SERIAL": "For developers.",
         "2ND CORE": "Leave this on. Off is for finding faults."
@@ -353,8 +351,26 @@
       }
     ],
     "SEQ/LOOP": ["The looper.", {
-        "LEVEL": "The volume of the loop.",
-        "QUANT": "Moves the notes to the beat as they play."
+        "*": "ALGORITHM picks a track, or KEYS for the sound you play.",
+        "LEVEL": "The volume of the track. On KEYS: of the whole loop.",
+        "QUANT": "Moves the notes to the beat as they play.",
+        "SOUND": "KEEP: what you recorded keeps its sound when you pick another. NEW: the loop plays the new one.",
+        "SYNTH": "The synth of the track. PRESETS picks its sound. On KEYS: the synth you play."
+      }
+    ],
+    "SEQ/TRACK": ["One track of the loop.", {
+        "*": "ALGORITHM picks the track.",
+        "LEVEL": "Its volume.",
+        "MUTE": "Silences the track until you turn it off again.",
+        "SOLO": "You hear only this track.",
+        "PITCH": "Higher or lower in semitones, up to two octaves. Drums stay as they are."
+      }
+    ],
+    "SEQ/TIME": ["Where the loop is, and its tempo.", {
+        "PLACE": "Moves through the loop, one bar a click.",
+        "BPM": "Beats per minute.",
+        "CLICK": "A metronome: while recording, or always.",
+        "COUNT": "ON: one bar is counted before a recording starts."
       }
     ]
   },

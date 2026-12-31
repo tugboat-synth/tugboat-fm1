@@ -98,6 +98,7 @@ static void cc(uint32_t n)                           /* a controller's transport
 }
 static void shot(const char *n) { ui.force = 1; frame(); now_f++; ppm(n); }
 
+
 int main(int argc, char **argv)
 {
     uint32_t i, a, b;
@@ -110,7 +111,7 @@ int main(int argc, char **argv)
     go_home(); frames(5);
 
     open_family(FAM_SEQ); shot("loop-empty");
-    check(!strcmp(cur_page()->title, "LOOP") && fam_pages(FAM_SEQ, (uint8_t[24]){0}, 24, &a) == 1u, "SEQ has one page: LOOP");
+    check(!strcmp(cur_page()->title, "LOOP") && fam_pages(FAM_SEQ, (uint8_t[24]){0}, 24, &a) == 3u && a == 0u, "SEQ: LOOP first, TRACK, TIME");
     go_home(); frame();
 
     /* ---- the free take ---- */
@@ -433,6 +434,31 @@ int main(int argc, char **argv)
     btn(B_PLAY); run_f(3);
     check(!gated(), "STOP: nothing stays");
 
+    {   /* the bars on top: the sound itself, not the volume knob */
+        uint32_t was = song.master_q12;
+        int32_t full, low, off;
+        fm1_in.notes = 1u << k_of(60); song.master_q12 = 4092; run_f(30); full = gauge.px[0];
+        song.master_q12 = 200; run_f(30); low = gauge.px[0];
+        song.master_q12 = 0; run_f(30); off = gauge.px[0];
+        {   /* its colours, dark and light */
+            uint32_t th;
+            for (th = 0; th < 2u; th++) {
+                static const int32_t V[3] = {8, 13, 16};
+                for (i = 0; i < 3u; i++) {
+                    theme_light = (uint8_t)th;
+                    gauge.px[0] = gauge.px[1] = V[i];
+                    cv_begin(240, 24, C_BLACK);
+                    gauge_draw(GAUGE_X, GAUGE_Y);
+                    check(cv_px[6u * 240u + GAUGE_X + 17u] == swap16(VU_GRN) && (V[i] < 12) == (cv_px[6u * 240u + GAUGE_X + 26u] != swap16(VU_YEL)) && (V[i] < 15) == (cv_px[6u * 240u + GAUGE_X + 28u] != swap16(VU_RED)), "the level bars: green, yellow, red");
+                }
+            }
+            theme_light = 0; ui.force = 1;
+        }
+        fm1_in.notes = 0; song.master_q12 = was; run_f(60);
+        printf("meter: %d full volume, %d low, %d at 0\n", full, low, off);
+        check(full > 2 && low > 2 && off > 2 && abs(full - low) <= 2 && abs(full - off) <= 2, "the level bars do not follow the volume");
+    }
+
     /* ---- the arp: its notes, as heard ---- */
     clear_all(); trk[0].p[P_AMODE] = 1; run_f(3);
     btn(B_REC);
@@ -461,10 +487,292 @@ int main(int argc, char **argv)
     check(lp_n == LP_LAYERS, "more layers than there are: the last one takes them");
     open_family(FAM_SEQ); shot("loop-full");
     btn(B_REC);
-    for (i = 0; i < 700u; i++) note(53u + i % 27u, 1, 0);
-    check(lp_cnt == LP_MAX, "more notes than there is room for: the first 512 are kept");
-    btn(B_REC); run_f(200); btn(B_PLAY); run_f(3);
+    for (i = 0; i < 2000u; i++) note(53u + i % 27u, 1, 0);
+    check(lp_cnt == LP_MAX, "more notes than there is room for: the first 1920 are kept");
+    shot("loop-max"); btn(B_REC); run_f(200); btn(B_PLAY); run_f(3);
     check(!gated(), ".. and nothing stays");
+
+    {   /* ---- a whole song: a free take of 5 minutes, and one on the clock; every note once each time round, on time ---- */
+        static uint32_t want[400]; uint32_t n, m, free, len, mx = 0, late;
+        for (free = 0; free < 2u; free++) {
+            clear_all(); song.g[G_BPM] = 120; lp_quant = 0;
+            if (!free) { btn(B_PLAY); run_f(3); }
+            btn(B_REC); n = 0;
+            for (m = 0; m < 300u && (ft_on || lp_first || !m); m++) { n++; note(60u + m % 12u, 20, 42); }   /* one a second (62 frames and a half) */
+            check(free ? ft_on != 0 : lp_first != 0, "5 minutes: the take still runs");
+            if (free) shot("loop-song-take");
+            btn(B_REC); run_f(40); len = lp_len;
+            printf("song: %s: %u notes, %u bars, %d BPM, steps 1/%u\n", free ? "free" : "clock", lp_cnt, lp_len / LP_BAR, song.g[G_BPM], 1u << ft_sh);
+            check(lp_cnt == n && len >= 140u * LP_BAR && len <= 160u * LP_BAR && song.g[G_BPM] == 120, "5 minutes: whole bars, the tempo stays");
+            for (m = 0, late = 0; m < n; m++) {
+                int32_t at = (int32_t)(m * (lp_ev[n - 1u].t - lp_ev[0].t) / (n - 1u)), d = (int32_t)(lp_ev[m].t - lp_ev[0].t) - at;
+                late += (uint32_t)abs(d) > 4u;
+            }
+            printf("song: %u notes more than 10 ms off\n", late);
+            check(!late, ".. every note where it was played");
+            btn(B_REC); note(76, 30, 5); btn(B_REC);                            /* one on top, once in 5 minutes */
+            check(lp_n == 2u && lp_cnt == n + 1u, ".. a layer on it");
+            memset(want, 0, sizeof want);
+            {   uint32_t had = 0, top = 0, f, e = 0, was_on[128] = {0};
+                btn(B_PLAY); run_f(3); btn(B_PLAY); (void)had;
+                for (f = 0; f < 300u * 64u && song.playing; f++) {
+                    uint32_t k;
+                    run_f(1);
+                    if (f > 100u && lp_pos() < top) break;      /* (once round) */
+                    top = lp_pos();
+                    for (k = 0; k < LP_ACT; k++) if (lp_act[k].on && !was_on[lp_act[k].note & 127u]) was_on[lp_act[k].note & 127u] = 1, e++;
+                    for (k = 0; k < 128u; k++) if (was_on[k] && !lp_has(k)) was_on[k] = 0;
+                    if (f == 5000u) shot(free ? "loop-song" : "loop-song2");
+                }
+                mx = e;
+            }
+            printf("song: %u starts heard of %u\n", mx, n + 1u);
+            check(mx == n + 1u, ".. it plays each of them once");
+            btn(B_PLAY); run_f(3); check(!gated(), ".. STOP: nothing stays");
+        }
+        clear_all(); song.g[G_BPM] = 120;
+        {   /* the lengths a free take makes */
+            static const struct { uint16_t s10, bpm, bars; } W[] = {{80, 120, 4}, {160, 120, 8}, {240, 120, 12}, {320, 120, 16}, {600, 120, 30}, {3000, 120, 150}, {3200, 240, 160}, {202, 120, 8}, {42, 120, 2}};
+            for (i = 0; i < sizeof W / sizeof W[0]; i++) {
+                uint32_t bpm = 0, b1; song.g[G_BPM] = (int16_t)W[i].bpm;
+                b1 = ft_fit((uint32_t)W[i].s10 * (FS / CTL) / 10u, &bpm);
+                printf("fit: %u.%u s at %u: %u bars at %u\n", W[i].s10 / 10u, W[i].s10 % 10u, W[i].bpm, b1, bpm);
+                check(b1 == W[i].bars && bpm >= 40u && bpm <= 240u, "a free take's bars");
+            }
+            song.g[G_BPM] = 120;
+        }
+    }
+
+    {   /* the page with a song of four tracks in it: 128 bars */
+        static const uint8_t CH[4][3] = {{57, 60, 64}, {53, 57, 60}, {55, 60, 64}, {55, 59, 62}};
+        uint32_t bar, l = 0, q;
+        clear_all(); lp_drop();
+#define EV(l_, t_, d_, n_) (lp_ev[lp_cnt] = (lp_ev_t){.t = (t_), .note = (n_), .vel = 100, .lay = (l_)}, lp_dur_set(&lp_ev[lp_cnt], (d_)), lp_cnt++)
+        for (l = 0; l < 4u; l++)
+            for (bar = l == 0u ? 0u : l * 16u; bar < 128u - l * 4u; bar++) {
+                uint32_t t = bar * LP_BAR, c = bar % 4u;
+                if (l == 2u && bar / 16u % 2u) continue;
+                if (l == 0u) for (q = 0; q < 3u; q++) EV(l, t, 700u, CH[c][q]);
+                if (l == 1u) for (q = 0; q < 4u; q++) EV(l, t + q * 192u, 150u, CH[c][0] - 12u);
+                if (l == 2u) for (q = 0; q < 4u; q++) EV(l, t + q * 192u + 96u, 90u, CH[c][q % 3u] + 12u + q);
+                if (l == 3u) for (q = 0; q < 2u; q++) EV(l, t + q * 384u, 60u, 60u + q);
+            }
+        lp_len = 128u * LP_BAR; lp_link(); lp_n = lp_top = 4;
+        printf("song page: %u notes\n", lp_cnt); check(lp_cnt < LP_MAX, "a song of four tracks fits");
+        btn(B_PLAY); clk_beat += 4u * 52u + 1u; lp_last = lp_clock(); open_family(FAM_SEQ); run_f(20); shot("loop-song4");
+        {   /* SEQ + PRESETS: through it, playing and stopped */
+            uint32_t p0, p1, h, c0; int32_t step[] = {1, 1, -1, -3, 5, -60, 40};
+            for (i = 0; i < sizeof step / sizeof step[0]; i++) {
+                p0 = lp_pos(); c0 = lp_clock(); lp_seek(step[i]); run_f(1); p1 = lp_pos();
+                h = (p0 + lp_len * 2u + (uint32_t)(step[i] * (int32_t)LP_BAR) + (lp_clock() - c0)) % lp_len;
+                check(p1 == h, "SEQ + PRESETS, playing: whole bars on or back, in time");
+                run_f(2); check(lp_has(64) || lp_has(60) || lp_has(62), ".. the chord that lasts there sounds");
+                for (a = 0, q = 0; q < NVOICE; q++) a += trk[0].v[q].active && trk[0].v[q].gate;
+                check(a <= 8u, ".. nothing of the place before stays");
+            }
+            btn(B_PLAY); run_f(3); check(!gated() && !lp_pos(), ".. STOP: nothing stays, back at the top");
+            lp_seek(37); check(lp_pos() == 37u * LP_BAR, "stopped: PLAY's place moves"); run_f(2); shot("loop-seek");
+            lp_seek(-40); check(lp_pos() == 125u * LP_BAR, ".. back over the top"); lp_seek(-88);
+            btn(B_PLAY); run_f(2); check(lp_pos() >= 37u * LP_BAR && lp_pos() < 37u * LP_BAR + 60u, "PLAY starts there"); check(lp_has(CH[1][0]), ".. with its chord");
+            btn(B_PLAY); run_f(3); btn(B_PLAY); run_f(2); check(lp_pos() < 60u, "PLAY again: from the top");
+            /* by hand: SEQ held, PRESETS turned; the page does not change, no other sound */
+            {   uint32_t pg = ui.page, pr = trk[0].preset, e; fm1_in.buttons |= 1u << panel.btn[B_SEQ]; run_f(5); p0 = lp_pos(); e = panel.enc[EN_PRESET];
+                encs[e] += panel.dir[EN_PRESET]; run_f(2); p1 = lp_pos(); shot("loop-seek-held"); fm1_in.buttons = 0; run_f(5);
+                printf("seek: %u -> %u\n", p0, p1); check(p1 - p0 >= LP_BAR && p1 - p0 < LP_BAR + 60u && ui.page == pg && trk[0].preset == pr, "SEQ held, PRESETS one click: one bar"); }
+            btn(B_REC); run_f(5); note(76, 5, 3); lp_seek(2); run_f(3); btn(B_REC); check(lp_n == 5u, "moved while a layer is recorded: it goes on");
+        }
+        {   /* SEQ's other pages: TRACK (MUTE SOLO PITCH), TIME (PLACE, the count-in) */
+            uint32_t pg, p0; int16_t *vp; const param_desc_t *d;
+            ui.home = 0; pg = page_first(FAM_SEQ); ui.page = pg + 1u; page_entered(); lp_sel = 0; run_f(3);
+            check(loop_track_page() && loop_sel() == lp_n, "TRACK: it is about the newest track until one is picked"); shot("seq-track");
+            loop_pick(-1); loop_pick(-1); loop_pick(-1); loop_pick(-1); loop_pick(-1); loop_pick(-1); loop_pick(-1); check(loop_sel() == 1u, "TRACK: never KEYS");
+            for (i = 0, a = 0; i < lp_cnt; i++) if (lp_ev[i].lay == 0 && lp_part(&lp_ev[i]) == 0) a = 1;
+            check(a, "(track 1 is the instrument's)");
+            lp_seek(4); run_f(3); check(gated(), "(it plays)"); q = 0; for (i = 0; i < LP_ACT; i++) q += lp_act[i].on && lp_act[i].lay == 0;
+            check(q > 0, "(track 1 sounds)");
+            edit_param(3, 12); run_f(2); check(lp_pit[0] == 12, "PITCH up an octave"); lp_seek(1); run_f(3);
+            for (i = 0, a = 0; i < LP_ACT; i++) if (lp_act[i].on && lp_act[i].lay == 0) { uint32_t n = lp_act[i].note & 127u, hit = 0, j; for (j = 0; j < lp_cnt; j++) hit |= lp_ev[j].lay == 0 && (lp_ev[j].note & 127u) + 12u == n; a += !hit; }
+            check(!a, ".. the notes sound an octave up");
+            edit_param(1, 1); run_f(3); check(lp_mute == 1u && !lp_lev(0), "MUTE"); lp_seek(1); run_f(3); q = 0; for (i = 0; i < LP_ACT; i++) q += lp_act[i].on && lp_act[i].lay == 0; check(!q, ".. it starts no notes"); shot("seq-mute");
+            edit_param(1, -1); run_f(3); q = 0; for (i = 0; i < LP_ACT; i++) q += lp_act[i].on && lp_act[i].lay == 0; check(q > 0 && !lp_mute, "MUTE off: what lasts there sounds at once");
+            edit_param(2, 1); run_f(3); check(lp_solo == 1u && lp_lev(0) && !lp_lev(1), "SOLO: only this one"); shot("seq-solo"); edit_param(2, -1); run_f(3); check(!lp_solo && lp_lev(1), "SOLO off: all");
+            lp_mute = 0; lp_pit[0] = 0;
+            ui.page = pg + 2u; page_entered(); run_f(3); d = page_desc(cur_page(), 0, &vp); check(d && d->max == (int32_t)(lp_len / LP_BAR) && *vp == (int16_t)(1u + lp_pos() / LP_BAR), "TIME: PLACE is the bar"); p0 = lp_pos() / LP_BAR; edit_param(0, 1); run_f(2);
+            check(lp_pos() / LP_BAR == p0 + 1u, ".. a click: the next bar"); shot("seq-time");
+            ui.page = pg; page_entered(); run_f(3); shot("seq-loop");
+            fm1_in.buttons |= 1u << panel.btn[B_SEQ]; run_f(20); encs[panel.enc[EN_ALGO]] += panel.dir[EN_ALGO]; p0 = loop_sel(); run_f(2); check(loop_sel() == p0 + 1u || p0 == lp_n, "SEQ held + ALGORITHM: the next track"); shot("held-seq"); fm1_in.buttons = 0; run_f(5);
+            { static const uint8_t B[] = {B_FX, B_SCL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP}; char nm[16]; for (i = 0; i < sizeof B; i++) { fm1_in.buttons |= 1u << panel.btn[B[i]]; run_f(25); sprintf(nm, "held-%u", i); shot(nm); if (B[i] == B_HOME) { encs[panel.enc[EN_K1]] += 1; run_f(3); shot("held-home-knob"); } fm1_in.buttons = 0; run_f(6); } }
+            go_home(); run_f(3);
+        }
+        btn(B_PLAY); run_f(3); check(!gated(), ".. STOP: nothing stays"); clear_all();
+    }
+
+    /* ---- another sound: what is recorded keeps its own ---- */
+    {
+        track_t *t = &trk[0], *l = &trk[1];
+        uint32_t e0, e1 = ENGI_JUNO, e2 = ENGI_STRINGS, n0, n1, k;
+        int16_t p0[P_COUNT];
+        pads_used = 0; trk[2].p[P_PDMODE] = PD_NEW;
+        l->p[P_LYMODE] = LY_OFF;
+        clear_all(); lp_drop(); set_engine_of(t, 0u); run_f(30);
+        t->p[P_E0] = 77; t->p[P_LEVEL] = 90;                               /* (edited: kept as it is) */
+        take();
+        e0 = t->eng_req; memcpy(p0, t->p, sizeof p0);
+        set_engine_of(t, e1); run_f(30);
+        check(l->p[P_LYMODE] == LY_LOOP && l->eng_req == e0 && l->p[P_E0] == 77 && l->p[P_LEVEL] == 90 && t->eng_req == e1,
+              "another synth: the loop keeps its sound, edits and level; the keys have the new one");
+        for (n0 = n1 = 0, k = 0; k < 126u; k++) {
+            run_f(1);
+            for (i = 0; i < NVOICE; i++)
+                n0 += t->v[i].active && t->v[i].gate, n1 += l->v[i].active && l->v[i].gate;
+        }
+        check(!n0 && n1 > 20u, ".. the loop is heard with it alone");
+        fm1_in.notes = 1u << k_of(65); run_f(4);
+        check(held_on(0, 65) && !held_on(1, 65), ".. a key plays the new sound alone");
+        fm1_in.notes = 0; run_f(3);
+        apply_preset_to(t, 1); run_f(3); apply_preset_to(t, 2); run_f(3);
+        check(l->eng_req == e0 && l->p[P_E0] == 77, "looking through the sounds: the loop's stays");
+        btn(B_REC); note(62, 10, 5); btn(B_REC); run_f(3);
+        for (n0 = n1 = 0, i = 0; i < lp_cnt; i++)
+            lp_ev[i].note & LP_PART ? n1++ : n0++;
+        check(n0 == 1u && n1 == 4u && lp_n == 2u, "a layer with the new sound: the loop holds both");
+        for (n0 = n1 = 0, k = 0; k < 252u; k++) {
+            run_f(1);
+            n0 |= held_on(0, 62) | held_on(1, 62) << 1;
+            n1 |= held_on(1, lp_ev[0].note & 127u) | held_on(0, lp_ev[0].note & 127u) << 1;
+        }
+        check(n0 == 1u && n1 == 1u, ".. each recording on its own sound");
+        open_family(FAM_SEQ); shot("loop-two"); go_home(); run_f(2);
+        {   /* the midi channel of the layer is nobody's here */
+            um_byte(0x91), um_byte(74), um_byte(100); run_f(3);
+            check(held_on(0, 74) && !held_on(1, 74), "a MIDI keyboard on channel 2 plays the new sound, not the loop's");
+            um_byte(0x81), um_byte(74), um_byte(0); run_f(3);
+        }
+        set_engine_of(t, e2); run_f(20);
+        check(l->eng_req == e0 && t->eng_req == e2, "a third sound: the first is kept");
+        check(trk[3].eng_req == e1 && trk[2].eng_req == ENGI_DRUMS && trk[2].p[P_PDMODE] != PD_LOOP, ".. (its synth in the loop's own part; the pads keep their drums)");
+        btn(B_PLAY); run_f(60);
+        btn(B_PLAY); run_f(10);
+        layer_swap(); run_f(40);
+        check(t->eng_req == e0 && l->eng_req == e2 && t->p[P_E0] == 77, "SWAP: the first sound is on the keys again");
+        for (n0 = n1 = 0, k = 0; k < 252u; k++) {
+            run_f(1);
+            n0 |= held_on(3, 62) | (held_on(0, 62) | held_on(1, 62)) << 1;
+            n1 |= held_on(0, lp_ev[0].note & 127u) | held_on(1, lp_ev[0].note & 127u) << 1;
+        }
+        check(n0 == 1u && n1 == 1u, ".. and every recording still plays as before");
+        btn(B_PLAY); run_f(30);
+        check(!gated(), ".. STOP: nothing stays");
+
+        clear_all(); lp_drop(); l->p[P_LYMODE] = LY_OFF; set_engine_of(t, 0u); run_f(30);
+        take(); btn(B_PLAY); run_f(5); lp_clear(); set_engine_of(t, e1); run_f(20);
+        check(lp_redo() && lp_n == 1u && lp_ev[0].note & LP_PART && l->eng_req == 0u, "cleared, another sound, redo: it comes back with its own");
+        clear_all(); take(); btn(B_PLAY); run_f(5);
+        for (n1 = 0, i = 0; i < lp_cnt; i++) n1 += (lp_ev[i].note & LP_PART) != 0;
+        check(!n1 && lp_cnt == 4u, "a new loop: on the sound played now");
+        set_engine_of(t, e2); run_f(20);
+        check(l->eng_req == e1, ".. and that one is kept next");
+
+        clear_all(); lp_drop(); l->p[P_LYMODE] = LY_OFF; lp_follow = 1; take(); e0 = t->eng_req;
+        set_engine_of(t, e1); run_f(20);
+        check(l->p[P_LYMODE] == LY_OFF && !(lp_ev[0].note & LP_PART), "SOUND NEW: the loop plays the new sound, as before");
+        lp_follow = 0; l->p[P_LYMODE] = LY_LAYER; set_engine_of(t, e2); run_f(20);
+        check(l->p[P_LYMODE] == LY_LAYER && !(lp_ev[0].note & LP_PART), "the player's LAYER is left alone");
+        l->p[P_LYMODE] = LY_OFF;
+
+        /* the sound changed inside a take, a key down */
+        clear_all(); lp_drop(); btn(B_REC); note(60, 10, 10);
+        fm1_in.notes = 1u << k_of(64); run_f(10); set_engine_of(t, e1); run_f(10); fm1_in.notes = 0; run_f(10);
+        note(67, 10, 20); btn(B_REC); run_f(20);
+        for (n0 = n1 = 0, i = 0; i < lp_cnt; i++)
+            lp_ev[i].d == LP_OPEN ? n0 += 100u : lp_ev[i].note & LP_PART ? n1++ : n0++;
+        check(n1 == 2u && n0 == 1u, "changed inside a take: before it the one sound, after it the other");
+        run_f(150); btn(B_PLAY); run_f(30);
+        for (n1 = 0, i = 0; i < NVOICE; i++) n1 += l->v[i].active && l->v[i].gate;
+        check(!gated() && !n1, ".. nothing stays");
+    }
+    {   /* ---- tracks: each its level and its synth ---- */
+        track_t *t = &trk[0];
+        uint32_t k, n[4], e; int32_t pk[4] = {0}, v0;
+        clear_all(); lp_drop(); trk[1].p[P_LYMODE] = LY_OFF; run_f(3);
+        check(trk[2].eng_req == ENGI_DRUMS && trk[2].p[P_PDMODE] == PD_ON, "the loop gone: the pads have their drums again");
+        set_engine_of(t, ENGI_JUNO); run_f(30); take();
+        btn(B_REC); note(62, 10, 5); btn(B_REC); run_f(3);
+        go_home(); go_home(); open_family(FAM_SEQ); run_f(2);
+        check(loop_page() && !loop_sel(), "the LOOP page: the keys first");
+        edit_alg(1); check(loop_sel() == 1u, "ALGORITHM: track 1"); edit_alg(1); edit_alg(1);
+        check(loop_sel() == 2u, ".. 2, and no further"); run_f(2); shot("loop-track");
+        /* its level: the sound's, not the velocity's */
+        for (e = 0; e < 4u; e++) {
+            static const int16_t L[4] = {127, 64, 13, 0};
+            int16_t *vp; (void)syn_desc(X_LPLEV, &vp); *vp = L[e]; run_f(20);
+            for (k = 0, v0 = 0; k < 252u; k++) {
+                run_f(1);
+                for (i = 0; i < NVOICE; i++)
+                    if (t->v[i].active && t->v[i].note == 62) { pk[e] = t->v[i].env_out > pk[e] ? t->v[i].env_out : pk[e]; v0 = t->v[i].vel; }
+            }
+            if (e == 1u) n[0] = (uint32_t)v0; if (!e) n[1] = (uint32_t)v0;
+        }
+        printf("track level 127, 64, 13, 0: %d %d %d %d\n", (int)pk[0], (int)pk[1], (int)pk[2], (int)pk[3]);
+        check(n[0] == n[1] && abs(pk[1] * 127 / 64 - pk[0]) < pk[0] / 20 && abs(pk[2] * 127 / 13 - pk[0]) < pk[0] / 10 && !pk[3], "a track's level: its sound's, played as hard as before; 0 is silent");
+        check(lp_lvl[0] == 127 && lp_level == 127, ".. the other track's and the loop's stay");
+        lp_lvl[1] = 127;
+        /* its synth */
+        { int16_t *vp; const param_desc_t *d = syn_desc(X_LPSYN, &vp); int16_t was = *vp; *vp = (int16_t)(was ? was - 1 : was + 1); (void)d; syn_changed(X_LPSYN, vp); }
+        run_f(30);
+        check(t->eng_req == ENGI_JUNO && loop_trk() != t && loop_trk()->eng_req != ENGI_JUNO && lp_part(&lp_ev[0]) == 0u, "KNOB 4: track 2 has another synth, track 1 and the keys do not");
+        e = loop_trk()->preset; loop_sound(1); run_f(20);
+        check(loop_trk()->preset == (e + 1u) % ENGINES[loop_trk()->eng_req]->npresets && t->eng_req == ENGI_JUNO, "PRESETS: its next sound");
+        edit_alg(-1); { int16_t *vp; (void)syn_desc(X_LPSYN, &vp); *vp = 0; syn_changed(X_LPSYN, vp); } run_f(30);
+        check(lp_part(&lp_ev[0]) != 0u && lp_part(&lp_ev[0]) != lp_part(&lp_ev[lp_cnt - 1u]), "track 1 too: three synths");
+        for (n[0] = n[1] = n[2] = n[3] = 0, k = 0; k < 252u; k++) { run_f(1); for (e = 0; e < 4u; e++) for (i = 0; i < NVOICE; i++) n[e] += trk[e].v[i].active && trk[e].v[i].gate; }
+        check(!n[0] && n[1] && n[3] && !n[2] && trk[2].eng_req == ENGI_DRUMS, ".. both heard, the keys' synth free");
+        run_f(2); shot("loop-three");
+        /* a third: the pads' part; no fourth */
+        edit_alg(-1); btn(B_REC); note(65, 10, 5); btn(B_REC); run_f(3); set_engine_of(t, ENGI_STRINGS); run_f(20);
+        check(lp_n == 3u && lp_part(&lp_ev[lp_cnt - 1u]) == 2u && trk[2].p[P_PDMODE] == PD_LOOP && trk[2].eng_req == ENGI_JUNO, "a third recording: the pads lend their part last");
+        btn(B_REC); note(69, 10, 5); btn(B_REC); run_f(3);
+        for (n[0] = n[1] = n[2] = n[3] = 0, k = 0; k < 252u; k++) { run_f(1); for (e = 0; e < 4u; e++) for (i = 0; i < NVOICE; i++) n[e] += trk[e].v[i].active && trk[e].v[i].gate; }
+        check(n[0] && n[1] && n[2] && n[3] && trk[0].eng_req != trk[1].eng_req && trk[1].eng_req != trk[3].eng_req && trk[3].eng_req != trk[2].eng_req, "four recordings, four synths, all heard");
+        run_f(2); shot("loop-four");
+        set_engine_of(t, ENGI_ACID); run_f(20);
+        check(lp_n == 4u && lp_part(&lp_ev[lp_cnt - 1u]) == 0u, "no part left: the newest follows the keys");
+        /* the same sound again shares its part */
+        clear_all(); lp_drop(); run_f(3); trk[1].p[P_LYMODE] = LY_OFF; set_engine_of(t, 0u); run_f(30); take(); set_engine_of(t, ENGI_JUNO); run_f(20); set_engine_of(t, 0u); run_f(20);
+        btn(B_REC); note(62, 10, 5); btn(B_REC); run_f(3); set_engine_of(t, ENGI_JUNO); run_f(20);
+        check(lp_part(&lp_ev[0]) == 1u && lp_part(&lp_ev[lp_cnt - 1u]) == 1u && trk[2].eng_req == ENGI_DRUMS, "the same sound again: one part for both");
+        /* pads in use: not lent */
+        pads_used = 1; btn(B_REC); note(62, 10, 5); btn(B_REC); run_f(3); set_engine_of(t, ENGI_STRINGS); run_f(20);
+        check(trk[2].eng_req == ENGI_DRUMS && trk[2].p[P_PDMODE] == PD_ON, "pads played: they keep their drums"); pads_used = 0;
+        clear_all(); lp_drop(); run_f(3); trk[1].p[P_LYMODE] = LY_OFF; lp_sel = 0; go_home();
+    }
+    {   /* sounds, swaps, undo, takes at random while it plays */
+        uint32_t s = 7, bad = 0, j, k;
+        static const uint8_t E[6] = {0, ENGI_JUNO, ENGI_STRINGS, ENGI_FMX, ENGI_HYBRID, ENGI_ACID};
+        for (j = 0; j < 2500u; j++) {
+            s = s * 1664525u + 1013904223u;
+            k = s >> 27;
+            if (k < 3u) btn(B_REC);
+            else if (k == 3u) btn(B_PLAY);
+            else if (k == 4u) combo(B_SEQ, (s >> 9) & 1u ? B_OCTDN : B_OCTUP);
+            else if (k < 8u) set_engine_of(&trk[0], E[(s >> 8) % 6u]);
+            else if (k == 8u) apply_preset_to(&trk[0], (s >> 8) & 3u);
+            else if (k == 9u) layer_swap();
+            else if (k == 10u) trk[1].p[P_LYMODE] = (int16_t)((s >> 8) % 5u), part_let_go(1);
+            else if (k == 11u) song.g[G_FXKEEP] = (int16_t)((s >> 8) & 1u);
+            else if (k == 12u) { lp_sel = (uint8_t)((s >> 8) % 4u); if (loop_sel()) { if (s & 0x8000u) loop_sound(1); else { track_t *q = loop_own(); if (q) set_engine_of(q, E[(s >> 10) % 6u]); } } }
+            else if (k == 13u) lp_lvl[(s >> 8) % 4u] = (int16_t)((s >> 12) & 127u);
+            else { fm1_in.notes ^= 1u << ((s >> 8) % 27u); run_f(1 + (s >> 16) % 4u); }
+            bad += lp_cnt > LP_MAX || lp_n > lp_top || lp_top > LP_LAYERS;
+        }
+        fm1_in.notes = 0; run_f(3);
+        if (ft_on || song.playing) btn(B_PLAY);
+        run_f(60);
+        for (k = 0, i = 0; i < NVOICE; i++)
+            k += (trk[3].v[i].active && trk[3].v[i].gate) || (trk[1].v[i].active && trk[1].v[i].gate) || (trk[2].v[i].active && trk[2].v[i].gate) || (trk[0].v[i].active && trk[0].v[i].gate);
+        check(!bad && !k && !song.playing, "2500 random sounds, swaps, modes, takes: whole, and nothing stays sounding");
+        song.g[G_FXKEEP] = 0; trk[1].p[P_LYMODE] = LY_OFF; lp_drop(); set_engine_of(&trk[0], 0u); run_f(30);
+    }
 
     /* ---- random buttons and keys: never a stuck note, never out of its room ---- */
     {
@@ -486,6 +794,28 @@ int main(int argc, char **argv)
         run_f(5);
         check(!bad, "3000 random presses: the loop stays whole");
         check(!gated() && !song.playing, ".. and nothing stays sounding");
+    }
+    /* COUNT (SEQ > TIME): REC, PLAY: a bar of clicks, then the take starts on the clock; with an empty loop too */
+    {
+        uint32_t f, n0;
+        for (n0 = 0; n0 < 2u; n0++) {
+            clear_all();
+            if (n0)
+                take(), btn(B_PLAY), run_f(20);
+            rec_count = 1;
+            btn(B_REC);
+            check(rec_wait && !song.playing, n0 ? "COUNT, a loop there: REC waits" : "COUNT, an empty loop: REC waits");
+            btn(B_PLAY);
+            check(ci_on && !song.playing, ".. PLAY counts first");
+            for (f = 0; f < 400u && ci_on; f++)
+                run_f(1);
+            check(f > 90u && f < 150u, ".. for one bar (2 s at 120)");
+            check(song.playing && song.rec, ".. then it records");
+            btn(B_PLAY), run_f(20);
+            check(!song.playing && !ci_on && !song.rec, ".. and PLAY stops it");
+        }
+        rec_count = 0;
+        clear_all();
     }
     printf("looper: %d failed\n", fails);
     return fails != 0;

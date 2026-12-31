@@ -300,4 +300,5 @@ static void lcd_init(void)
         lcd_spin(500000u);                              /* (it counts its lines only once it is on) */
         lcd_beam_init();
     }
+    fm1_lcd_light();                                    /* awake and black by now: one step from dark to the picture */
 }

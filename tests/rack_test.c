@@ -37,7 +37,12 @@ static double play(uint32_t n)                           /* a chord on what is s
     for (i = 0; i < n; i++) { mix_block(o, CTL); for (j = 0; j < 2u * CTL; j++) e += (double)o[j] * o[j]; }
     return sqrt(e / (n * 2.0 * CTL));
 }
-static void rest(void) { int32_t o[CTL * 2]; uint32_t i; trk_all_off(&trk[0]); for (i = 0; i < 6000u; i++) mix_block(o, CTL); }
+static void rest(void)                                 /* .. with the main loop's share: FM6's patch waits for it when a sound still rang */
+{
+    int32_t o[CTL * 2]; uint32_t i;
+    trk_all_off(&trk[0]);
+    for (i = 0; i < 6000u; i++) { mix_block(o, CTL); fm6_poll(); }
+}
 static void power_cycle(void)
 {
     rack_set(0, 0);

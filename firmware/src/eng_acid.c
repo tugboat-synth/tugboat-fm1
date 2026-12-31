@@ -65,15 +65,20 @@ static void acid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 
 static const preset_t ACID_PRESETS[] = {
     /* {WAVE, CUT, RES, ENV, DEC, ACC, DIST, SWP}, {A D S R}, ENV -> FILTER (the part's: 0), mono; glide TIME (slides) */
-    {"ACID LINE", {0, 30, 100, 70, 60, 90, 20, 60}, {0, 100, 110, 10}, 0, 1, FX(0, 0, 18, 6),
+    {"ACID LINE", {0, 30, 100, 70, 60, 90, 20, 60}, {0, 100, 110, 10}, 0, 1, FX(0, 8, 18, 14),
      XP(P_GLMODE + 1, 1, P_TRANS + 1, -12)},
-    {"SQUELCH", {0, 24, 115, 90, 50, 127, 50, 100}, {0, 100, 110, 10}, 0, 1, FX(10, 0, 24, 8),
+    {"SQUELCH", {0, 24, 115, 90, 50, 127, 50, 100}, {0, 100, 110, 10}, 0, 1, FX(10, 8, 24, 14),
      XP(P_GLMODE + 1, 1, P_TRANS + 1, -12)},
-    {"DIST ACID", {0, 28, 108, 80, 55, 110, 110, 90}, {0, 100, 110, 10}, 0, 1, FX(30, 0, 28, 6),
+    {"DIST ACID", {0, 28, 108, 80, 55, 110, 110, 90}, {0, 100, 110, 10}, 0, 1, FX(30, 8, 28, 12),
      XP(P_GLMODE + 1, 1, P_TRANS + 1, -12)},
     /* Tugboat 0.3 */
     {"ACID ARP", {0, 40, 100, 70, 50, 90, 20, 60}, {0, 100, 110, 10}, 0, 1, FX(0, 0, 30, 12), ARP(1, 2, 2, 50),
      XP(P_GLMODE + 1, 1, P_TRANS + 1, -12)},
+    /* 26.1: plainer ones, to play from the keys */
+    {"ACID HOUSE", {0, 42, 92, 66, 40, 90, 30, 60}, {0, 100, 110, 12}, 0, 1, FX(0, 10, 20, 14), XP(P_GLMODE + 1, 1, P_GLIDE + 1, 14, P_TRANS + 1, -12)},
+    {"ACID SQUARE", {1, 38, 100, 74, 58, 100, 24, 70}, {0, 100, 110, 12}, 0, 1, FX(0, 10, 20, 14), XP(P_GLMODE + 1, 1, P_GLIDE + 1, 14, P_TRANS + 1, -12)},
+    {"SOFT ACID", {0, 52, 64, 44, 66, 60, 0, 30}, {0, 100, 110, 16}, 0, 1, FX(0, 14, 0, 14), XP(P_GLMODE + 1, 1, P_GLIDE + 1, 14, P_TRANS + 1, -12)},
+    {"ACID LEAD", {0, 64, 98, 56, 76, 100, 60, 70}, {0, 100, 114, 26}, 0, 1, FX(0, 14, 40, 30), XP(P_GLMODE + 1, 1, P_GLIDE + 1, 24)},
 };
 
 #define ACID_MORE MODF_TWO_CORES, 0, 0, 0

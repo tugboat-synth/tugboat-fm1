@@ -74,9 +74,10 @@ static const preset_t STRINGS_PRESETS[] = {
     {"CELLOS", {127, 80, 0, 80, 76, 45, 30, 20}, {50, 100, 120, 80}, 0, 0, FX(0, 0, 0, 40)},
     {"ENSEMBLE", {90, 110, 90, 127, 96, 55, 10, 10}, {60, 100, 125, 90}, 0, 0, FX(0, 0, 14, 60)},
     /* Tugboat 0.3 */
-    {"SLOW STRINGS", {40, 127, 60, 100, 84, 40, 0, 10}, {100, 100, 125, 105}, 0, 0, FX(0, 0, 10, 65)},
+    {"SLOW STRINGS", {40, 127, 60, 100, 84, 40, 0, 10}, {80, 100, 125, 105}, 0, 0, FX(0, 0, 10, 65)},
     /* 26.1: the string machine through a phaser, as on 70s space records */
     {"SPACE SOLINA", {60, 127, 80, 100, 92, 40, 0, 14}, {60, 100, 125, 100}, 0, 0, FX(0, 0, 20, 70), XP(P_ITYPE + 1, 6, P_IMIX + 1, 100)},
+    {"POP STRINGS", {0, 120, 110, 110, 108, 56, 0, 6}, {34, 100, 122, 66}, 0, 0, FX(0, 20, 0, 54)},
 };
 
 /* (after Tugboat 1.2) UNISON (voice.c unison_spread): the three taps (at the 16' pitch, an octave down) moved by

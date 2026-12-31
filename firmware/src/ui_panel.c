@@ -836,12 +836,12 @@ UI_SMALL static int pn_synth(uint32_t e, uint32_t page)
             pn_drum((uint32_t)i, x + i * w / 4, w / 4 - 2, v[4 + i], PN_C(0x10u << i));
         return 1;
     case 48: {                                               /* PHAT: the punch falls into the note; the sub under it */
-        static const uint8_t B[6] = {WV_SIN, WV_SAW, WV_PLS, WV_SAW, WV_PLS, WV_BELL};
+        static const uint8_t B[8] = {WV_SIN, WV_SAW, WV_PLS, WV_SAW, WV_PLS, WV_BELL, WV_SIN, WV_PLS};
         cv_curve_t cu = {.fat = 1};
         int32_t lh = h * 2 / 3, m = y + lh / 2;
         uint32_t q = 0;
         for (i = 0; i < w - 4; i++) {
-            int32_t pu = i < 60 ? v[1] * (60 - i) / 60 : 0, l = pn_wave(B[v[0] % 6], q, 200);
+            int32_t pu = i < 60 ? v[1] * (60 - i) / 60 : 0, l = pn_wave(B[v[0] % 8], q, 200);
             if (v[0] == 3)
                 l = (l + pn_wave(WV_SAW, q + (uint32_t)i * 9000000u, 0)) / 2;
             l = clamp(l * (1024 + v[3] * 3) / 1024, -1000, 1000) * (700 + pu / 3) / 1024;

@@ -334,10 +334,10 @@ _Static_assert(ENGI_WAVE == 13u && ENGI_ACID == 14u && ENGI_STRINGS == 15u && EN
 static int32_t wt_wanted(void)
 {
     uint32_t k;
-    for (k = 0; k < 2u; k++) {
+    for (k = 0; k < NPART; k++) {
         const track_t *t = &trk[k];
-        if (k && (t->p[P_LYMODE] != LY_LAYER && t->p[P_LYMODE] != LY_SPLIT && t->p[P_LYMODE] != LY_MULTI))
-            break;
+        if (k == 2u ? t->p[P_PDMODE] != PD_LOOP : k == 1u && (t->p[P_LYMODE] != LY_LAYER && t->p[P_LYMODE] != LY_SPLIT && !layer_multi()))
+            continue;
         if (t->xf_on && ENGINES[t->engine % NENGINES] == &ENG_WAVE)
             return wt_have;
         if (ENGINES[t->eng_req % NENGINES] == &ENG_WAVE)

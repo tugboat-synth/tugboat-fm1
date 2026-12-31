@@ -10,6 +10,7 @@ description: Layer, split, and drums on pads.
 - **LAYER**: both sounds on every key
 - **SPLIT**: one on each side of a key. For a connected keyboard: the FM-1's own keys always play the first sound
 - **MULTI**: the second sound on its own MIDI channel
+- **LOOP**: only the loop plays the second sound. The [looper](../looper/) sets this by itself
 
 KNOB 2 picks the second sound.
 

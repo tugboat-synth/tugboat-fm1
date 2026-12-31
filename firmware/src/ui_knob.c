@@ -94,6 +94,54 @@ UI_SMALL static void knob_badge(int32_t x, int32_t y, uint32_t icon, uint16_t c)
     cv_icon(x + 2, y + 3, icon, c);
     cv_rect(x + 7, y, 1, 3, c);                             /* its pointer */
 }
+/* there is more while the page's button is held: a finger pressing it down (the foot; held, the hints take the foot) */
+#define HOLD_W 15
+UI_SMALL static void hold_badge(int32_t x, int32_t y)
+{
+    static const uint16_t F[9] = {0x0FE, 0x1FF, 0x1FF, 0x1D5, 0x1D5, 0x1D4, 0x1C0, 0x1C0, 0x080};   /* 11 wide */
+    uint32_t r, k;
+    cv_rr(x, y + 11, HOLD_W, 5, C_GRAY);                   /* the button */
+    for (r = 0; r < 9u; r++)
+        for (k = 0; k < 11u; k++)
+            if (F[r] >> (10u - k) & 1u)
+                cv_rect(x + 3 + (int32_t)k, y + 1 + (int32_t)r, 1, 1, C_HI);
+}
+/* a line of words with the controls in it as pictures, as everywhere: ~P ~S ~A ~M ~1 .. ~4 a knob, ~- ~+ ~R ~L the buttons OCT-, OCT+, REC,
+ * PLAY. Returns where it ends; draw 0: only that */
+UI_SMALL static int32_t hint_text(int32_t x, int32_t y, const char *s, uint16_t c, int draw)
+{
+    static const char K[] = "SAPM1234";
+    char b[2] = {0, 0};
+    for (; *s; s++) {
+        uint32_t k;
+        if (*s != '~' || !s[1]) {
+            b[0] = *s;
+            x = draw ? cv_text(x, y, &FONT_S, b, c) : x + text_w(&FONT_S, b);
+            continue;
+        }
+        s++;
+        for (k = 0; k < 8u && K[k] != *s; k++)
+            ;
+        if (!draw) {
+        } else if (k < 8u) {
+            knob_badge(x, y, ICON_KNOB_S + k, C_HI);
+        } else {                                            /* a button: its cap, what is printed on it */
+            cv_rr(x, y + 1, 15, 14, C_LINE);
+            if (*s == 'R')
+                te_disc(x + 7, y + 8, 4, TE_RED);
+            else if (*s == 'L')
+                for (k = 0; k < 7u; k++)
+                    cv_rect(x + 5 + (int32_t)k, y + 4 + (int32_t)(k * 2u / 3u), 1, 9 - 2 * (int32_t)(k * 2u / 3u), C_HI);
+            else {
+                cv_rect(x + 4, y + 7, 8, 2, C_HI);
+                if (*s == '+')
+                    cv_rect(x + 7, y + 4, 2, 8, C_HI);
+            }
+        }
+        x += 16;
+    }
+    return x;
+}
 
 /* the picture, its upper left corner at 0, oy of the canvas; v 0..1000, c the lit colour */
 UI_SMALL static void knob_pic(int32_t oy, uint32_t icon, const char *label, int32_t v, uint16_t c)

@@ -11,9 +11,9 @@
 #ifndef UI_SMALL
 #define UI_SMALL                                   /* (gfx.c: minsize on the device; a test alone: nothing) */
 #endif
-#if TUGBOAT_SYNTH                                  /* (26.1: params.c MI_*, the lines of GLO's last pages: graph_set below) */
+#if TUGBOAT_SYNTH                                  /* (26.1: params.c MI_*, the settings on GLO's last pages: mi_desc below) */
 static const char *const MI_NAME[MI_COUNT] = {"THEME", "COLOR", "FAST KNOBS", "BUTTON LIGHTS", "KEY LIGHTS", "SHOW NOTES",
-                                              "USB AUDIO", "USB SERIAL", "USB RATE", "CLOCK OUT",
+                                              "USB SERIAL", "USB RATE", "CLOCK OUT",
                                               "MPE", "BLUETOOTH", "BT DEVICES", "2ND CORE", "CALIBRATION",
                                               "ABOUT", "FACTORY RESET"};
 #else
@@ -60,7 +60,7 @@ UI_SMALL static int mi_cpu1_have(void)                      /* the second core i
     return 0;
 #endif
 }
-static const char *const USB_RATE_NAME[3] = {"AUTO", "44.1 KHZ", "48 KHZ"};
+static const char *const USB_RATE_NAME[3] = {"AUTO", "44.1K", "48K"};
 static const char *const LIGHTS_NAME[LIGHTS_N] = {"OFF", "LOW", "MID", "HIGH"};   /* every button lit, the labels readable */
 #if TUGBOAT_SYNTH
 #define KEYS_LOOKS 6u                              /* keys lit too, at the LIGHTS level; +C: the Cs much brighter (lights_c) */
@@ -106,7 +106,9 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
         return KEYS_NAME[lights_keys % KEYS_N];
 #endif
     case MI_NOTES: return lights_notes ? "ON" : "OFF";
+#if !TUGBOAT_SYNTH
     case MI_USB: return usb_full ? "FULL" : "MASTER";
+#endif
     case MI_SERIAL: return usb_serial ? "ON" : "OFF";
     case MI_ACCEL: return knob_accel_off ? "OFF" : "ON";   /* (0.7) the knobs speed up with a fast turn */
     case MI_RATE: return USB_RATE_NAME[usb_rate % 3u];     /* (0.7) for hosts that record one rate badly */
@@ -150,10 +152,9 @@ UI_SMALL static void update_screen(uint32_t step)
 }
 
 #if TUGBOAT_SYNTH
-/* (26.1) GLO's last pages, the FM-1's settings: a line a knob with its number, its value at the right and how far along it is; the
- * line turned last: what it does, in words. The first two lines stand where other pages have their four columns */
+/* (26.1) GLO's last pages, the FM-1's settings: four columns as on every page; below, the choices and, for the one turned last,
+ * what it does in words */
 #define MI_ACT(i) ((i) == MI_FORGET || (i) == MI_PANEL || (i) == MI_ABOUT || (i) == MI_RESET)   /* a turn to the right does it */
-static uint32_t set_seen;
 /* how many choices, *at the one now */
 UI_SMALL static uint32_t mi_choices(uint32_t i, uint32_t *at)
 {
@@ -183,59 +184,42 @@ UI_SMALL static uint32_t set_sig(void)
     return h ^ (bt_state() + bt_pair_s() * 8u + (song.playing != 0) * 1024u + (uint32_t)bt_known() * 2048u) * 15487469u ^
            (uint32_t)(ui.arm >= 0xF0u ? ui.arm : 0u) * 2654435761u;
 }
-UI_SMALL static void set_row(uint32_t k, int32_t y)
+UI_SMALL static const char *mi_name(uint32_t i) { return MI_NAME[i]; }
+/* a setting as any other value: its short name for the column, its choices */
+UI_SMALL static const param_desc_t *mi_desc(uint32_t i, int16_t **valp)
 {
-    uint32_t it = cur_page()->id[k], q, n, at = 0, act = MI_ACT(it), hot = k == set_hot() && ui.hot_t;
-    int32_t xr = 234;
-    uint16_t vc, c = hot ? C_WHITE : C_HI;
-    const char *v;
-    if (it == 0xFFu)
-        return;
-    v = mi_value(it, &vc);
-    if (k == set_hot())
-        cv_rr(0, y, 240, 28, C_LINE);
-    knob_badge(3, y + 6, ICON_KNOB_1 + k, hot ? C_WHITE : C_HI);
-    cv_text(24, y + 5, &FONT_S, MI_NAME[it], hot ? C_WHITE : C_HI);
-    if (act && vc != C_DIM) {                           /* a turn to the right */
-        for (q = 0; q < 5u; q++)
-            cv_rect(xr - 5 + (int32_t)q, y + 9 + (int32_t)q, 1, 9 - 2 * (int32_t)q, c);
-        xr -= 10;
+    static const char *const LABEL[MI_COUNT] = {"THEME", "COLOR", "FAST", "BUTTON", "KEYS", "NOTES", "SERIAL", "RATE", "CLOCK",
+                                                "MPE", "BT", "DEVICE", "CORE 2", "CALIB", "ABOUT", "RESET"};
+    static const char *const N_THEME[] = {"DARK", "LIGHT"}, *const N_BT[] = {"OFF", "ON", "PAIR"};
+    static const char *pal[8], *act[2];
+    static param_desc_t d[4];
+    static int16_t v[4];
+    uint32_t k = 0, at = 0, n;
+    uint16_t c;
+    param_desc_t *e;
+    while (k < 3u && cur_page()->id[k] != i)
+        k++;
+    e = &d[k], n = mi_choices(i, &at);
+    e->label = LABEL[i], e->fmt = F_ENUM, e->min = 0, e->max = (int16_t)(n ? n - 1u : 1u), e->def = 0;
+    v[k] = (int16_t)at, *valp = &v[k];
+    e->names = i == MI_THEME ? N_THEME : i == MI_BT ? N_BT : i == MI_LIGHTS ? LIGHTS_NAME : i == MI_KEYS ? KEYS_NAME :
+               i == MI_RATE ? USB_RATE_NAME : i == MI_MPE ? MPE_NAME : N_ONOFF;
+    if (i == MI_COLOR) {
+        for (at = 0; at < 8u; at++)
+            pal[at] = palette_name(at);
+        e->names = pal;
     }
-    n = mi_choices(it, &at);
-    if (it == MI_COLOR)                                 /* its colours */
-        for (q = 0; q < 4u; q++)
-            cv_rr(xr - text_w(&FONT_S, v) - 58 + (int32_t)q * 13, y + 5, 11, 11, q == 0 ? TE_DIM[0] : q == 1u ? TE_MID[0] : q == 2u ? TE_COL[0] : C_WHERE);
-    text_r(xr, y + (n ? 2 : 5), v, vc == C_DIM ? C_DIM : c);
-    for (q = 0; q < n; q++)                             /* the choices, the one now lit */
-        cv_rect(xr - (int32_t)(n - q) * (n > 8u ? 6 : 9) + 1, y + 21, n > 8u ? 5 : 8, 3, q == at && vc != C_DIM ? c : C_DIM);
+    if (MI_ACT(i))
+        act[0] = act[1] = i == MI_FORGET && !bt_known() ? mi_value(i, &c) : "TURN", e->names = act;
+    return e;
 }
-UI_SMALL static void set_columns(void)
-{
-    if (!slide.cols) {
-        uint32_t sig = set_sig();
-        if (!ui.force && sig == set_seen && ui.col[0][0] == 1)
-            return;
-        for (sig = 0; sig < 4u; sig++)                  /* (the four columns are not there: draw_columns) */
-            ui.col[sig][0] = 1, ui.col[sig][1] = 0;
-        sig = set_sig();
-        set_seen = sig;
-        cv_begin(240, Y_SEP_END - Y_LABEL, C_BLACK);
-    } else {
-        slide_clip(0, 240);
-        if (cv_x1 <= cv_x0)
-            return;
-    }
-    set_row(0, 1), set_row(1, 31);
-    if (!slide.cols)
-        cv_blit(0, Y_LABEL);
-}
-UI_SMALL static void graph_set(void)
+#include "ui_show.c"
+UI_SMALL static void graph_set(const page_t *pg)
 {
     static const char *const HELP[MI_COUNT][2] = {
         {"A DARK OR A LIGHT SCREEN", "IN THE SAME COLOR"}, {"THE COLORS OF THE SCREEN", ""}, {"TURN FASTER, GO FURTHER", ""},
         {"LIGHT UNDER THE BUTTONS", ""}, {"THE KEYS LIGHT UP TOO", "+C: EVERY C STANDS OUT"},
         {"THE KEYS YOU PLAY LIGHT UP", ""},
-        {"MASTER: AS LOUD AS THE KNOB", "FULL: ALWAYS FULL LEVEL"},
         {"FOR DEVELOPERS", ""}, {"AUTO SUITS NEARLY EVERY", "COMPUTER"},
         {"SENDS THE TEMPO OVER USB", ""}, {"FOR MPE KEYBOARDS: HOW FAR", "A NOTE CAN BEND"},
         {"MIDI WITHOUT A CABLE", ""}, {"FORGETS EVERY PAIRED DEVICE", ""},
@@ -244,7 +228,7 @@ UI_SMALL static void graph_set(void)
     uint32_t it = cur_page()->id[set_hot()];
     const char *h0, *h1;
     char nm[16], cnt[20];
-    set_row(2, 0), set_row(3, 30);
+    graph_std(pg);
     if (it == 0xFFu)
         return;
     h0 = HELP[it][0], h1 = HELP[it][1];
@@ -266,8 +250,8 @@ UI_SMALL static void graph_set(void)
         h1 = "NOT RUNNING";
     if (ui.arm == 0xF0u + it)
         h1 = "TURN AGAIN TO DO IT";
-    cv_text(5, 74, &FONT_S, h0, C_HI);
-    cv_text(5, 92, &FONT_S, h1, ui.arm == 0xF0u + it ? C_WHITE : C_GRAY);
+    cv_text(4, 69, &FONT_S, h0, C_HI);
+    cv_text(4, 84, &FONT_S, h1, ui.arm == 0xF0u + it ? C_WHITE : C_GRAY);
 }
 /* what a line opens: 2 ABOUT, 3 the question before a FACTORY RESET. Any button closes it */
 UI_SMALL static void draw_menu(void)
@@ -340,8 +324,8 @@ UI_SMALL static void draw_menu(void)
             cv_text(4, 36, &FONT_L, "LOOP AND", C_WHITE);
             cv_text(4, 68, &FONT_L, "USER PRESETS?", C_WHITE);
             cv_text(4, 112, &FONT_S, "SAMPLES AND CALIBRATION STAY", C_GRAY);
-            cv_text(4, 140, &FONT_L, "OCT+ ERASES", TE_RED);
-            cv_text(4, 180, &FONT_S, "OCT- CANCELS", C_HI);
+            hint_text(4, 146, "~+ ERASES", TE_RED, 1);
+            hint_text(4, 180, "~- CANCELS", C_HI, 1);
         } else if (ui.menu == 2) {
             /* the logo, the version, the licence, where the source is; credits: the web page and LICENSING.md */
             static const char *const T[4] = {&FELUCCA_VERSION[8], "GPL-3.0", "GITHUB.COM/TUGBOAT-SYNTH", "/TUGBOAT-FM1"};
@@ -446,9 +430,11 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
         break;
     }
 #endif
+#if !TUGBOAT_SYNTH
     case MI_USB:                                       /* right FULL, left MASTER */
         usb_full = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !usb_full);
         break;
+#endif
     case MI_SERIAL:
         usb_serial = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !usb_serial);
         break;

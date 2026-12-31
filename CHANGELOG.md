@@ -5,7 +5,7 @@ published as Clipper. From 26.1 the version is the year and the release of that 
 
 ## 26.1: Tugboat
 
-In beta (26.1-beta1 and on) until it is stable. It has bugs and there is no warranty, so use it at your own risk.
+The first full release. There is no warranty: use it at your own risk.
 
 **New name, new home.** [github.com/tugboat-synth/tugboat-fm1](https://github.com/tugboat-synth/tugboat-fm1). The
 FM-1 shows TUGBOAT on its boot screen and in ABOUT; the HYBRID patch CLIPPER is now TUGBOAT. A new logo: a yellow tug
@@ -20,11 +20,32 @@ knobs and presses its keys. Its screens and lights are recorded from the firmwar
 control map is the same FM-1 from above: point at a control and it does its thing. Every engine has an icon of what it
 is. Colours and the logo come from one place (`assets/brand`) for the pages and the device.
 
-**The sounds, gone through one by one.** 258 now. New basses: NIGHT DRIVE, RUBBER BASS, TUBE BASS (through a tube preamp), PICK BASS,
+**The sounds, gone through one by one.** 271 now. New basses: QUAKE BASS (slides, wide), DRIVEN 808 and GRIT BASS (a click on every note; the synth PHAT has two new bodies for it, ZAP and DIRT, and its UNISON is now two voices, left and right, each with its own drive), NIGHT DRIVE, RUBBER BASS, TUBE BASS (through a tube preamp), PICK BASS,
 UPRIGHT BASS, DEEP HOUSE, NEW WAVE, SLOW GROWL. New besides: ROCK GUITAR (through the amp), 80S ARP, FUTURE CHORD, FILM BRAAM. DEEP GROWL and
 FM WOBBLE growl now; they were nearly plain sines. Gone, as a better one sounds the same: OMNI STR, MIN7 STAB, FM SOLID, FM BASS, ACID HOUSE,
 TRANCE and one of three hoovers. Names are whole words: GLOCKENSPIEL, STEEL GUITAR, HOUSE ORGAN; FAT BASS is OCTAVE BASS.
 **The factory favourites on the FM-1 are replaced once by this update**; sounds of your own among them stay.
+
+**Every sound, made playable.** All of them were measured on every key, soft and hard, slow and fast, held over and repeated:
+- A bass or lead that fades keeps its attack when you hold one key over the next. The new note came out up to 60 dB too quiet (DONK BASS,
+  UPRIGHT BASS, the 808s, FINGER BASS). Leads that hold their note still slide without a new attack.
+- The same key gives the same loudness each time: pianos, Rhodes, mallets, harp, koto and the DX sounds were up to 15 dB off now and then.
+- Even from low to high: SOLO VIOLIN, SOLO CELLO, GLASS BOWL, the choirs, WARM PAD, the guitars.
+- Slow pads and strings start sooner. Soft playing is easier to hear on the mallets and the solo strings.
+- All sounds are about equally loud, with chords and single notes balanced against each other.
+- The drum kits are as loud as the other sounds and stand in a little room.
+- Richer: PWM LEAD, VECTOR SWEEP and WT BASIC move now; GB PAD, TERRAIN, CLUB LEAD, CZ BRASS and ORGAN ADD are fuller. NES LEAD no longer sounds like GAME LEAD.
+- The acid basses stay loud while you glide: each new key opens the filter again. Played high, they went almost silent.
+- New acid sounds: ACID HOUSE, ACID SQUARE, SOFT ACID, ACID LEAD.
+- New 1984 synth pop sounds: FOREVER PAD, PPG CHOIR, POP STRINGS, POP BRASS, HEROIC LEAD, POP BASS.
+- USER WT plays a built-in wavetable until you load your own. It was silent.
+- Your favourites stay on their sounds.
+- No more clicks every 20 seconds when you play from a MIDI keyboard. The FM-1 saved your sound between two notes; it now waits until you stop and the reverb has died away.
+- The sound over USB is always at full level, whatever the volume knob says. The setting USB AUDIO is gone.
+- Every sound brings its own effects again after you loaded a song: the song had left KEEP on. KEEP is gone; a song holds its reverb only until you clear it.
+- PAN no longer clicks at full depth. STUTR no longer lets a bit of an older bar through when it ends.
+- Changing the sound while notes ring no longer clicks (HOOVER, FM GROWL and others through DRIVE); CZ RESO no longer clicks when you let go.
+- Effects where they were missing: a little width and room on the basses, more room on the dry keys, organs, clavs and leads.
 
 **Effects, small fixes.** ROOM's PRE works. STUTR keeps a 1/4 a quarter down to 83 BPM (it played eighths below 165). ECHO with two or three
 heads no longer howls from FDBK 84 on, only at the very end of the knob. COMB's lowest notes play an octave up instead of all the same.
@@ -43,6 +64,28 @@ before now fades out first (1.5 ms). Also in the sounds: high notes on STEEL GUI
 were far too loud; a wide bend or glide up could turn a piano or a bass into noise; a plate or hall put in again played its old tail; COMB went
 out of tune when its note was turned down.
 
+**The looper has tracks.** Every recording keeps its synth and has a volume of its own: record piano, pick a bass, record it on top. On the LOOP page
+(SEQ) ALGORITHM picks a track, KNOB 1 is its volume, KNOB 4 its synth, PRESETS its sound. Four synths play at once: three
+in the loop and the one on the keys (three with drums on pads). KNOB 3 SOUND on NEW: the loop plays whatever sound you pick, as before.
+
+**Loops as long as a song.** Up to 5 minutes (160 bars) and 1,920 notes; it was 16 bars and 512 notes. Over 8 bars, the LOOP page shows the
+whole of it in a strip and the 8 bars that play below it. Hold SEQ and turn PRESETS to move through it, a bar a click, playing or stopped. Loops you have stored stay.
+
+**More for the loop.** SEQ has two more pages (SELECT). TRACK: MUTE, SOLO and PITCH of a track. TIME: the place in the loop, BPM, CLICK, and COUNT, a bar
+counted before a recording. Hold SEQ and turn ALGORITHM to pick a track from any page. Hints on the screen show the knob or button itself, not its name.
+A finger on a button in the bottom line means: hold the button of this page and there is more, on the keys and knobs.
+
+**Pages that look alike.** The last five pages of the settings were plain lines of text; now they have four columns and a picture like all others. LAYER,
+MORPH and UNDO show their sounds in the same list as PRESETS. A knob that does something once always says TURN.
+
+**Pictures instead of lists.** Below the four columns many pages repeated the values above them. They now show what the values do: the color schemes as
+small screens, the lights on the buttons and keys, a metronome, each note's tuning, the arpeggio's notes, how the voices share the keys.
+
+**Songs to load.** The editor's new page Songs has eight, electronic music and classics, all openly licensed. One click puts a song on the FM-1 as a
+loop with its synths: play along, mute a part, change its sound. What was on the FM-1 is backed up first.
+
+**Sets.** When a switch failed, the editor stopped instead of saying why.
+
 **Playing it is safer.** Fixed:
 
 - REC while the clock runs, with the first note a little early: the take no longer ends on that note.
@@ -51,6 +94,7 @@ out of tune when its note was turned down.
 - A stick held up while you save a sound, set A / B or undo no longer becomes part of the sound.
 - After an update from the editor your sound, its name, the pads' sound and the values of synths not yet put back stay as they were.
 - KIND, SYNTH and the favourites skip sounds whose synth is taken off.
+- After switching the FM-1 on, one of your own sounds has its own name again, and the number at the bottom left is right (it said -/16).
 
 **The editor's undo covers everything.** The HYBRID, FMX and FM6 patches and the MOD SEQ's steps too, and your edits before you load one of your own
 sounds or press Init. Undoing a sound brings its name back, here and on the FM-1, and comparing never loses an edit. The button says what it
@@ -148,9 +192,11 @@ picture: rest on a knob to see its value, drag it, press the pads. ([docs/contro
 for SEL, a ship's wheel for GLO, a crate for SAVE, a lifebuoy for the looper. A small keyboard shows up beside the title when an external keyboard is
 connected, by MIDI cable or through the editor, and in the editor's title bar too.
 
-**Level, volume and load in the top bar.** Two bars show what leaves the FM-1, left and right. The loudspeaker beside them is the volume, the dots are
-the notes this sound can play and how many do. The chip fills with how
-busy the processor is: orange from 85 %, red from 95 %.
+**A tidy top bar.** From left to right: the page you are on, the tempo, the volume and the level, the notes and the load, the battery.
+A yellow triangle before the tempo: it plays. A red dot: it records; a red ring: it waits for your first note. The two level bars show how
+loud the sound is, left and right, whatever the volume: green, yellow when it is loud, red near the top. The loudspeaker before them is the
+volume. The dots are the notes this sound can play and how many do. The chip fills with how busy the processor is: orange from 85 %, red
+from 95 %.
 
 **The menus are in order.** Things that belong together are on one page, under a name that says what is there:
 
@@ -192,8 +238,8 @@ sound you last had in it. HOME, any page button or a knob closes the list; by it
 **The pipe organ and the tapes without crackle.** Turning a stop, or changing the tape, under a full chord made the sound late, and with heavy
 effects a note could drop. Their waves are now made a little at a time. The Install page keeps its long log for when something fails.
 
-**No pop at power-on.** The sound chip is muted before anything else starts and opens only after it has had silence for a while. A restart mutes
-it first too.
+**A quieter start.** The speaker popped as the logo appeared, because the sound chip got its clock late. It now gets it first of all, and
+the sound rises from silence. A faint pop can remain, and the screen's brightness can jump once as it starts.
 
 **Effects without cracks.** Every effect can be put in, bypassed, taken out or turned while notes sound, without a crack, a thump or a piece of an
 older sound: STUTTER's repeats, DIMENSION, ENSEMBLE, HARMONIZER, RESONATOR, ROTARY, the fuzzes and the delays' TIME among them. The resonator and
@@ -313,8 +359,8 @@ LO-FI and FILT is DJ FLT. The global SWING is gone: the arpeggiator has its own.
 **Four effects, ten layouts.** Each sound has four effect slots. Any slot takes any effect: drive, clippers, fuzz, crusher, filter, phaser,
 flanger, choruses, delays, reverbs, or one you added as a module. There is one delay, one reverb, one chorus and one JUNO chorus at a time.
 A layout says how the four are wired: one after another, side by side, in pairs, or in a loop that feeds back. Each effect has its own mode and
-its own MIX: INSERT sends the sound through it, SEND adds it to the sound, BYPASS turns it off. The effects are saved with the sound. To
-keep them while you change synths, turn on KEEP (FX, page FX MORE). Sounds you have come over by themselves. (User presets saved with this
+its own MIX: INSERT sends the sound through it, SEND adds it to the sound, BYPASS turns it off. The effects are saved with the sound.
+Sounds you have come over by themselves. (User presets saved with this
 version look empty to an older one.)
 
 **One list of synths, with their full names.** The FM-1 (EDIT, page ENGINE) and the editor show the same 24 synths, each with its icon:

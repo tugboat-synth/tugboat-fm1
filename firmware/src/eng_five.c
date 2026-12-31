@@ -12,9 +12,9 @@ static void five_note_on(track_t *t, voice_t *v)
 {
     five_v *s = &((five_t *)eng_ram(t))->v[nw_ix(t, v)];
     if (nw_silent(v)) {
-        uint32_t a = s->a, b = s->b;                             /* (its oscillators never stop) */
+        uint32_t a = s->a;                                        /* (A never stops; B starts near it, else the note may begin with a hole) */
         nw_zero(s, sizeof *s);
-        s->a = a, s->b = b + 0x31000000u;
+        s->a = a, s->b = a + 0x28000000u;
     }
     s->blk = 0;
 }
@@ -72,13 +72,17 @@ static void five_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 }
 static const preset_t FIVE_PRESETS[] = {
     /* {WAVE, B PIT, FINE, PMOD, PW, CUT, RES, B LEV}, {A D S R}, ENV -> FILTER */
-    {"FIVE BRASS", {FV_SAW, 0, 12, 0, 0, 44, 20, 110}, {18, 84, 96, 50}, 44, 0, FX(0, 0, 0, 28), XP(P_VINT + 1, 30)},
+    {"FIVE BRASS", {FV_SAW, 0, 12, 0, 0, 44, 20, 110}, {18, 84, 96, 50}, 44, 0, FX(0, 12, 0, 36), XP(P_VINT + 1, 30)},
     {"FIVE PAD", {FV_SP, 0, 16, 0, 40, 60, 20, 110}, {76, 100, 110, 92}, 16, 0, FX(0, 20, 0, 60), XP(P_VINT + 1, 40)},
     {"FIVE SYNC", {FV_SYNC, 7, 0, 90, 0, 104, 10, 30}, {2, 96, 70, 40}, 10, 1, FX(0, 0, 34, 30), XP(P_GLIDE + 1, 16)},
     {"POLYMOD BELL", {FV_SAW, 19, 6, 70, 0, 84, 10, 0}, {0, 106, 0, 86}, 20, 0, FX(0, 0, 24, 54)},
     {"FIVE STRINGS", {FV_SAW, 12, 14, 0, 0, 78, 6, 70}, {64, 100, 120, 80}, 4, 0, FX(0, 50, 0, 50), XP(P_VINT + 1, 30)},
     /* a drum machine ballad's chords: slow, dark, a little apart */
     {"TONIGHT PAD", {FV_SAW, 0, 20, 0, 0, 50, 26, 110}, {58, 104, 96, 84}, 22, 0, FX(0, 0, 0, 70), XP(P_VINT + 1, 50)},
+    /* 1984's synth pop: the pad whose filter opens slowly, the short bright chords */
+    {"FOREVER PAD", {FV_SAW, 0, 18, 0, 0, 46, 24, 116}, {66, 108, 104, 88}, 46, 0, FX(0, 36, 0, 62), XP(P_VINT + 1, 36)},
+    {"POP BRASS", {FV_SAW, 0, 14, 0, 0, 56, 14, 116}, {6, 82, 92, 44}, 38, 0, FX(0, 26, 0, 40), XP(P_VINT + 1, 24)},
+    {"HEROIC LEAD", {FV_SP, 0, 12, 0, 84, 58, 18, 90}, {12, 92, 112, 46}, 34, 1, FX(0, 16, 36, 52), XP(P_GLIDE + 1, 14, P_LRATE + 1, 76, P_LD_PIT + 1, 1)},   /* half trumpet */
 };
 #define FIVE_MORE MODF_TWO_CORES, 0, five_spread, 0
 static const engine_t ENG_FIVE = {

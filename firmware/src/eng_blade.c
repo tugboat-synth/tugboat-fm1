@@ -13,7 +13,7 @@ static void blade_note_on(track_t *t, voice_t *v)
     blade_v *s = &((blade_t *)eng_ram(t))->v[nw_ix(t, v)];
     if (nw_silent(v)) {
         nw_zero(&s->h, sizeof s->h), nw_zero(&s->l1, sizeof s->l1), nw_zero(&s->l2, sizeof s->l2);
-        s->ph[1] += 0x5D000000u;
+        s->ph[1] = s->ph[0] + 0x24000000u;          /* (near each other: far apart, the note began with a hole) */
     }
     s->blk = 0;
 }
@@ -73,7 +73,7 @@ static const preset_t BLADE_PRESETS[] = {
     /* {WAVE, DETUN, SINE, SWELL, HPF, CUT, RES, RING}, {A D S R}, ENV -> FILTER */
     {"BLADE BRASS", {BL_SAW, 40, 30, 80, 0, 62, 20, 0}, {34, 100, 110, 92}, 10, 0, FX(0, 0, 20, 96), XP(P_VINT + 1, 40, P_LRATE + 1, 74, P_LD_PIT + 1, 1)},
     {"CHARIOTS", {BL_SAW, 30, 40, 50, 20, 70, 16, 0}, {10, 98, 80, 80}, 14, 0, FX(0, 0, 30, 80), XP(P_VINT + 1, 30)},
-    {"BLADE PAD", {BL_BOTH, 60, 20, 20, 24, 66, 10, 0}, {90, 100, 120, 108}, 10, 0, FX(0, 20, 20, 90), XP(P_VINT + 1, 50)},
+    {"BLADE PAD", {BL_BOTH, 60, 20, 20, 24, 66, 10, 0}, {80, 100, 120, 108}, 10, 0, FX(0, 20, 20, 90), XP(P_VINT + 1, 50)},
     {"RING BELLS", {BL_SQR, 10, 60, 0, 40, 90, 10, 100}, {0, 108, 0, 96}, 10, 0, FX(0, 0, 30, 80)},
     {"SOLO SINE", {BL_SAW, 10, 110, 20, 30, 50, 10, 0}, {12, 90, 120, 50}, 10, 1, FX(0, 0, 40, 70), XP(P_GLIDE + 1, 40, P_LRATE + 1, 76, P_LD_PIT + 1, 1)},
     /* a 70s polyphonic's famous choir-like string: two saws apart, no lows, a slow vibrato */

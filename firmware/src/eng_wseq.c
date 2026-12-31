@@ -201,7 +201,7 @@ static const preset_t WSEQ_PRESETS[] = {
     {"WAVE STEPS", {0, 40, 20, WL_FWD, 0, 64, 110, 10}, {0, 90, 110, 50}, 0, 0, FX(0, 20, 30, 40)},
     {"RHYTHM SEQ", {1, 40, 10, WL_FWD, 0, 64, 104, 20}, {0, 90, 120, 40}, 0, 0, FX(0, 10, 30, 30)},
     {"TRANCE GATE", {7, 40, 8, WL_FWD, 0, 64, 110, 10}, {20, 90, 120, 60}, 0, 0, FX(0, 30, 30, 50)},
-    {"MORPH PAD", {10, 127, 127, WL_PING, 0, 64, 96, 10}, {90, 100, 120, 110}, 0, 0, FX(0, 50, 20, 80)},
+    {"MORPH PAD", {10, 127, 127, WL_PING, 0, 64, 96, 10}, {80, 100, 120, 110}, 0, 0, FX(0, 50, 20, 80)},
 };
 
 /* (after Tugboat 1.2) UNISON (voice.c unison_spread): the step's oscillator and the next one's moved by r

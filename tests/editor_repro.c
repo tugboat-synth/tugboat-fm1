@@ -18,6 +18,7 @@
  *   editor_repro 6   MENU > SYS > FACTORY RESET (#66): every storage object erased, the panel table and samples kept
  *   editor_repro 8   not a bug: BLUETOOTH, the address and the pairing (panel.c bt_cfg) through a power cycle, a damaged
  *                    record, a restored backup (never in it) and FACTORY RESET
+ *   editor_repro 9   after a power cycle the sound was in no group (the foot said "-/16"): which favourite or own sound it is comes back
  * Build as tests/editor_fuzz.sh builds editor_fuzz.c (TUGBOAT_SYNTH=1). */
 #include "editor_host.c"
 
@@ -105,7 +106,7 @@ static int repro_wt_backup(void)
 static int repro_eq_low(void)
 {
     uint8_t a[8];
-    a[0] = TRK_DRUM; v14(a + 1, 127); a[3] = 0;
+    a[0] = 3u; v14(a + 1, 127); a[3] = 0;
     ed(ED_TRACK_MIX, a, 4);
     printf("TRACK_MIX track 4 level 127: g[G_DRLVL] (%s) = %d, its range %d..%d\n", GP[G_DRLVL].label, song.g[G_DRLVL],
            GP[G_DRLVL].min, GP[G_DRLVL].max);
@@ -345,7 +346,7 @@ static int repro_reset(void)
     for (o = OBJ_PROJECT0; o < OBJ_WLIST; o++)
         left += st_current(o, &h) >= 0;
     printf("objects left after the reset: %d; user wavetable kept: %s\n", left, memcmp(nor + FM_WAVE(18), MARK, 4) ? "no" : "yes");
-    bad |= left != 0 || st_current(OBJ_WLIST, &h) < 0 || memcmp(nor + FM_WAVE(18), MARK, 4) != 0 || proj_ok(&proj_slot[1]);
+    bad |= left != 0 || st_current(OBJ_WLIST, &h) < 0 || memcmp(nor + FM_WAVE(18), MARK, 4) != 0 || project_used(1);
     settings.palette = 2;
     panel = PANEL_DEFAULT;
     power_cycle();                                      /* (the restart) */
@@ -378,6 +379,56 @@ static int repro_unit(void)
     power_cycle();
     bad |= !wt_list.unit || memcmp(nor + FM_UNIT, was, sizeof was) != 0;
     printf("the unit's data: copied once, kept after\n");
+    return bad;
+}
+
+/* 9: what plays and its place in the group PRESETS turns, over a power cycle */
+static int resumed(const char *what, uint32_t by, uint32_t user, int fav_want)
+{
+    uint32_t at, pos, n;
+    int ok;
+    settings_save();
+    fm1_ms += 60000u;
+    ui_input_ms = fm1_ms - 10000u;
+    trk[0].v[0].active = 0;
+    autosave_tick();
+    fav_at = -1, find_by = FB_SYNTH, find_mine = FK_FAV, trk[0].user = 0;
+    power_cycle();
+    autosave_resume();
+    n = find_sounds(~0u, &at, &pos);
+    ok = find_by == by && user_of(&trk[0]) == user && fav_at == fav_want && n && pos < n;
+    printf("%s: grouping %u, own sound %u, favourite %d, place %u of %u%s\n", what, find_by, user_of(&trk[0]), fav_at, pos + 1u, n, ok ? "" : "  FAIL");
+    return !ok;
+}
+static int repro_place(void)
+{
+    uint32_t i, f = 0;
+    int bad = 0;
+    power_cycle();
+    song.sel = 0;
+    for (i = 0; i < FAV_N; i++) fav[i] = FAV_NONE;
+    bank_resolve();
+    apply_preset(1);
+    if (up_store(4, "MY PAD") || up_load(4)) return 1;
+    bad |= resumed("one's own sound, by synth", (find_by = FB_SYNTH), 4, -1);
+    find_by = FB_MINE, find_mine = FK_USER;
+    bad |= resumed("one's own sound, in MINE", FB_MINE, 4, -1);
+    for (i = 0; i < NBANK && f < 3u; i++)
+        if (!mod_missing(BANK[i].e) && bank_pi[i] != 0xFFu)
+            fav[f++] = (uint16_t)i, i += 5;
+    find_by = FB_MINE;
+    preset_go(2);
+    bad |= resumed("the third favourite", FB_MINE, UP_SLOTS, 2);
+    find_by = FB_MINE;
+    preset_go(3 + fav[2] + 1);                          /* (no favourite, not one's own) */
+    fav_at = -1;
+    bad |= resumed("a sound in no group: the synth's", FB_SYNTH, UP_SLOTS, -1);
+    up_load(4);
+    find_by = FB_SYNTH;
+    fm1_ms += 60000u, ui_input_ms = fm1_ms - 10000u;
+    autosave_tick();
+    up_ui(1, 4);                                        /* (erased since) */
+    bad |= resumed("one's own sound, erased since", FB_SYNTH, UP_SLOTS, -1);
     return bad;
 }
 
@@ -428,7 +479,7 @@ int main(int argc, char **argv)
     int which = argc > 1 ? atoi(argv[1]) : 1, r;
     harness_init();
     r = which == 1 ? repro_wt_backup() : which == 2 ? repro_eq_low() : which == 3 ? repro_x10() :
-        which == 5 ? repro_silent() : which == 6 ? repro_reset() : which == 7 ? repro_unit() : which == 8 ? repro_bt() : repro_up_backup();
+        which == 5 ? repro_silent() : which == 6 ? repro_reset() : which == 7 ? repro_unit() : which == 8 ? repro_bt() : which == 9 ? repro_place() : repro_up_backup();
     printf("editor_repro %d: %s\n", which, r ? "FAIL (the bug is there)" : "ok");
     return r;
 }

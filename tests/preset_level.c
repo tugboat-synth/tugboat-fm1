@@ -10,7 +10,7 @@
 #include "hostsim.c"
 #undef main
 
-enum { R_BASS, R_HELD, R_COMP, R_MELODY, R_ONE };
+enum { R_BASS, R_HELD, R_COMP, R_MELODY, R_ONE, R_BEAT };
 static int has(const char *n, const char *w) { return strstr(n, w) != 0; }
 static int role_of(const char *n)
 {
@@ -20,7 +20,7 @@ static int role_of(const char *n)
         {"GRAND PIANO", R_COMP}, {"UPRIGHT", R_COMP}, {"HONKY TONK", R_COMP}, {"STAGE 80", R_COMP}, {"BRIGHT GRAND", R_COMP},
         {"SUITCASE", R_COMP}, {"DX E.PIANO", R_COMP}, {"DX E.PIANO 2", R_COMP}, {"DX REED EP", R_COMP}, {"SOFT EP", R_COMP},
         {"WORSHIP EP", R_COMP}, {"FUNKY WAH", R_COMP}, {"HARPSICHORD", R_COMP}, {"HARPSI 8+4", R_COMP}, {"LUTE", R_COMP},
-        {"SOLINA", R_HELD}, {"VIOLINS", R_HELD}, {"CELLOS", R_HELD}, {"DARK ENS", R_HELD}, {"SOFT FLUTES", R_HELD}, {"CELESTE", R_HELD},
+        {"REGGAE ORGAN", R_COMP}, {"SOLINA", R_HELD}, {"VIOLINS", R_HELD}, {"CELLOS", R_HELD}, {"DARK ENS", R_HELD}, {"SOFT FLUTES", R_HELD}, {"CELESTE", R_HELD},
         {"TRUMPET STOP", R_HELD}, {"PEDAL 16", R_BASS}, {"TREMULANT", R_HELD}, {"HARMONIUM", R_HELD}, {"CHAPEL", R_HELD}, {"DX ORGAN 2", R_HELD},
         {"TAPE CELLO", R_HELD}, {"WORN TAPE", R_HELD}, {"FANTASY", R_HELD}, {"SOUNDTRACK", R_HELD}, {"NOTCH SWEEP", R_HELD}, {"CHARIOTS", R_HELD},
         {"VECTOR SWEEP", R_HELD}, {"WT SWEEP", R_HELD}, {"HARMONICS", R_HELD}, {"SAW ENSEMBLE", R_HELD}, {"SAMPLE CHOIR", R_HELD},
@@ -114,7 +114,9 @@ int main(int argc, char **argv)
             const char *name = ENGINES[e]->presets[pi].name;
             int role = role_of(name);
 #if TUGBOAT_SYNTH
-            if (e == ENGI_ACID)                                /* Tugboat's engines: by what they are */
+            if (e == ENGI_DRUMS)
+                role = R_BEAT;
+            else if (e == ENGI_ACID)                                /* Tugboat's engines: by what they are */
                 role = has(name, "LEAD") ? R_MELODY : R_BASS;
             else if (e == ENGI_STRINGS)
                 role = R_HELD;
@@ -147,6 +149,12 @@ int main(int argc, char **argv)
                         for (i = 0; i < ne; i++)
                             if (ev[i].step == st)
                                 play(ev[i].note, 100, at + ev[i].len * step - step / 4u);
+                    } else if (role == R_BEAT) {                 /* kick, snare, hats */
+                        static const char K[] = "x..x..x...x.....", N[] = "....x.......x..x", H[] = "x.x.x.x.x.x.x...";
+                        if (K[st & 15u] == 'x') play(36, 110, at + step);
+                        if (N[st & 15u] == 'x') play(38, 105, at + step);
+                        if (H[st & 15u] == 'x') play(42, 90, at + step);
+                        if ((st & 15u) == 14u) play(46, 90, at + step);
                     } else if (role == R_HELD) {
                         if (st == 0 || st == 16)
                             for (i = 0; i < 4u; i++)

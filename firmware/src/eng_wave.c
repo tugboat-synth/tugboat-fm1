@@ -50,6 +50,7 @@ typedef struct {
     int16_t spec[WT_NF][WT_NH][2];
 } wt_table_t;
 static wt_list_t wt_list;                        /* all 0: every table as shipped, USR1..USR4 empty */
+#define WT_EMPTY 11u                             /* what an empty USR1..USR4 plays: DIGITL */
 static int wt_ok(uint32_t t)                     /* the table can be played */
 {
     return wt_list.e[t].state == WT_USER || (wt_list.e[t].state == WT_ASIS && t < WT_NFACTORY);
@@ -70,13 +71,13 @@ static void wt_changed(uint32_t t)
 }
 static const int16_t (*wt_spec(uint32_t table, uint32_t f))[2]
 {
-    return wt_ok(table) ? ((const wt_table_t *)WT_XIP(table))->spec[f] : 0;
+    return ((const wt_table_t *)WT_XIP(wt_ok(table) ? table : WT_EMPTY))->spec[f];   /* (never silent) */
 }
 
 /* one frame of the table: its seven copies, each an inverse FFT of its harmonics (Tugboat 0.3: was additive, 16 x
  * slower; the same samples within a step): X[h + 1] = (a - i b) / 2, X[N - h - 1] its conjugate, x = IFFT(X), in
- * Q8 (int32, the twiddles Q30, 64-bit products: the int16 copies as the additive sum made them, within a step or two). A missing user table builds
- * silence. ~0.3 ms a frame on the FM-1 (an estimate) */
+ * Q8 (int32, the twiddles Q30, 64-bit products: the int16 copies as the additive sum made them, within a step or two). A missing user table plays
+ * WT_EMPTY. ~0.3 ms a frame on the FM-1 (an estimate) */
 static int32_t wt_f[2][1024] __attribute__((section(".lowram")));   /* scratch while a frame is built (wt_used counts them); the screens' too (ui_draw.c slide) */
 #define wt_fr wt_f[0]
 #define wt_fi wt_f[1]
@@ -335,21 +336,23 @@ static void wave_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 
 static const preset_t WAVE_PRESETS[] = {
     /* {TABL, POS, DTN, SUB, CUT, RES, DRV, KTR}, {A D S R}, ENV -> FILTER, mono; extras: SHP modulation (POS) */
-    {"WT BASIC", {0, 40, 0, 0, 110, 10, 0, 64}, {0, 80, 110, 40}, 0, 0, FX(0, 10, 10, 20)},
+    {"WT BASIC", {0, 40, 9, 24, 110, 10, 0, 64}, {0, 80, 110, 40}, 0, 0, FX(0, 20, 10, 30), XP(P_LRATE + 1, 40, P_LD_SHP + 1, 24)},
     {"WT SWEEP", {11, 10, 8, 40, 122, 20, 0, 64}, {10, 90, 110, 70}, 10, 0, FX(0, 30, 20, 40),
      XP(P_ED_SHP + 1, 60, P_LRATE + 1, 30, P_LD_SHP + 1, 20)},
     {"PPG PAD", {11, 30, 10, 30, 118, 10, 0, 40}, {80, 100, 115, 95}, 0, 0, FX(0, 40, 20, 60),
      XP(P_LRATE + 1, 22, P_LD_SHP + 1, 40)},
-    {"SYNC BASS", {6, 20, 0, 60, 80, 30, 30, 64}, {0, 70, 80, 30}, 20, 1, FX(10, 0, 0, 6),
+    {"SYNC BASS", {6, 20, 0, 60, 80, 30, 30, 64}, {0, 70, 80, 30}, 20, 1, FX(10, 12, 0, 8),
      XP(P_ED_SHP + 1, 50, P_TRANS + 1, -12, P_GLIDE + 1, 24)},
-    {"FM GROWL", {7, 30, 0, 40, 85, 40, 40, 64}, {0, 70, 90, 30}, 0, 1, FX(20, 0, 0, 4),
+    {"FM GROWL", {7, 30, 0, 40, 85, 40, 40, 64}, {0, 70, 90, 30}, 0, 1, FX(20, 14, 0, 10),
      XP(P_LRATE + 1, 70, P_LD_SHP + 1, 50, P_TRANS + 1, -12)},
     {"DIGI BELL", {12, 60, 0, 0, 120, 0, 0, 64}, {0, 100, 0, 90}, 0, 0, FX(0, 20, 30, 50), XP(P_ED_SHP + 1, -50)},
-    {"USER WT", {16, 0, 0, 0, 110, 10, 0, 64}, {0, 80, 110, 40}, 0, 0, FX(0, 10, 10, 20)},
+    {"USER WT", {16, 30, 8, 24, 110, 10, 0, 64}, {0, 80, 110, 40}, 0, 0, FX(0, 20, 10, 30)},
     /* Tugboat 0.3 */
-    {"VOCAL PAD", {4, 40, 10, 20, 100, 10, 0, 40}, {80, 100, 115, 95}, 0, 0, FX(0, 40, 20, 60), XP(P_LRATE + 1, 20, P_LD_SHP + 1, 40)},
+    {"VOCAL PAD", {4, 40, 10, 20, 100, 10, 0, 40}, {72, 100, 115, 95}, 0, 0, FX(0, 40, 20, 60), XP(P_LRATE + 1, 20, P_LD_SHP + 1, 40)},
     {"SYNC SCREAM", {6, 10, 0, 0, 110, 40, 40, 64}, {2, 70, 110, 40}, 0, 1, FX(10, 10, 26, 24), XP(P_ED_SHP + 1, 40, P_GLIDE + 1, 30)},
     {"UNIVERSE", {4, 20, 12, 40, 108, 14, 0, 40}, {66, 100, 118, 104}, 8, 0, FX(0, 40, 20, 80), XP(P_ED_SHP + 1, 30, P_LRATE + 1, 14, P_LD_SHP + 1, 50, P_VINT + 1, 30)},
+    /* 26.1: the digital choir of 1984 */
+    {"PPG CHOIR", {4, 62, 14, 14, 98, 6, 0, 40}, {48, 100, 116, 84}, 6, 0, FX(0, 46, 0, 66), XP(P_LRATE + 1, 30, P_LD_SHP + 1, 16, P_VINT + 1, 26)},
 };
 
 /* (after Tugboat 1.2) UNISON (voice.c unison_spread): oscillators 1, 2 (DTN cents up) and the sub moved by r

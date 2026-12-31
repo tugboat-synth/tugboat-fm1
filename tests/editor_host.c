@@ -280,7 +280,7 @@ static void harness_init(void)
     host_tracks_init();
     persist_boot();
     for (i = 0; i < NPART; i++) { set_engine_of(&trk[i], TRK_DEF[i][0]); apply_preset_to(&trk[i], TRK_DEF[i][1]); trk[i].engine = trk[i].eng_req; }
-    TDRUM->p[P_E0] = DRUM_DEFAULT_KIT;
+    if (is_drum(TDRUM)) TDRUM->p[P_E0] = DRUM_DEFAULT_KIT;
     usb.config = 1;
 }
 

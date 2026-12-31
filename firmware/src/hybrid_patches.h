@@ -253,7 +253,7 @@ _Static_assert(NELEM(N_HY_PATCH) == NELEM(HY_FACTORY), "a name per factory patch
 static const preset_t HY_PRESETS[] = {
     HYP("VINTAGE POLY", 0, 70, 50, 2, 90, 110, 70, 0, FX(0, 20, 18, 30)),
     HYP("POLY PAD", 1, 64, 0, 70, 100, 110, 92, 0, FX(0, 40, 10, 50)),
-    HYP("WOBBLE", 7, 90, 40, 0, 60, 127, 30, 1, FX(20, 0, 0, 4), XP(P_TRANS + 1, -12, P_GLIDE + 1, 30)),
+    HYP("WOBBLE", 7, 90, 40, 0, 60, 127, 30, 1, FX(20, 14, 0, 10), XP(P_TRANS + 1, -12, P_GLIDE + 1, 30)),
     HYP("REESE", 8, 40, 50, 0, 60, 127, 40, 1, FX(0, 20, 0, 6), XP(P_TRANS + 1, -24)),
     HYP("BRASS", 10, 60, 0, 30, 80, 110, 50, 0, FX(0, 20, 0, 30)),
     HYP("PLUCK", 12, 50, 0, 0, 82, 30, 64, 0, FX(0, 10, 30, 30)),

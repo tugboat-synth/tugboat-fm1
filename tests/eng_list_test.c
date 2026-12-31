@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 3dSam (Tugboat) */
-/* 26.1: EDIT > ENGINE, every synth in one list (firmware/src/eng_list.c, ui_draw.c graph_engines), and FX > KEEP, on the
+/* 26.1: EDIT > ENGINE, every synth in one list (firmware/src/eng_list.c, ui_draw.c graph_engines), and a song's hold on the effects, on the
  * harness of tests/editor_host.c.
  *   ENGINE   KNOB 1 goes through every synth once, by kind; each has an icon and a whole name that fits the screen
  *   PRESETS  the filter shows one synth's sounds
@@ -87,7 +87,7 @@ int main(int argc, char **argv)
     fx_set_type(0, FT_FUZZ), fx_set_type(2, FT_HALL);
     song.g[G_FXLAY] = 3, song.g[G_FX1A] = 99, song.g[G_FXM(2)] = FM_INSERT;
     fxs_take(fx);
-    song.g[G_FXKEEP] = 1;
+    lp_n = 1, song.g[G_FXKEEP] = 1;                     /* (a song is on: loop_store.c LS_KEEP) */
     for (i = 0, good = 1; i < NENGINES; i++)
         for (k = 0; k < ENGINES[i]->npresets; k++) {
             load(i, k);
@@ -95,7 +95,7 @@ int main(int argc, char **argv)
             good &= !memcmp(fx, now, sizeof fx) && !t->p[P_DIST] && !t->p[P_CHOR] && !t->p[P_DLY] && !t->p[P_REV] && !t->p[P_ITYPE];
         }
     preset_pos(&total);
-    ok(good, "KEEP: every factory sound leaves the effects as they are, and adds none of its own");
+    ok(good, "a song on: every factory sound leaves the effects as they are, and adds none of its own");
     k = (uint32_t)up_store(3, "KEPT");
     song.g[G_FX1A] = 12, song.g[G_FXLAY] = 5;
     fxs_take(fx);
@@ -105,13 +105,14 @@ int main(int argc, char **argv)
     {
         static project_t p;
         proj_capture(&p);
-        song.g[G_FXKEEP] = 0;
+        lp_n = 0, song.g[G_FXKEEP] = 0;
+        proj_x10s[proj_x10_at(&p)].w[FXS_N] = 1;
         proj_apply(&p, 1);
-        ok(song.g[G_FXKEEP] == 1, "the project has KEEP");
+        ok(song.g[G_FXKEEP] == 0, "a project with KEEP on, from before 26.1-beta33: off");
     }
-    song.g[G_FXKEEP] = 0;
+    song.g[G_FXKEEP] = 1;                               /* (the song was cleared) */
     good = !up_load(3);
-    ok(good && song.g[G_FX1A] == 99 && song.g[G_FXLAY] == 3 && song.g[G_FXM(2)] == FM_INSERT, "KEEP off: the preset brings its own");
+    ok(good && song.g[G_FX1A] == 99 && song.g[G_FXLAY] == 3 && song.g[G_FXM(2)] == FM_INSERT, "the song cleared: the preset brings its own");
     fr(70);
     load(0, 1);
     ok(song.g[G_FX1T] != FT_FUZZ, "and a factory sound brings its own");
@@ -120,7 +121,7 @@ int main(int argc, char **argv)
     page(FAM_FX, "FX MORE");
     ppm("fxmore");
     turn(EN_K1 + 1, 1);
-    ok(song.g[G_FXKEEP] == 1, "FX > FX MORE: KNOB 2 is KEEP");
+    ok(song.g[G_FXKEEP] == 0, "FX > FX MORE: no KEEP");
     printf(fails ? "engine list: %d FAILED\n" : "engine list: all passed\n", fails);
     return fails != 0;
 }

@@ -11,7 +11,7 @@
 #endif
 static uint8_t drum_page, drum_lane, drum_cursor;   /* drum_page: 0 GRID, 1 KIT */
 static void trk_short_name(uint32_t c, char *b);
-UI_SMALL static int on_drum_page(void) { return !ui.home && cur_page()->scope == SC_DRUM; }
+UI_SMALL static int on_drum_page(void) { return !TUGBOAT_SYNTH && !ui.home && cur_page()->scope == SC_DRUM; }
 
 /* ---------------------------------------------------------------- style --- */
 #if !TUGBOAT_SYNTH                       /* (Tugboat: gfx.c, with the palette) */
@@ -131,11 +131,8 @@ UI_SMALL static void rec_toggle(void)
         song.rec = 0;
         rec_wait = 0;
 #if TUGBOAT_SYNTH
-        if (!lp_empty()) {
-            if (!lp_first)                                /* (the take closes: "LOOP 2 BARS", ui_draw.c) */
-                ui_message("LOOP PLAYS");
+        if (!lp_empty())                                  /* (the top bar says so) */
             return;
-        }
 #endif
         ui_message("REC OFF");
         return;

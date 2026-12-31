@@ -1223,8 +1223,8 @@ static void rec_begin(void)
 }
 
 #define FT_MAX 192u
-#define FT_BLOCKS ((TUGBOAT_SYNTH ? 44u : 24u) * FS / CTL)   /* 24 s: 4 bars at 40 BPM, the longest loop (looper.c: 8 bars
-                                               * at 44; blocks in 16 bits) */
+#define FT_BLOCKS ((TUGBOAT_SYNTH ? 320u : 24u) * FS / CTL)   /* 24 s: 4 bars at 40 BPM, the longest loop (looper.c: 160 bars
+                                               * at 120) */
 #define FT_OPEN 0xFFFFu                       /* the key is still down */
 typedef struct { uint16_t t, d; uint8_t note, vel; } ft_ev_t;   /* in blocks from the first note; drums: lane, level */
 static ft_ev_t ft_ev[FT_MAX];
@@ -1433,17 +1433,32 @@ static void steps_clear(track_t *t)           /* an empty pattern (synth: REST s
 /* tempo x 10 of a loop of T blocks holding n bars of 4/4 */
 static uint32_t ft_bpm10(uint32_t T, uint32_t n)
 {
-    uint32_t den = T * CTL;                       /* (n * 2400 * FS < 2^32 up to n = 4) */
-    return den ? (n * 2400u * FS + den / 2u) / den : 0u;
+    return T ? (n * (2400u * FS / CTL) + T / 2u) / T : 0u;   /* (2^32: n up to 1200) */
 }
 
-/* the bars a loop of T blocks holds (1, 2 or 4: the tempo the nearest the current one, in
+/* the bars a loop of T blocks holds (1, 2 or 4, Tugboat's up to 160: the tempo the nearest the current one, in
  * 40..240), 0 none; *bpm its tempo */
 static uint32_t ft_fit(uint32_t T, uint32_t *bpm)
 {
-    static const uint8_t BARS[] = {1, 2, 4, 8};
-    const uint32_t nb = TUGBOAT_SYNTH ? 4u : 3u;
+    static const uint8_t BARS[] = {1, 2, 4, 8, 16};
+    const uint32_t nb = TUGBOAT_SYNTH ? 5u : 3u;
     uint32_t i, best = 0, cur = (uint32_t)song.g[G_BPM] * 10u, err = 0xFFFFFFFFu;
+#if TUGBOAT_SYNTH
+    uint32_t m = (cur * T + 1200u * FS / CTL) / (2400u * FS / CTL), b10;   /* the bars at the tempo set */
+    if (m > 16u) {                                      /* a long take: whole bars at that tempo */
+        *bpm = cur / 10u;
+        if (m > LP_MAXBARS) {                           /* (too fast for so many: half of it) */
+            m = (m + 1u) / 2u;
+            *bpm = (ft_bpm10(T, m) + 5u) / 10u;
+        }
+        return m;
+    }
+    b10 = ft_bpm10(T, m);
+    if (m > 8u && m % 4u == 0u && b10 * 50u > cur * 49u && b10 * 50u < cur * 51u) {   /* 12 bars, played to it */
+        *bpm = cur / 10u;
+        return m;
+    }
+#endif
     for (i = 0; i < nb; i++) {
         uint32_t b = ft_bpm10(T, BARS[i]), e;
         if (b < 400u || b > 2400u)
@@ -2431,6 +2446,7 @@ static void lay_note(uint32_t ti, uint32_t note, uint32_t vel)   /* the MULTI la
 {
     uint32_t bit = 1u << (note & 31u), *live = &lay_live[ti - 1u][note >> 5], k = note | (ti == 2u ? LP_PAD : LP_PART);
     if (vel) {
+        pads_used |= ti == 2u;
         arm_start(TSEL);                              /* (REC armed: a pad starts the take as a key does) */
         if (ft_on)
             ft_note_on(k, vel);
@@ -2457,7 +2473,7 @@ static void part_let_go(uint32_t ti)
     uint32_t n;
     trk_all_off1(&trk[ti]);
     pz_off(ti, 128);
-    for (n = 0; n < 128u; n++)
+    for (n = 0; n < 128u && ti < 3u; n++)             /* (the loop's own part, 3: no player holds anything there) */
         if ((lay_live[ti - 1u][n >> 5] >> (n & 31u)) & 1u)
             lay_note(ti, n, 0);
 }
@@ -3351,7 +3367,9 @@ static track_t *midi_track(uint32_t ch)
 #if TUGBOAT_SYNTH
     if (pads_on() && ch + 1u == pads_ch() && ch + 1u != midi_in_ch)
         return PADS;                                  /* 26.1: the pads (IN CH the same: the keys are meant) */
-    if (layer_multi() && ch + 1u == layer_ch())
+    if (PADS->p[P_PDMODE] == PD_LOOP && PADS->p[P_SDIV] == PD_ON && ch + 1u == pads_ch() && ch + 1u != midi_in_ch)
+        return 0;                                     /* (its part is lent to the loop) */
+    if (layer_chan() && ch + 1u == layer_ch())
         return &trk[1];                               /* 0.6, MULTI: the layer's own channel */
     if (midi_in_ch && ch + 1u != midi_in_ch)
         return 0;                                     /* (1.0, GLO > MIDI > IN CH: another channel. #54: MPE too, else
@@ -3947,7 +3965,7 @@ static void events_block(uint32_t n)
         } else if (ci_on) {
             ci_on = 0;                              /* PLAY again during the count-in: back to armed */
         } else if (!ext && rec_wait && rec_count && !song.playing && !mclk_on() &&
-                   !(project_empty() && !rec_tempo)) {
+                   (TUGBOAT_SYNTH || !(project_empty() && !rec_tempo))) {   /* (Tugboat: an empty loop too, PLAY starts it on the clock) */
             ci_on = 1;                              /* COUNT: one bar of clicks first (below) */
             ci_u = 0;
             ci_beat = 0;
@@ -4098,7 +4116,7 @@ static void events_block(uint32_t n)
         }
 #if TUGBOAT_SYNTH
         if (mpe_mode && ch && !song.g[G_ROUTE] &&     /* Tugboat 0.4: MPE, a member channel's own controls */
-            !(layer_multi() && ch + 1u == layer_ch()) &&   /* (0.6: not the MULTI layer's channel) */
+            !(layer_chan() && ch + 1u == layer_ch()) &&   /* (0.6: not the MULTI layer's channel) */
             (!midi_in_ch || ch + 1u == midi_in_ch) &&  /* (#54: IN CH set: that channel only) */
             (st == 0xE0u || st == 0xD0u || (st == 0xB0u && d1 == 74u))) {
             if (st == 0xE0u)

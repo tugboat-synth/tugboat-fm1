@@ -89,6 +89,7 @@ static void effects(void)
     double ref = 0;
     int ty;
     uint32_t s, j, k, b, i, n;
+    seed = getenv("SEED") ? (uint32_t)atoi(getenv("SEED")) : 1u;   /* (the same moves however many sounds came before) */
     for (ty = -1; ty < (int)MOD_FX_N; ty++) {
         const char *name = ty < 0 ? "dry" : N_FXT[FT_MOD1 + ty];
         int32_t t = FT_MOD1 + ty;
@@ -98,7 +99,7 @@ static void effects(void)
         for (i = 0; i < NELEM(RING_ON); i++)
             rings |= !strcmp(name, RING_ON[i]);
         for (s = 0; s < 4u; s++) {                           /* its defaults, all down, all up, moving at random */
-            const uint32_t N = FS * 4u / CTL;
+            const uint32_t N = FS * (strcmp(name, "STUTR") ? 4u : 8u) / CTL;   /* (STUTR: repeats what it caught to the end of the bar, 2.4 s) */
             double e = 0, pk = 0, dl = 0, tail = 0;
             dry(ENGI_SUPER, 0);
             song.master_q12 = 256;

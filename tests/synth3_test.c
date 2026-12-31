@@ -293,7 +293,7 @@ static void t_layer(void)
     frames(2);
     ok(held_gate(0, 60) == 1 && held_gate(1, 72) == 1, "LAYER, OCT +1: a note on both sounds, the layer's an octave up");
     trk[2].p[P_PDMODE] = PD_OFF;
-    ok(!trk_silent(&trk[1]) && trk_silent(&trk[2]) && trk_silent(&trk[3]), "LAYER: track 2 sounds, the pads (off) and track 4 do not");
+    ok(!trk_silent(&trk[1]) && trk_silent(&trk[2]) && !trk_silent(&trk[3]), "LAYER: track 2 sounds, the pads (off) do not; track 4 is the loop's");
     trk[2].p[P_PDMODE] = PD_ON;
     ok(!trk_silent(&trk[2]), "PADS on: track 3 sounds");
     trk[1].p[P_LYMODE] = LY_SPLIT;                      /* the mode changes under the held note */

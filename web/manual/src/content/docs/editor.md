@@ -32,7 +32,7 @@ The bar at the top is the FM-1's HOME. Drag a setting's name onto a knob. One kn
 
 ## Your own waves and patches
 
-- The wavetable synth takes your own wavetables.
+- The wavetable synth takes your own wavetables. USER WT plays the first one; until you load it, a built-in one.
 - Six-operator FM loads patches made for the DX7.
 
 ## Backup

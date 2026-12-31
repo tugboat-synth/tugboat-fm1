@@ -150,7 +150,7 @@ static void set_lines(const page_t *pg, int full)
                     if (i == MI_RATE) usb_rate = (uint8_t)v;
                     if (i == MI_MPE) mpe_mode = (uint8_t)v;
                     printf("%s", v ? ", " : "");
-                    str(n == 2u ? (i == MI_USB ? (v ? "FULL" : "MASTER") : i == MI_THEME ? (v ? "LIGHT" : "DARK") : v ? "ON" : "OFF") : mi_value(i, &c));
+                    str(n == 2u ? (i == MI_THEME ? (v ? "LIGHT" : "DARK") : v ? "ON" : "OFF") : mi_value(i, &c));
                 }
                 if (i == MI_BT)
                     printf("\"OFF\", \"ON\", \"PAIR\"");

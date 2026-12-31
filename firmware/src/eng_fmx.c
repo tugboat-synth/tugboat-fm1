@@ -667,11 +667,11 @@ static void fmx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
 
 static const preset_t FMX_PRESETS[] = {
     /* {PTCH, ALG, MOD, FB, TIME, DTN, VEL, KTRK}, {A D S R} (ownenv: unused), ENV -> FILTER, mono */
-    {"SAW FM BASS", {2, 0, 64, 0, 0, 0, 10, 0}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 10, 10)},
+    {"SAW FM BASS", {2, 0, 64, 0, 0, 0, 10, 0}, {0, 0, 127, 0}, 0, 1, FX(0, 14, 10, 12), XP(P_VOICE + 1, V_MONO)},
     {"FMX BRASS", {3, 0, 64, 0, 0, 0, 10, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 20, 40)},
     {"DEEP GROWL", {6, 0, 64, 0, 0, 0, 10, 0}, {0, 0, 127, 0}, 0, 1, FX(10, 0, 10, 20), XP(P_LRATE + 1, 62, P_LD_SHP + 1, 36)},
     {"FMX PAD", {9, 0, 64, 0, 0, 30, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 50, 30, 70)},
-    {"FM WOBBLE", {14, 0, 64, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 1, FX(10, 0, 0, 10), XP(P_LRATE + 1, 70, P_LD_SHP + 1, 40)},
+    {"FM WOBBLE", {14, 0, 64, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 1, FX(10, 14, 0, 10), XP(P_LRATE + 1, 70, P_LD_SHP + 1, 40)},
 };
 
 static const engine_t ENG_FMX = {

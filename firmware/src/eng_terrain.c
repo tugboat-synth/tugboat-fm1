@@ -29,7 +29,7 @@ static void terrain_note_on(track_t *t, voice_t *v)
     (void)t;
     if (!v->env && !v->env_out) {
         v->ph[0] = 0;
-        v->ph[1] = (uint32_t)v->note * 0x9E3779B9u;  /* (each note's drift from its own place: a chord moves apart) */
+        v->ph[1] = ((uint32_t)v->note * 0x9E3779B9u) >> 3;  /* (each note's drift from its own place, near the others': a chord moves apart, no key louder) */
         v->s[0] = v->s[1] = v->s[2] = 0;
     }
 }
@@ -79,12 +79,12 @@ static void terrain_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 
 static const preset_t TERRAIN_PRESETS[] = {
     /* {TERR, RAD, X, Y, ORB, DRIFT, CUT, RES}, {A D S R}, ENV -> FILTER, mono */
-    {"TERRAIN", {0, 50, 0, 0, 64, 20, 110, 0}, {60, 100, 120, 90}, 0, 0, FX(0, 20, 10, 60)},
+    {"TERRAIN", {0, 96, 0, 0, 90, 70, 110, 0}, {60, 100, 120, 90}, 0, 0, FX(0, 20, 10, 60)},
     {"RIPPLE PAD", {1, 70, 20, 40, 64, 30, 100, 10}, {80, 100, 120, 100}, 0, 0, FX(0, 30, 10, 70)},
     {"CRYSTAL", {2, 60, 10, 30, 64, 10, 120, 0}, {0, 80, 40, 70}, 0, 0, FX(0, 10, 20, 50)},
-    {"BUMPY BASS", {3, 70, 0, 0, 40, 0, 84, 20}, {0, 70, 100, 30}, 10, 1, FX(10, 0, 0, 10)},
+    {"BUMPY BASS", {3, 70, 0, 0, 40, 0, 84, 20}, {0, 70, 100, 30}, 10, 1, FX(10, 14, 0, 10)},
     {"SADDLE LEAD", {4, 70, 30, 20, 90, 0, 110, 10}, {0, 80, 110, 40}, 0, 1, FX(0, 0, 20, 30), XP(P_GLIDE + 1, 20)},
-    {"ORBIT KEYS", {2, 75, 20, 44, 50, 15, 104, 0}, {0, 80, 70, 50}, 0, 0, FX(0, 20, 10, 40)},
+    {"ORBIT KEYS", {2, 75, 20, 44, 50, 15, 104, 0}, {0, 88, 84, 54}, 0, 0, FX(0, 20, 10, 40)},
     {"TERRA PLUCK", {1, 60, 40, 0, 80, 0, 115, 10}, {0, 74, 20, 56}, 0, 0, FX(0, 0, 20, 40), XP(P_ED_SHP + 1, 30)},
 };
 

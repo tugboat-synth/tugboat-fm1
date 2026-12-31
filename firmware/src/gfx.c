@@ -101,6 +101,10 @@ static uint16_t TE_COL[4], TE_MID[4], TE_DIM[4], C_WHERE, C_SEA, C_DEEP;   /* (t
 static uint16_t TE_G1, TE_G2;
 static uint16_t vg_white;            /* (vg.c) */
 static uint8_t theme_light;      /* THEME: 0 dark, 1 light; every colour has both (palette_paper) */
+/* a level meter: the same in every colour of the screen (darker on paper) */
+#define VU_GRN (theme_light ? RGB(0, 140, 50) : RGB(40, 210, 80))
+#define VU_YEL (theme_light ? RGB(200, 140, 0) : RGB(255, 210, 0))
+#define VU_RED (theme_light ? RGB(210, 20, 30) : RGB(255, 44, 52))
 /* On paper a colour is for areas: a thin line of it is darker, a text darker still, and what is written on it is black */
 enum { INK_THIN, INK_TYPE };
 static uint16_t ink_hi[2], ink_at[2];                   /* .. of what you can turn; of where you are */
@@ -112,6 +116,9 @@ static uint16_t on_paper(uint16_t c, uint32_t k)
 #define C_WHERE C_WHITE
 #define C_SEA pal[4]
 #define C_DEEP pal[0]
+#define VU_GRN RGB(40, 210, 80)
+#define VU_YEL RGB(255, 210, 0)
+#define VU_RED RGB(255, 44, 52)
 #endif
 
 #if TUGBOAT_SYNTH

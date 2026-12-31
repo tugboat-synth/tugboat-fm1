@@ -365,13 +365,15 @@ UI_SMALL static void km_keybed(int32_t y, uint32_t lit, uint32_t on, uint32_t la
 UI_SMALL static void loop_screen(const char *title, const char *hint)
 {
     static uint32_t seen;
-    uint32_t keep, sig;
+    uint32_t keep, sig, n, at;
+    uint8_t idx[4];
     layer_enter(2u);
     if (ui.force)
         draw_frame();
-    frame_head(title, "LOOP");
     km_with_page(LY_STEP, &keep);
+    frame_head(title, PAGES[ui.page].title);
     draw_columns();
+    n = fam_pages(FAM_SEQ, idx, NELEM(idx), &at);
     km_restore(keep);
     sig = loop_sig();
     if (ui.force || sig != seen) {
@@ -380,9 +382,7 @@ UI_SMALL static void loop_screen(const char *title, const char *hint)
         graph_loop();
         cv_blit(0, Y_GRAPH);
     }
-    {   const uint16_t ic = (uint16_t)tab_icon("LOOP");
-        frame_foot(1, 0, &ic, "LOOP", hint);
-    }
+    frame_foot(n, at, page_tabs(idx, n), at < n ? tab_name(&PAGES[idx[at]]) : "", hint);
 }
 UI_SMALL static void km_draw(uint32_t layer)
 {
@@ -393,7 +393,7 @@ UI_SMALL static void km_draw(uint32_t layer)
     static const char *const CAP[LY_COUNT] = {"", "PICK PAGE", "PICK PAGE", "PICK MODE", "", "PICK KEY", "PICK", "PICK ONE",
                                               "PICK PAGE", "PICK PAGE", "PICK PAGE"};
     if (layer == LY_STEP) {
-        loop_screen("SEQ", "OCT- LAYER OFF   OCT+ ON");
+        loop_screen("SEQ", loop_state() >= 3u ? "~P MOVE  ~-~+ UNDO" : "~- UNDO  ~+ REDO");
         return;
     }
     layer_enter(16u + layer);
@@ -404,9 +404,9 @@ UI_SMALL static void km_draw(uint32_t layer)
     draw_columns();
     n = fam_pages(km_fam(layer), idx, NELEM(idx), &at);
     km_restore(keep);
-    str_cpy(foot, layer == LY_SONG ? "EMPTY KEY: KEEP THIS SOUND" : "OCT- UNDO   OCT+ REDO", sizeof foot);
+    str_cpy(foot, layer == LY_SONG ? "EMPTY KEY: KEEP THIS SOUND" : "~- UNDO  ~+ REDO", sizeof foot);
     if (layer == LY_HOME && home_last) {                 /* (what a knob would take now) */
-        str_cpy(foot, "TURN A KNOB TO MAKE IT ", sizeof foot);
+        str_cpy(foot, "~1~2~3~4 MAKE IT ", sizeof foot);
         str_cpy(foot + str_len(foot), home_name(home_last), 8);
     }
     for (i = 0; i < 16u; i++) {

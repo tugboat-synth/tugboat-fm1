@@ -874,6 +874,18 @@ int TUGBOAT_UI_MAIN(int argc, char **argv)
         check(find_by == FB_SYNTH && TSEL->preset == was, "MINE looked at, nothing picked: the synth's sounds again");
         find_open(1); find_by = FB_KIND; frames(FIND_T + 4);
         check(find_by == FB_KIND, "KIND holds the sound: it stays");
+        {   /* a sound from elsewhere (the editor, MIDI) while PRESETS turned the favourites: its synth's, with a place; a new sound: only how many */
+            uint16_t f0[FAV_N]; uint32_t at, pos, n, k, was_p = TSEL->preset; int fa = fav_at;
+            memcpy(f0, fav, sizeof f0);
+            for (k = 0; k < FAV_N; k++) fav[k] = FAV_NONE;
+            for (k = 0; k < NBANK && BANK[k].e == TSEL->eng_req; k++) ;
+            fav[0] = (uint16_t)k; find_by = FB_MINE; fav_at = -1; frames(3);
+            n = find_sounds(~0u, &at, &pos);
+            check(find_by == FB_SYNTH && pos < n, "MINE, and a sound that is not in it: its synth's sounds, never -/N");
+            ui.msg_t = 0; ui.force = 1; frame();
+            TSEL->preset = PRESET_NONE; ui.force = 1; frames(2); ppm("tugboat-home-new");
+            TSEL->preset = (uint8_t)was_p; memcpy(fav, f0, sizeof f0); fav_at = (int8_t)fa;
+        }
         find_by = (uint8_t)by; ui.force = 1; frames(2);
     }
     /* the header: ARP when the arpeggiator runs */

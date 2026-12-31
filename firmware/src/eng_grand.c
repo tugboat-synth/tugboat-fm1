@@ -67,13 +67,13 @@ static void grand_strike(track_t *t, voice_t *v, md_voice *s, uint32_t inc, int3
     s->nm = s->nb = 0, s->inc = inc, s->low = 20000;
     /* the hammer: how hard its felt (log2 of the force at 1 mm), how that grows, how heavy against half the string */
     s->c = gp_at(FELT, note) + (fx_p(p[P_E1]) - 64) * -10 + ((shape - (64 << 8)) >> 6);
-    s->c += md_vary(&s->nz, 44) + MD_KEY(note, 0, 40);                              /* (no blow is quite like the last, no felt like its neighbour's) */
+    s->c += md_vary(&s->nz, 8) + MD_KEY(note, 0, 12);                              /* (no blow is quite like the last, no felt like its neighbour's) */
     s->c += k == GP_FELT ? -900 : k == GP_HONKY ? 500 : k == GP_STAGE ? 300 : k == GP_UPRT ? -80 : 0;
     s->p = gp_at(GROWS, note);
-    q = gp_at(HEAVY, note);
+    q = gp_at(HEAVY, note) - (k == GP_STAGE ? 250 : k == GP_HONKY ? 200 : 0);     /* (hard hammers bounced: light ones leave at once) */
     s->mu = fx_exp2(q) >> 3;
     at = gp_at(WHERE, note);
-    at += md_vary(&s->nz, 90);
+    at += md_vary(&s->nz, 24);
     b = fx_exp2(gp_at(STIFF, note) + 12 * 256 + (k == GP_UPRT ? 330 : k == GP_STAGE ? 400 : 0) + (fx_p(p[P_E6]) - 40) * 8);    /* B, Q27 */
     dec = gp_at(FAST, note), slow = gp_at(SLOW, note);
     gain = gp_at(LOUD, note);
@@ -130,7 +130,7 @@ static void grand_strike(track_t *t, voice_t *v, md_voice *s, uint32_t inc, int3
         step = h < 14u ? 1 : h < 30u ? 2 : 4;
     }
     q = (int32_t)v->vel - 112 - (k == GP_FELT ? 20 : 0);
-    md_hit(s, md_q(6390000, fx_exp2(md_at(TOUCH, 5, clamp(q + 112, 16, 128), 16, 28) + md_vary(&s->nz, 16)), 15));                            /* 4.2 m/s at 112 */
+    md_hit(s, md_q(6390000, fx_exp2(md_at(TOUCH, 5, clamp(q + 112, 16, 128), 16, 28) + md_vary(&s->nz, 6)), 15));                            /* 4.2 m/s at 112 */
 }
 static void grand_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
@@ -183,14 +183,14 @@ static void grand_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 }
 static const preset_t GRAND_PRESETS[] = {
     /* {PIANO, HAMMR, DECAY, KNOCK, TONE, DETUN, STIFF, LOW}, {A D S R} */
-    {"GRAND PIANO", {GP_GRAND, 64, 80, 40, 64, 10, 40, 40}, {0, 127, 127, 92}, 0, 0, FX(0, 0, 0, 24)},
-    {"BRIGHT GRAND", {GP_GRAND, 50, 80, 50, 84, 8, 44, 20}, {0, 127, 127, 90}, 0, 0, FX(0, 0, 0, 18)},
-    {"CHURCH PIANO", {GP_GRAND, 74, 100, 24, 54, 14, 36, 50}, {0, 127, 127, 102}, 0, 0, FX(0, 10, 26, 64)},
-    {"FELT PIANO", {GP_FELT, 90, 76, 70, 50, 14, 30, 60}, {2, 127, 127, 94}, 0, 0, FX(0, 0, 0, 44)},
-    {"UPRIGHT", {GP_UPRT, 60, 60, 60, 64, 30, 60, 30}, {0, 127, 127, 88}, 0, 0, FX(0, 0, 0, 16)},
-    {"HONKY TONK", {GP_HONKY, 50, 60, 60, 76, 64, 60, 10}, {0, 127, 127, 88}, 0, 0, FX(0, 0, 0, 12)},
-    {"STAGE 80", {GP_STAGE, 50, 70, 10, 74, 14, 70, 30}, {0, 127, 127, 84}, 0, 0, FX(0, 46, 0, 24)},
-    {"HOUSE PIANO", {GP_STAGE, 30, 50, 12, 86, 8, 40, 40}, {0, 100, 90, 72}, 0, 0, FX(0, 0, 14, 26)},
+    {"GRAND PIANO", {GP_GRAND, 64, 80, 40, 64, 10, 40, 40}, {0, 127, 127, 92}, 0, 0, FX(0, 0, 0, 28)},
+    {"BRIGHT GRAND", {GP_GRAND, 66, 80, 50, 84, 8, 44, 20}, {0, 127, 127, 90}, 0, 0, FX(0, 0, 0, 26)},
+    {"CHURCH PIANO", {GP_GRAND, 64, 100, 24, 54, 14, 36, 50}, {0, 127, 127, 102}, 0, 0, FX(0, 10, 26, 64)},
+    {"FELT PIANO", {GP_FELT, 90, 76, 70, 50, 14, 30, 60}, {2, 127, 127, 94}, 0, 0, FX(0, 0, 0, 44), XP(XP_KEY(MT_AMP, 50))},
+    {"UPRIGHT", {GP_UPRT, 66, 60, 60, 64, 30, 60, 30}, {0, 127, 127, 88}, 0, 0, FX(0, 0, 0, 22)},
+    {"HONKY TONK", {GP_HONKY, 62, 60, 60, 76, 64, 60, 10}, {0, 127, 127, 88}, 0, 0, FX(0, 0, 0, 22)},
+    {"STAGE 80", {GP_STAGE, 58, 70, 10, 74, 14, 70, 30}, {0, 127, 127, 84}, 0, 0, FX(0, 46, 0, 24)},
+    {"HOUSE PIANO", {GP_STAGE, 58, 50, 12, 94, 8, 40, 40}, {0, 100, 90, 72}, 0, 0, FX(0, 0, 14, 26)},
 };
 #define GRAND_MORE MODF_TWO_CORES, 0, 0, 0
 static const engine_t ENG_GRAND = {

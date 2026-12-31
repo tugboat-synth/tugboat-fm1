@@ -26,6 +26,16 @@ static int eng_anew(uint32_t e) { return e < 64u && ((ENG_ANEW >> e) & 1u); }
 #else
 static int eng_anew(uint32_t e) { (void)e; return 0; }
 #endif
+/* .. and those whose oscillators keep still to each other from the note's start: struck again while it rings, a voice went on with
+ * them wherever they had got to, and the same key came out up to 14 dB louder or softer (26.1). POLY: a free voice takes it
+ * (voice_alloc); on one voice (MONO): from silence, as above */
+#define ENG_AGAIN (1ull << ENGI_FM6 | 1ull << ENGI_FMX | 1ull << ENGI_VECTOR | 1ull << ENGI_TERRAIN | \
+                   1ull << ENGI_BLADE | 1ull << ENGI_LINEAR | 1ull << 2 /* PHASE */)
+#if TUGBOAT_SYNTH
+static int eng_again(uint32_t e) { return e < 64u && ((ENG_AGAIN >> e) & 1u); }
+#else
+static int eng_again(uint32_t e) { (void)e; return 0; }
+#endif
 /* an LFO's wave (N_LWAVE) at phase ph; rnd: its S&H value, Q15 */
 static int32_t lfo_wave_n(int32_t wave, uint32_t ph, int32_t rnd)
 {
@@ -230,10 +240,14 @@ static int voice_room(track_t *t, int soft)
  * in place instead. */
 static voice_t *voice_alloc(track_t *t, uint32_t note)
 {
-    uint32_t i, np = trk_nvoice(t), best = np, low = np, nfree = 0;
+    uint32_t i, np = trk_nvoice(t), best = np, low = np, nfree = 0, again = np;
     int32_t bd = 0x7FFFFFFF;
     for (i = 0; i < np; i++) {
         if (t->v[i].active && t->v[i].note == note) {
+            if (t->v[i].stage == 3u && eng_again(t->engine) && voices_busy() < NVOICE) {
+                again = i;                              /* (let go, still ringing: the new one on a voice of its own) */
+                continue;
+            }
             if (t->v[i].stage == 4u && voices_busy() >= NVOICE)
                 voice_room(t, 0);                       /* (SLOOP 2.8.3) a voice fading out (given up) sounds again: within the
                                                          * budget of NVOICE, as a new one (after Melodee's voice_reuse) */
@@ -241,6 +255,8 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
         }
         nfree += !t->v[i].active;
     }
+    if (!nfree && again < np)
+        return &t->v[again];
     if (nfree && voices_busy() >= NVOICE) {
         track_t *vp = 0;
         uint32_t k = voice_victim(t, 0, &vp);
@@ -326,6 +342,11 @@ static void glide_set(track_t *t, voice_t *v, int glide)
 #define VP_UNI 8u   /* (after Tugboat 1.2) an extra UNISON voice: its start spread (unison_spread) */
 #define VP_FREE 16u /* (#15) its note-off came from the arp: not held by the pedal */
 static uint8_t arp_nosus;   /* (#15) set while the arp ends its own notes: the pedal holds the arp's keys, not its steps */
+/* (26.1) the loop's tracks: each has a level of its own, on its voices (looper.c lp_gains), as a fader on a recording:
+ * how hard its notes were played stays. lay_tag: the track + 1 of the note starting now */
+#define LAY_N 17u
+static int32_t lay_gain[LAY_N];
+static uint8_t lay_tag, xp_lay[NTRK][4];
 static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int glide)
 {
     const engine_t *e = ENGINES[t->engine];
@@ -333,7 +354,10 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];
     uint32_t keep = eng_more(t->engine)->keep, k;
     int32_t s[8];
-    if (sounding && (eng_sampled(e) || eng_anew(t->engine))) {               /* (SLOOP 2.8.3) fade it out first, then this note from silence */
+#if TUGBOAT_SYNTH
+    v->lay = lay_tag;
+#endif
+    if (sounding && (eng_sampled(e) || eng_anew(t->engine) || (eng_again(t->engine) && !voice_poly((int)voice_mode(t))))) {               /* (SLOOP 2.8.3) fade it out first, then this note from silence */
         v->note = (uint8_t)note;                        /* (the same note again finds it: voice_alloc) */
         v->pend_note = (uint8_t)note;
         v->pend_vel = (uint8_t)vel;
@@ -433,6 +457,7 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
             v->note = (uint8_t)note;
 #if TUGBOAT_SYNTH
             v->ch = mpe_cur_ch;                             /* (MPE: the new note's channel) */
+            v->lay = lay_tag;
 #endif
             v->pitch16 = (int32_t)note * 16;
             if (vel > v->vel && nv == 1u)
@@ -441,6 +466,23 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
         }
     }
     t->mono_note = (uint8_t)note;
+}
+
+/* LEGATO / UNISON, a note played over a held one: a sound that dies away (SUS at most LEG_SUS, or strings and hammers) starts
+ * anew, gliding as set, else the note is as faint as what is left of the one before (an 808: nothing). Sounds that hold go
+ * on without a new attack; so do the sequencer's slides and a wind controller */
+#define LEG_SUS 100
+#define LEG_ANEW (ENG_ANEW & ~(1ull << ENGI_TAPES | 1ull << ENGI_PIPES))
+static int leg_anew(const track_t *t)
+{
+#if TUGBOAT_SYNTH
+    return !t->slide_glide && !midi_breath &&
+           (t->p[P_SUS] <= LEG_SUS || t->engine == ENGI_ACID ||   /* (ACID: its filter closes as if it died away) */
+            (t->engine < 64u && ((LEG_ANEW >> t->engine) & 1u)));
+#else
+    (void)t;
+    return 0;
+#endif
 }
 
 /* the note the mono stack asks for (PRIO: LAST / LOW / HIGH), 0 = none */
@@ -566,6 +608,7 @@ static void trk_note_on1(track_t *t, uint32_t note, uint32_t vel)
         i = i < t->xp_n ? i : t->xp_n - 1u;             /* (full: the last one is replaced) */
         t->xp_note[i] = (uint8_t)note;
         t->xp_vel[i] = (uint8_t)vel;
+        xp_lay[t - trk][i] = lay_tag;
         return;
     }
     for (i = 0; i < NVOICE; i++)
@@ -601,7 +644,7 @@ static void trk_note_on1(track_t *t, uint32_t note, uint32_t vel)
         if (mode == V_MONO)                             /* MONO: always retrigger, glide when GLIDE is set */
             mono_play(t, want, vel, 1, t->p[P_GLIDE] != 0 || t->slide_glide);
         else                                            /* LEGATO / UNISON: glide only between held notes */
-            mono_play(t, want, vel, !sounding, sounding && (t->p[P_GLIDE] != 0 || t->slide_glide));
+            mono_play(t, want, vel, !sounding || leg_anew(t), sounding && (t->p[P_GLIDE] != 0 || t->slide_glide));
     }
 }
 
@@ -627,6 +670,7 @@ static void trk_note_off1(track_t *t, uint32_t note)
     for (i = 0; i < t->xp_n; i++)                       /* not sounding yet (engine switch): forget it */
         if (t->xp_note[i] != note) {
             t->xp_note[k] = t->xp_note[i];
+            xp_lay[t - trk][k] = xp_lay[t - trk][i];
             t->xp_vel[k++] = t->xp_vel[i];
         }
     t->xp_n = (uint8_t)k;
@@ -637,7 +681,11 @@ static void trk_note_off1(track_t *t, uint32_t note)
         if (t->mono_note == note) {
             uint32_t next = mono_pick(t);
             if (next) {                                 /* fall back to a held note, legato */
+#if TUGBOAT_SYNTH
+                lay_tag = t->v[0].lay;
+#endif
                 mono_play(t, next, t->v[0].vel, 0, t->p[P_GLIDE] != 0);
+                lay_tag = 0;
             } else if (!arp_nosus && part_ctl[TUGBOAT_SYNTH ? ctl_part(t) : (uint32_t)(t - trk) % NPART].sus) {
                 for (i = 0; i < nv; i++)                /* (the pedal holds it, as the POLY ones below) */
                     t->v[i].sus = t->v[i].gate;
@@ -707,7 +755,7 @@ static uint8_t ly_route[128], ly_note[128];           /* per note: bit 0 track 1
 static uint32_t layer_mode(void)
 {
     int32_t m = trk[1].p[P_LYMODE];
-    return m == LY_LAYER || m == LY_SPLIT || m == LY_MULTI ? (uint32_t)m : LY_OFF;
+    return m == LY_LAYER || m == LY_SPLIT || m == LY_MULTI || m == LY_LOOP ? (uint32_t)m : LY_OFF;
 }
 static int pads_on(void) { return PADS->p[P_PDMODE] == PD_ON && !mpe_mode && !mod_missing(PADS->eng_req); }
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
@@ -862,8 +910,11 @@ static void engine_block(track_t *t)
         {
             uint32_t n = t->xp_n;
             t->xp_n = 0;
-            for (i = 0; i < n; i++)
+            for (i = 0; i < n; i++) {
+                lay_tag = xp_lay[t - trk][i];
                 trk_note_on1(t, t->xp_note[i], t->xp_vel[i]);   /* (the layer had it then) */
+            }
+            lay_tag = 0;
         }
     }
     for (i = 0; i < 8u; i++)                            /* the engine's own values, for a later fade */
@@ -1315,7 +1366,7 @@ static void vs_job(uint32_t arg)                    /* on core 1 */
         vs_rej = 1;
         return;
     }
-#if FELUCCA_BENCH
+#if FELUCCA_BENCH > 1
     prof_c1 = fm1_ticks();
 #endif
     for (i = 0; i < vsj.n; i++)
@@ -1328,7 +1379,7 @@ static void vs_job(uint32_t arg)                    /* on core 1 */
         vs_side1_on |= vs_g0[k] || vs_g1[k];
         vs_one(k, 1u, vsj.t, vsj.e, vs_buf, vsj.n, vs_side1);
     }
-#if FELUCCA_BENCH
+#if FELUCCA_BENCH > 1
     prof_c1 = fm1_ticks() - prof_c1;
 #endif
 }
@@ -1357,7 +1408,7 @@ static void vs_finish(track_t *t, const engine_t *e, int32_t *out, uint32_t n)
     if (handed) {
         int late = cpu1_wait() < 0;
         PROF(4);
-#if FELUCCA_BENCH
+#if FELUCCA_BENCH > 1
         prof_r[prof_h & 63u][13] += (uint16_t)(prof_c1 / FM1_TICKS_PER_US);
 #endif
         if (!late && vs_rej)                        /* (#46) a job core 1 read wrong: held from now on */
@@ -1535,7 +1586,11 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             uint32_t pf = v->pend;
             v->pend = 0;
             if (voice_room(t, 0)) {                     /* (it was not counted while fading: within the budget) */
+#if TUGBOAT_SYNTH
+                lay_tag = v->lay;
+#endif
                 voice_start(t, v, v->pend_note, v->pend_vel, (pf & VP_GLIDE) != 0);
+                lay_tag = 0;
                 if (pf & VP_UNI) {                      /* (after Tugboat 1.2) UNISON: not in phase with the others */
                     static uint32_t seed = 0x13579BDu;
                     seed = seed * 1664525u + 1013904223u;
@@ -1676,6 +1731,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
             if (fade)                                   /* linear to 0 over the fade */
                 m.amp1 = m.amp1 * (int32_t)(t->xf - 1u) / (int32_t)XF_BLOCKS;
+#if TUGBOAT_SYNTH
+            if (v->lay)                                 /* the loop's: its track's level */
+                m.amp1 = mulq15(m.amp1, lay_gain[v->lay % LAY_N]);
+#endif
             m.amp0 = v->env_out;
             v->env_out = m.amp1;
         }

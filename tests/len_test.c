@@ -90,6 +90,7 @@ static int factory_reset(void) { return 0; }
 #include "../firmware/src/ui_draw.c"
 #include "../firmware/src/ui_vis.c"
 #include "../firmware/src/ui_layers.c"
+static int32_t hint_text(int32_t x, int32_t y, const char *s, uint16_t c, int draw) { (void)x; (void)y; (void)s; (void)c; (void)draw; return 0; }
 #include "../firmware/src/ui_menu.c"
 #include "../firmware/src/ui_input.c"
 #include "../firmware/src/splash.c"

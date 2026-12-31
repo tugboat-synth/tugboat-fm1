@@ -33,7 +33,7 @@ enum { ED_INFO = 1, ED_GET, ED_SET, ED_DUMP, ED_DESC, ED_STEP_GET, ED_STEP_SET, 
        ED_FM6_GET = 68, ED_FM6_PUT, ED_FM6_LIST, ED_FM6_ERASE };                /* v9: FM6 patches (Felucca's numbers) */
 /* v10 (SLOOP 2.5): DSYN_LIST .. DSYN_PLAY = 72..76, editor_dsyn.c; backup object 9 = the SYN kits */
 /* v11 (Tugboat): HY_GET, HY_PUT = 77, 78, editor_hybrid.c */
-#define ED_PROTO (TUGBOAT_SYNTH ? 18u : 11u)           /* the protocol version INFO ends with (12: Tugboat's FMX, 13: its
+#define ED_PROTO (TUGBOAT_SYNTH ? 19u : 11u)           /* the protocol version INFO ends with (12: Tugboat's FMX, 13: its
                                                         * MOD SEQ, JUNO, VECTOR, 14: the TUNING, 15: TYPE,
                                                         * 16: the looper instead of the steps,
                                                         * 17: the organ's own bars) */
@@ -236,7 +236,10 @@ UI_SMALL static uint32_t ed_smp_write(uint32_t k, uint32_t off, const uint8_t *p
 #endif
 
 /* the engine byte of DUMP / RELOAD / TRACK: NENGINES = the drum track (no engine) */
-UI_SMALL static uint32_t ed_eng(const track_t *t) { return is_drum(t) ? NENGINES : t->eng_req % NENGINES; }
+/* the protocol's track 3 is the drum track: Tugboat has none, that part is the loop's alone (reads are as ever, steps are not taken) */
+#define ED_DRUM 3u
+static int ed_drum(const track_t *t) { return t == &trk[ED_DRUM]; }
+UI_SMALL static uint32_t ed_eng(const track_t *t) { return ed_drum(t) ? NENGINES : t->eng_req % NENGINES; }
 
 /* ---- live sync (v2): while the editor WATCHes, device-side changes are pushed.
  * Shadows of the selected track's p[] + song.g[] and of its steps are kept in step
@@ -305,7 +308,7 @@ UI_SMALL static void ed_dstep_from_old(dstep_t *d, const uint8_t *a)
 UI_SMALL static void ed_step_out(const track_t *t, uint32_t i)
 {
     uint32_t k;
-    if (is_drum(t)) {
+    if (ed_drum(t)) {
         uint32_t n, time, flags, vel;
         uint8_t nt[4];
         ed_dstep_old(&t->dstep[i], &n, nt, &time, &flags, &vel);
@@ -337,8 +340,9 @@ UI_SMALL static void ed_step_out(const track_t *t, uint32_t i)
 UI_SMALL static void ed_step_in(track_t *t, uint32_t i, const uint8_t *a, uint32_t na)
 {
     uint32_t k;
-    if (is_drum(t)) {
-        ed_dstep_from_old(&t->dstep[i], a);
+    if (ed_drum(t)) {
+        if (is_drum(t))
+            ed_dstep_from_old(&t->dstep[i], a);
         return;
     }
     {
@@ -499,6 +503,9 @@ UI_SMALL static uint32_t ed_bk_r32(const uint8_t *a)
     return (uint32_t)a[0] | (uint32_t)a[1] << 7 | (uint32_t)a[2] << 14 | (uint32_t)a[3] << 21 | (uint32_t)a[4] << 28;
 }
 
+#if TUGBOAT_SYNTH
+static ls_hdr_t ed_loop;                              /* the loop's record as ed_bk_obj saw it */
+#endif
 UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no such object; *len 0 = empty */
 {
     *len = 0;
@@ -544,8 +551,8 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
         return (const uint8_t *)proj_x10s;
     }
     if (id == 15u) {                                      /* (26.1) the loop (loop_store.c) */
-        *len = loop_backup();
-        return st_buf;
+        *len = loop_backup(&ed_loop);
+        return (const uint8_t *)&ed_loop;             /* (its bytes: ed_bk_read) */
     }
     if (id == 16u) {                                      /* (26.1) the colours CUSTOM and THEME (gfx.c theme_t); after the settings */
         static theme_t t;
@@ -588,6 +595,10 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
 UI_SMALL static void ed_bk_read(uint32_t id, const uint8_t *p, uint32_t off, uint8_t *dst, uint32_t n)
 {
 #if TUGBOAT_SYNTH
+    if (id == 15u) {
+        ls_fill(&ed_loop, off, dst, n);
+        return;
+    }
     if (id >= 32u)                                        /* (a wavetable: its header in ed_smp_buf, then its data) */
         for (; n && off < SMP_USER_DATA; n--)
             *dst++ = ed_smp_buf[off++];
@@ -602,6 +613,16 @@ UI_SMALL static void ed_bk_read(uint32_t id, const uint8_t *p, uint32_t off, uin
 UI_SMALL static uint32_t ed_bk_crc_of(uint32_t id, const uint8_t *p, uint32_t len)
 {
 #if TUGBOAT_SYNTH
+    if (id == 15u) {
+        uint8_t b[64];
+        uint32_t c = 0, i, k;
+        for (i = 0; i < len; i += k) {
+            k = len - i < sizeof b ? len - i : sizeof b;
+            ls_fill(&ed_loop, i, b, k);
+            c = st_crc32_more(c, b, k);
+        }
+        return c;
+    }
     if (id >= 32u && len)
         return st_crc32_more(st_crc32(ed_smp_buf, SMP_USER_DATA), p, len - SMP_USER_DATA);
 #else
@@ -627,6 +648,10 @@ UI_SMALL static uint32_t ed_bk_commit(void)
 {
     uint8_t *raw = ED_BK_RAW;
     uint32_t id = ed_bk_id, n = ed_bk_len;
+#if TUGBOAT_SYNTH
+    if (id == 15u && n > sizeof proj_tmp)
+        return ed_bk_pos != n ? 2u : loop_put_end(n, ed_bk_crc);
+#endif
     if (ed_bk_pos != n || st_crc32(raw, n) != ed_bk_crc)
         return 2;
     if (id == 1u)
@@ -727,7 +752,7 @@ UI_SMALL static uint32_t ed_bk_commit(void)
             memcpy(&x, raw + b * (n / 5u), n / 5u);
             if (!proj_x10_valid(&x))
                 continue;
-            for (i = 0; i < 4u; i++)
+            for (i = 0; i < 4u && !TUGBOAT_SYNTH; i++)
                 if (proj_ok(&proj_slot[i]) && proj_slot[i].sum == x.sum) {
                     proj_x10s[i] = x;
                     if (!flash_ok || proj_st_save(OBJ_PROJECT0 + i, &proj_slot[i]))
@@ -870,7 +895,13 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
         } else if (op == 0u && na == 12u && (id <= 9u || (TUGBOAT_SYNTH && id >= 12u && id <= 18u))) {  /* begin: id, length (5), CRC-32 (5) */
             len = ed_bk_r32(a + 2);
             if (id >= 2u || len) {                        /* (the working project and the settings are never empty) */
-                if (len <= sizeof proj_tmp) {
+#if TUGBOAT_SYNTH
+                if (id == 15u && len > sizeof proj_tmp && len <= LS_MAX)   /* (a long loop: by way of its own flash) */
+                    rc = loop_put_begin(len);
+                else
+#endif
+                    rc = len <= sizeof proj_tmp ? 0u : 1u;
+                if (!rc) {
                     ed_bk_put = 1;
                     ed_bk_valid = 0;                      /* (the staging RAM is the snapshot's) */
                     ed_bk_id = (uint8_t)id;
@@ -878,7 +909,6 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
                     ed_bk_crc = ed_bk_r32(a + 7);
                     ed_bk_pos = 0;
                     ed_bk_ms = fm1_ms;
-                    rc = 0;
                 }
             }
         } else if (!ed_bk_put || ed_bk_id != id || fm1_ms - ed_bk_ms > 15000u) {
@@ -886,10 +916,17 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
         } else if (op == 1u && na >= 9u && ed_bk_r32(a + 2) == ed_bk_pos) {   /* data: off (5), pack7 */
             uint32_t k = ed_unpack7(a + 7, na - 7u, ed_smp_buf, 256u);
             if (k && k <= ed_bk_len - ed_bk_pos) {
-                memcpy(ED_BK_RAW + ed_bk_pos, ed_smp_buf, k);
-                ed_bk_pos += k;
-                ed_bk_ms = fm1_ms;
                 rc = 0;
+#if TUGBOAT_SYNTH
+                if (id == 15u && ed_bk_len > sizeof proj_tmp)
+                    rc = loop_put(ed_bk_pos, ed_smp_buf, k);
+                else
+#endif
+                    memcpy(ED_BK_RAW + ed_bk_pos, ed_smp_buf, k);
+                if (!rc) {
+                    ed_bk_pos += k;
+                    ed_bk_ms = fm1_ms;
+                }
             }
         } else if (op == 2u && na == 2u) {                /* commit */
             rc = ed_bk_commit();
@@ -1313,7 +1350,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         break;
     }
     case ED_TRACK:                                         /* [track] -> selected, NTRK, per track: engine, preset, level, mute, armed */
-        if (na >= 1u && a[0] < NTRK && a[0] != song.sel) {
+        if (na >= 1u && a[0] < (NPART > 3 ? ED_DRUM : NTRK) && a[0] != song.sel) {
             track_select(a[0]);
             if (ed_w.on)
                 ed_shadow();                               /* the editor re-reads it: no RELOAD for this */
@@ -1323,7 +1360,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         for (i = 0; i < NTRK; i++) {
             ed_b(ed_eng(&trk[i]));
             ed_b(trk[i].preset);
-            ed_v(i == TRK_DRUM ? song.g[G_DRLVL] : trk[i].p[P_LEVEL]);
+            ed_v(i == ED_DRUM ? song.g[G_DRLVL] : trk[i].p[P_LEVEL]);
             ed_b(trk[i].p[P_MUTE] != 0);
             ed_b((song.rec >> i) & 1u);
         }
@@ -1335,11 +1372,11 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         if (na < 1u || a[0] >= NTRK)
             return;
         t = &trk[a[0]];
-        lv = a[0] == TRK_DRUM ? &song.g[G_DRLVL] : &t->p[P_LEVEL];
+        lv = a[0] == ED_DRUM ? &song.g[G_DRLVL] : &t->p[P_LEVEL];
         if (na >= 4u) {
-            *lv = (int16_t)clamp(ed_rv(a + 1), a[0] == TRK_DRUM ? GP[G_DRLVL].min : 0, a[0] == TRK_DRUM ? GP[G_DRLVL].max : 127);
+            *lv = (int16_t)clamp(ed_rv(a + 1), a[0] == ED_DRUM ? GP[G_DRLVL].min : 0, a[0] == ED_DRUM ? GP[G_DRLVL].max : 127);
             t->p[P_MUTE] = (int16_t)(a[3] ? 1 : 0);
-            if (a[0] == TRK_DRUM)                          /* the editor's own change: no push */
+            if (a[0] == ED_DRUM)                          /* the editor's own change: no push */
                 ed_w.v[P_COUNT + G_DRLVL] = *lv;
             else
                 ed_known(a[0], P_LEVEL);
@@ -1382,7 +1419,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         if (na < 1u || a[0] >= NSTEP)
             return;
         d = &TDRUM->dstep[a[0]];
-        if (na >= 14u) {
+        if (na >= 14u && is_drum(TDRUM)) {
             on = (uint32_t)a[1] | (uint32_t)a[2] << 7 | (uint32_t)(a[3] & 3u) << 14;
             lv = (uint32_t)a[4] | (uint32_t)a[5] << 7 | (uint32_t)a[6] << 14 | (uint32_t)a[7] << 21 | (uint32_t)(a[8] & 15u) << 28;
             rt = (uint32_t)a[9] | (uint32_t)a[10] << 7 | (uint32_t)a[11] << 14 | (uint32_t)a[12] << 21 | (uint32_t)(a[13] & 15u) << 28;
@@ -1416,7 +1453,8 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         t = &trk[a[0]];
         d = ed_tdesc(t, a[1]);
         if (na >= 4u) {
-            if (d->max > d->min) {                         /* as SET: clamped; a fixed value stays */
+            if (d->max > d->min && !(TUGBOAT_SYNTH && t == PADS && PADS->p[P_PDMODE] == PD_LOOP && (a[1] == P_PDMODE || a[1] == P_SDIV || a[1] == P_SLEN))) {
+                                                           /* as SET: clamped; a fixed value stays (the pads' part lent to the loop: too) */
                 int16_t nv = (int16_t)desc_clamp(d, ed_rv(a + 2));
 #if TUGBOAT_SYNTH
                 if (nv != t->p[a[1]] && ((a[0] == 1u && (a[1] == P_LYMODE || (a[1] == P_LYCH && layer_multi()))) ||

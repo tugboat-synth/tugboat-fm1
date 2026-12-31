@@ -9,9 +9,10 @@
  *   in the ISR:   p = fm1_audio_pending();  fm1_audio_ack_aux(p);
  *                 if (p & FM1_AUDIO_HALF) { fill fm1_audio_free_half();
  *                                           fm1_audio_ack_half(); }
- *   fm1_audio_mute(on)    PC6, the codec's mute: low as early as possible at power-on, high once it has had silence and
- *                         running clocks for a while, low again before anything stops them (each the other way round is a pop)
- *   fm1_audio_stop()      mute, then DMA off (crash screen, UBOOT, a restart): no looping buzz
+ *   fm1_audio_stop()      DMA off (crash screen, UBOOT, a restart): no looping buzz
+ * There is no mute: PC0, 1, 2 and 6 are the I2S bus (AC7911B data sheet: MCLK, SCLK, LRCK, DAT3). The codec pops when its clocks
+ * first come long after power-on (heard on an FM-1: with the logo, as this ran there), so call fm1_audio_init right at the start, as
+ * ChoralRoot does (docs/AUDIO-QUALITY.md there): until the interrupts are on, the DMA goes round the zeroed buffer.
  */
 #pragma once
 #include <stdint.h>
@@ -31,7 +32,7 @@
 #define FM1_IOMAP_CON5 (*(volatile uint32_t *)0x51030u)
 #define FM1_AUDIO_HALF 0x80u      /* CON2 pending: a half buffer is free */
 
-static void fm1__pc_out(uint32_t bit, int v)   /* codec control lines on PC0/1/2/6 (nothing else uses PC) */
+static void fm1__pc_out(uint32_t bit, int v)   /* the I2S bus, outputs before ALNK0 takes them (nothing else uses PC) */
 {
     uint32_t m = 1u << bit;
     FM1_PR(FM1_PC, FM1_DIE) |= m;
@@ -42,12 +43,9 @@ static void fm1__pc_out(uint32_t bit, int v)   /* codec control lines on PC0/1/2
     FM1_PR(FM1_PC, FM1_DIR) &= ~m;
 }
 
-FM1_INLINE void fm1_audio_mute(int on) { fm1__pc_out(6, !on); }
-
 FM1_INLINE void fm1_audio_init(int32_t *buf, uint32_t half_words, void (*isr)(void), uint32_t prio)
 {
-    fm1_audio_mute(1);                             /* (and stays so: whoever calls opens it) */
-    fm1_delay_ms(5);
+    fm1__pc_out(6, 0);
     FM1_ALNK_CON0 = 0;
     FM1_ALNK_CON1 = 0;
     FM1_ALNK_CON2 = 0;
@@ -89,7 +87,5 @@ FM1_INLINE uint32_t fm1_audio_free_half(void) { return ((FM1_ALNK_CON0 >> 15) & 
 FM1_INLINE void fm1_audio_ack_half(void) { FM1_ALNK_CON2 |= 0x08u; }
 FM1_INLINE void fm1_audio_stop(void)
 {
-    fm1_audio_mute(1);
-    fm1_delay_ms(5);
     FM1_ALNK_CON0 &= ~0x800u;
 }

@@ -603,7 +603,7 @@ static void boot(void)
         if (i < NPART) { set_engine_of(t, TRK_DEF[i][0]); apply_preset_to(t, TRK_DEF[i][1]); t->engine = t->eng_req; }
         track_defaults_steps(t);
     }
-    TDRUM->p[P_E0] = DRUM_DEFAULT_KIT;
+    if (is_drum(TDRUM)) TDRUM->p[P_E0] = DRUM_DEFAULT_KIT;
     song.sel = 0;
     autosave_resume();
     song.g[G_SYNC] = (int16_t)lights_sync; song.g[G_MIDI] = (int16_t)lights_mout; song.g[G_ROUTE] = (int16_t)lights_min;
@@ -660,7 +660,7 @@ static void exhaustive(void)
             if (sc == 1 && (id == G_ENGSEL)) continue;
             for (v = 0; v < NELEM(V); v++) { a[0] = (uint8_t)sc; a[1] = (uint8_t)id; v14(a + 2, V[v]); xcmd(ED_SET, a, 4); aud(1); }
         }
-    a[0] = TRK_DRUM; xcmd(ED_TRACK, a, 1);
+    a[0] = 3u; xcmd(ED_TRACK, a, 1);
     for (id = 0; id < P_COUNT; id++) { a[0] = 0; a[1] = (uint8_t)id; xcmd(ED_DESC, a, 2); }
     for (t = 0; t <= NTRK; t++) {
         a[0] = (uint8_t)(t % NTRK); xcmd(ED_TRACK, a, 1);

@@ -152,8 +152,8 @@ static const preset_t DIGITAL_PRESETS[] = {
     /* Tugboat 0.3 */
     {"SYN VIBES", {4, 4, 1, 4, 40, 40, 0, 0}, {0, 92, 0, 74}, 0, 0, FX(0, 10, 20, 40), XP(P_LRATE + 1, 70, P_LD_AMP + 1, 20)},
     /* 26.1: the 4-operator bass of 90s dance records (half and third ratios: weight and bite), and the bouncy donk */
-    {"LATELY BASS", {4, 0, 1, 3, 84, 74, 24, 0}, {0, 74, 64, 18}, 0, 1, FX(0, 0, 0, 4), XP(P_TRANS + 1, -12)},
-    {"DONK BASS", {4, 1, 1, 4, 84, 30, 10, 0}, {0, 78, 0, 20}, 0, 1, FX(0, 0, 0, 8), XP(P_ED_PIT + 1, 10, P_TRANS + 1, -12)},
+    {"LATELY BASS", {4, 0, 1, 3, 84, 74, 24, 0}, {0, 74, 64, 18}, 0, 1, FX(0, 12, 0, 8), XP(P_TRANS + 1, -12)},
+    {"DONK BASS", {4, 1, 1, 4, 84, 30, 10, 0}, {0, 78, 0, 20}, 0, 1, FX(0, 14, 0, 10), XP(P_ED_PIT + 1, 10, P_TRANS + 1, -12)},
 #endif
 };
 

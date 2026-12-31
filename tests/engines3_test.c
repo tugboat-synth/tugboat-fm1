@@ -14,6 +14,17 @@
 #include <math.h>
 
 static int bad;
+/* a build under ASan: each engine slowed by its own amount, times say nothing */
+#if defined(__SANITIZE_ADDRESS__)
+#define SLOWED 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define SLOWED 1
+#endif
+#endif
+#ifndef SLOWED
+#define SLOWED 0
+#endif
 static void check(const char *what, int ok)
 {
     printf("eng3: %-94s %s\n", what, ok ? "ok" : "FAIL");
@@ -274,22 +285,25 @@ static void t_all(void)
         snprintf(w, sizeof w, "VPS, TERRAIN: every preset, random EDIT values, six-note chords: bounded (peak %.0f), finite", pk);
         check(w, !bad0 && pk < 300000);
     }
-    {   /* the cost: 8 voices, host time against ANALOG and HYBRID's */
-        static const uint32_t C[4] = {0u, ENGI_HYBRID, ENGI_VPS, ENGI_TERRAIN};
-        double t[4] = {1e18, 1e18, 1e18, 1e18};
+    if (!SLOWED) {   /* the cost: 8 voices, host time against ANALOG and HYBRID's */
+        static const uint32_t C[5] = {0u, ENGI_HYBRID, ENGI_VPS, ENGI_TERRAIN, ENGI_TERRAIN};   /* (TERRAIN: its defaults, its first sound) */
+        double t[5] = {1e18, 1e18, 1e18, 1e18, 1e18};
         uint32_t c, r;
-        for (r = 0; r < 5u; r++)                            /* (in turns: what else the computer does meets all four) */
-        for (c = 0; c < 4u; c++) {
+        for (r = 0; r < 5u; r++)                            /* (in turns: what else the computer does meets all of them) */
+        for (c = 0; c < 5u; c++) {
             uint64_t t0;
             setup(C[c], 0);
+            if (c == 3u)
+                for (k = 0; k < 8u; k++)                    /* its defaults (ORB above 64, a figure eight, takes a sine more) */
+                    trk[0].p[P_E0 + k] = ENG_TERRAIN.edit[k].def;
             trk[0].p[P_VOICE] = V_POLY;
             for (k = 0; k < 8u; k++)
                 trk_note_on(&trk[0], 40u + k * 5u, 100);
             render(50, 0);
-            for (k = 0; k < 100u; k++) {  /* the fastest of many short stretches: a busy computer only adds */
+            for (k = 0; k < 40u; k++) {  /* the fastest of many short stretches (long enough for the clock's 1 us): a busy computer only adds */
                 double d;
                 t0 = now_ns();
-                render(10, 0);
+                render(100, 0);
                 d = (double)(now_ns() - t0);
                 t[c] = d < t[c] ? d : t[c];
             }
@@ -298,6 +312,8 @@ static void t_all(void)
             char w[160];
             snprintf(w, sizeof w, "the cost of 8 voices: VPS x%.2f, TERRAIN x%.2f of ANALOG's (HYBRID x%.2f)", t[2] / t[0], t[3] / t[0], t[1] / t[0]);
             check(w, t[2] < t[1] * 1.05 && t[3] < t[1] * 1.05);  /* (no dearer; 5 %: the clock) */
+            snprintf(w, sizeof w, "the cost of 8 voices of TERRAIN as a figure eight (its first sound): x%.2f, below ANALOG's", t[4] / t[0]);
+            check(w, t[4] < t[0]);
         }
     }
     (void)used_cost;

@@ -49,7 +49,7 @@ static void tines_strike(track_t *t, voice_t *v, tines_v *a, uint32_t inc, int32
     int32_t k = clamp(p[P_E0], 0, 3), rd = k == TN_REED, note = clamp(v->note, 28, 100), q, d, i, bell;
     inc = inc < 0x000C0000u ? 0x000C0000u : inc;                                    /* (under 8 Hz its swing would not fit) */
     s->nm = s->nb = 0, s->inc = inc;
-    s->c = md_at(HARD[rd], 7, note, 28, 12) + (k == TN_DYNO ? 200 : 0) + (fx_p(p[P_E2]) - 60) * 5 + ((shape - (64 << 8)) >> 6) + md_vary(&s->nz, 44);
+    s->c = md_at(HARD[rd], 7, note, 28, 12) + (k == TN_DYNO ? 200 : 0) + (fx_p(p[P_E2]) - 60) * 5 + ((shape - (64 << 8)) >> 6) + md_vary(&s->nz, 8);
     s->p = GROWS[rd], s->mu = 1600;
     q = fx_exp2((80 - fx_p(p[P_E3])) * 10);
     d = md_at(DIES[rd], 7, note, 28, 12) >> 3;
@@ -72,7 +72,7 @@ static void tines_strike(track_t *t, voice_t *v, tines_v *a, uint32_t inc, int32
     s->low = clamp((60 << 15) / a->sc, 200, 20000);
     /* (the reed's top swings less than that: made up for in the level, by note as above) */
     a->nrm = fx_exp2(16 * 256 - fx_log2(inc >> 10) + (rd ? md_at(REED, 7, note, 28, 12) : 60)) * 127 / clamp(v->vel, 16, 127);
-    md_hit(s, md_q(6390000, fx_exp2(((int32_t)v->vel - 112) * 256 / 36 + md_vary(&s->nz, 14)), 15));
+    md_hit(s, md_q(6390000, fx_exp2(((int32_t)v->vel - 112) * 256 / 36 + md_vary(&s->nz, 6)), 15));
 }
 /* UNISON (voice.c unison_spread): struck in step the voices would stack; so each a little later, up to 11 ms */
 static __attribute__((unused)) void tines_spread(track_t *t, voice_t *v, uint32_t r) { ((tines_t *)eng_ram(t))->v[nw_ix(t, v)].s.wait = (uint8_t)(r >> 28); }
@@ -118,14 +118,14 @@ static void tines_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 }
 static const preset_t TINES_PRESETS[] = {
     /* {MODEL, BARK, BELL, DECAY, TONE, TREM, RATE, KNOCK}, {A D S R} */
-    {"RHODES", {TN_MK1, 60, 60, 80, 90, 0, 74, 30}, {0, 127, 127, 80}, 0, 0, FX(0, 20, 0, 20)},
-    {"SUITCASE", {TN_MK1, 50, 50, 90, 80, 60, 74, 24}, {0, 127, 127, 82}, 0, 0, FX(0, 30, 0, 26)},
-    {"DYNO RHODES", {TN_DYNO, 60, 96, 76, 118, 0, 74, 20}, {0, 127, 127, 79}, 0, 0, FX(0, 60, 0, 26)},
-    {"RHODES BARK", {TN_MK2, 110, 40, 70, 96, 0, 74, 40}, {0, 127, 127, 78}, 0, 0, FX(14, 0, 0, 14)},
-    {"WURLITZER", {TN_REED, 64, 40, 76, 90, 50, 86, 30}, {0, 127, 127, 76}, 0, 0, FX(0, 0, 0, 16)},
-    {"WURLI DRIVE", {TN_REED, 110, 30, 70, 100, 0, 86, 40}, {0, 127, 127, 75}, 0, 0, FX(26, 0, 0, 14)},
-    {"SOFT EP", {TN_MK1, 16, 30, 90, 60, 20, 60, 10}, {2, 127, 127, 88}, 0, 0, FX(0, 40, 10, 50)},
-    {"WORSHIP EP", {TN_MK2, 34, 70, 100, 84, 0, 60, 10}, {2, 127, 127, 92}, 0, 0, FX(0, 50, 30, 66)},
+    {"RHODES", {TN_MK1, 60, 58, 80, 90, 0, 74, 30}, {0, 127, 127, 80}, 0, 0, FX(0, 24, 0, 26), XP(XP_KEY(MT_AMP, 30))},
+    {"SUITCASE", {TN_MK1, 50, 50, 90, 80, 60, 74, 24}, {0, 127, 127, 82}, 0, 0, FX(0, 30, 0, 26), XP(XP_KEY(MT_AMP, 30))},
+    {"DYNO RHODES", {TN_DYNO, 60, 102, 76, 118, 0, 74, 20}, {0, 127, 127, 79}, 0, 0, FX(0, 60, 0, 26), XP(XP_KEY(MT_AMP, 30))},
+    {"RHODES BARK", {TN_MK2, 110, 40, 70, 96, 0, 74, 40}, {0, 127, 127, 78}, 0, 0, FX(14, 14, 0, 22)},
+    {"WURLITZER", {TN_REED, 64, 40, 76, 90, 50, 86, 30}, {0, 127, 127, 76}, 0, 0, FX(0, 14, 0, 24), XP(XP_KEY(MT_AMP, 50))},
+    {"WURLI DRIVE", {TN_REED, 110, 30, 70, 100, 0, 86, 40}, {0, 127, 127, 75}, 0, 0, FX(26, 10, 0, 22)},
+    {"SOFT EP", {TN_MK1, 16, 30, 90, 60, 20, 60, 10}, {2, 127, 127, 88}, 0, 0, FX(0, 40, 10, 50), XP(XP_KEY(MT_AMP, 30))},
+    {"WORSHIP EP", {TN_MK2, 34, 70, 100, 84, 0, 60, 10}, {2, 127, 127, 92}, 0, 0, FX(0, 50, 30, 66), XP(XP_KEY(MT_AMP, 30))},
     {"PHASE RHODES", {TN_MK1, 56, 54, 86, 88, 0, 74, 24}, {0, 127, 127, 81}, 0, 0, FX(0, 0, 0, 24), XP(P_ITYPE + 1, 6, P_IMIX + 1, 84)},
 };
 #define TINES_MORE MODF_TWO_CORES, 0, tines_spread, 0

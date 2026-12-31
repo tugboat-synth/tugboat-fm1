@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/brand/family/tugboat-fm1-banner.svg" alt="Tugboat FM-1" width="640"></p>
 
 <p align="center"><b>Free synthesizer firmware for the M-VAVE FM-1.</b><br>
-31 synths, 258 sounds, a web editor. Install it from your browser, and go back any time.</p>
+31 synths, 271 sounds, a web editor. Install it from your browser, and go back any time.</p>
 
 <p align="center">
 <a href="https://tugboat-synth.github.io/tugboat-fm1/"><b>Website</b></a> ·
@@ -16,7 +16,7 @@
 
 ## Install
 
-**This is a beta.** It has bugs and there is no warranty, so install it at your own risk.
+There is no warranty: install it at your own risk.
 
 1. Back up your sounds with the [editor](https://tugboat-synth.github.io/tugboat-fm1/webapp/editor/) (Settings, Backup), if
    the FM-1 already runs Tugboat, Clipper or SLOOP.

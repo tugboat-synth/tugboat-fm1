@@ -19,7 +19,7 @@ static inline int32_t pd_cos(uint32_t ph16)             /* -cos, Q15, from the 1
  * (Q16 reciprocals), so a sample costs a multiply instead of a divide (the
  * bent phase comes out the same or 1 lower in 65536) */
 typedef struct {
-    uint32_t w, x, peak, rez;
+    uint32_t w, x, peak;
     uint32_t k0, k1;
 } pd_t;
 
@@ -59,14 +59,13 @@ static void pd_setup(pd_t *b, uint32_t w, uint32_t dcw)
         break;
     default:                                                 /* RESONANCE */
         x = 0;
-        b->rez = (dcw * 44000u) >> 16;
         break;
     }
     b->x = x;
 }
 
 /* one sample at phase ph (16 bit): bipolar Q15 */
-static int32_t pd_wave(const pd_t *b, uint32_t ph)
+static int32_t pd_wave(const pd_t *b, uint32_t ph, uint32_t rez)   /* rez: RESONANCE's */
 {
     uint32_t pd, x = b->x;
     switch (b->w) {
@@ -98,7 +97,7 @@ static int32_t pd_wave(const pd_t *b, uint32_t ph)
             pd = 32768u + (((ph - b->peak) * b->k1) >> 16);
         break;
     default: {                                               /* RESONANCE: windowed sine, rez = pitch of the core */
-        uint32_t rp = (ph + ((ph * b->rez) >> 16) * 7u) & 0xFFFFu, win;
+        uint32_t rp = (ph + ((ph * rez) >> 16) * 7u) & 0xFFFFu, win;
         int32_t core = (pd_cos(rp) * 5) >> 3;
         if (b->w == 5)
             win = 65535u - ph;                               /* saw window */
@@ -117,10 +116,13 @@ static int32_t pd_wave(const pd_t *b, uint32_t ph)
 static void phase_note_on(track_t *t, voice_t *v)
 {
     (void)t;
+    if (!v->env && !v->env_out)
+        v->ph[0] = 0;            /* the two lines together: the start as strong every time */
     v->ph[1] = 0;
     v->ph[2] = 0;
     v->s[0] = 0;                 /* WAVE / WAVE2 toggle, line 1 */
     v->s[1] = 0;                 /* line 2 */
+    v->s[2] = -1;                /* RESONANCE: the block's before, none yet */
 }
 
 static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -132,7 +134,7 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     int32_t det = p[P_E4], line2 = det != 0 || p[P_E5], ring = p[P_E5], sub = p[P_E6] * 200;
     int32_t d16 = det * 16 / 100, rem = det * 16 - d16 * 100;
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];
-    int32_t tg0 = v->s[0], tg1 = v->s[1];                    /* WAVE / WAVE2 toggles */
+    int32_t tg0 = v->s[0], tg1 = v->s[1], rz0, rz1;          /* WAVE / WAVE2 toggles */
     pd_t b1, b2;
     depth = clamp(depth + (m->shape - (64 << 8)), 0, 127 << 8);
     dcw = (uint32_t)depth * 65535u / (127u << 8);
@@ -141,16 +143,19 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     inc2 += (uint32_t)((int32_t)(inc2 >> 12) * (rem * 2367 / 16000));
     pd_setup(&b1, w1, dcw);
     pd_setup(&b2, w2 ? w2 - 1u : w1, dcw);                   /* WAVE2 (every other cycle) */
+    rz1 = (int32_t)((dcw * 44000u) >> 16), rz0 = v->s[2] < 0 ? rz1 : v->s[2];
+    v->s[2] = rz1;
+    rz1 -= rz0, rz0 = (int32_t)((uint32_t)rz0 << CTL_LOG2);  /* (its step a sample) */
     for (i = 0; i < n; i++) {
         uint32_t old = ph0;
         int32_t s;
-        s = pd_wave(tg0 ? &b2 : &b1, ph0 >> 16);
+        s = pd_wave(tg0 ? &b2 : &b1, ph0 >> 16, (uint32_t)rz0 >> CTL_LOG2);
         ph0 += inc;
         if (ph0 < old)
             tg0 ^= 1;
         if (line2) {
             uint32_t old2 = ph1;
-            int32_t s2 = pd_wave(tg1 ? &b2 : &b1, ph1 >> 16);
+            int32_t s2 = pd_wave(tg1 ? &b2 : &b1, ph1 >> 16, (uint32_t)rz0 >> CTL_LOG2);
             ph1 += inc2;
             if (ph1 < old2)
                 tg1 ^= 1;
@@ -161,6 +166,7 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
             s += mulq15(osc_sine(ph2), sub);
         }
         out[i] += mulq15(mulq15(s, amp_at(m, i)), VOICE_FS) << 1;
+        rz0 += rz1;                                          /* (a fast envelope: no steps) */
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
@@ -171,9 +177,9 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 
 static const preset_t PHASE_PRESETS[] = {
     /* name, {WAVE, WAVE2, DCW, ENV, DTN, LINE, SUB, -}, {A D S R}, fenv, mono */
-    {"CZ BASS", {5, 0, 36, 70, 0, 0, 72, 0}, {0, 64, 64, 22}, 0, 1, FX(5, 0, 0, 4), XP(P_GLIDE + 1, 36, P_TRANS + 1, -24)},
+    {"CZ BASS", {5, 0, 36, 70, 0, 0, 72, 0}, {0, 64, 64, 22}, 0, 1, FX(5, 12, 0, 8), XP(P_GLIDE + 1, 36, P_TRANS + 1, -24)},
     {"CZ STRING", {0, 4, 50, 40, 12, 0, 0, 0}, {50, 90, 105, 75}, 0, 0, FX(0, 50, 20, 55)},
-    {"CZ BRASS", {0, 0, 30, 90, 0, 0, 0, 0}, {8, 70, 90, 40}, 0, 0, FX(0, 20, 14, 26)},
+    {"CZ BRASS", {0, 0, 30, 90, 9, 0, 0, 0}, {8, 70, 90, 40}, 0, 0, FX(0, 20, 14, 34)},
     /* SLOOP 2.5 */
     {"CZ LEAD", {0, 0, 70, 60, 6, 0, 0, 0}, {2, 70, 110, 30}, 0, 1, FX(0, 10, 25, 25), XP(P_GLIDE + 1, 30)},
     {"CZ RESO", {6, 0, 80, 90, 0, 0, 0, 0}, {0, 70, 60, 40}, 0, 0, FX(0, 10, 25, 30)},
