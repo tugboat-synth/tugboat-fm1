@@ -511,6 +511,8 @@ static int lp_undo(void)                     /* the last layer goes */
         lp_close_bars(lp_clock());
     lp_end_all(lp_clock());
     lp_dub = 0;
+    if (lp_solo == lp_n)                     /* (or nothing would be heard) */
+        lp_solo = 0;
     lp_n--;
     lp_cleared = 0;
     lp_change = 1;
