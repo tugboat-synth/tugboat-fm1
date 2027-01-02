@@ -61,6 +61,8 @@ To move through the loop, hold **SEQ** (the finger in the bottom line stands for
 | Change your mind before the first note | Press **REC** again, or **HOME** |
 | Take the last track off | Hold **SEQ**, press **OCT−** |
 | Put it back | Hold **SEQ**, press **OCT+** |
+| Take any other track off | Press **SEQ**, pick it with **ALGORITHM**, then hold **SEQ** and press **OCT−** |
+| Put it back in its place | Hold **SEQ**, press **OCT+**, before you record a new one |
 | Stop, or start again from the beginning | **PLAY** |
 | Move to another place in the loop | Hold **SEQ**, turn **PRESETS** |
 | Pick a track without leaving the page | Hold **SEQ**, turn **ALGORITHM** |

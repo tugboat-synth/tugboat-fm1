@@ -613,13 +613,18 @@ UI_SMALL static int loop_uses(uint32_t k)                      /* notes of part 
     return 0;
 }
 static int loop_lent(uint32_t k) { return k == 3u ? NPART > 3 : k == 1u ? trk[1].p[P_LYMODE] == LY_LOOP : k == 2u && PADS->p[P_PDMODE] == PD_LOOP; }
-UI_SMALL static uint32_t loop_room(void)                       /* a part for one more sound, 0: none */
+UI_SMALL static uint32_t loop_room1(void)                      /* a part for one more sound, 0: none */
 {
     if ((trk[1].p[P_LYMODE] == LY_OFF || trk[1].p[P_LYMODE] == LY_LOOP) && !loop_uses(1))
         return 1;
     if (NPART > 3 && !loop_uses(3))
         return 3;
     return !loop_uses(2) && (loop_lent(2) || !pads_used) ? 2u : 0u;
+}
+UI_SMALL static uint32_t loop_room(void)                       /* .. with none, the undone tracks give theirs up */
+{
+    uint32_t k = loop_room1();
+    return k || !lp_n || !lp_forget() ? k : loop_room1();
 }
 UI_SMALL static int loop_same(const track_t *a, uint32_t k)     /* part k is the sound of a */
 {

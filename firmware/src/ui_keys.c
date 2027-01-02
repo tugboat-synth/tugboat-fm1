@@ -150,13 +150,32 @@ UI_SMALL static void loop_say(const char *what)             /* "LAYER OFF: 2 LEF
     str_cpy(b + str_len(b), " PLAY", sizeof b - str_len(b));
     ui_message(b);
 }
+UI_SMALL static void loop_del(uint32_t l)                   /* the LOOP page's track l goes, 1 .. */
+{
+    char b[14] = "TRACK ";
+    if (!lp_take_off(l - 1u))
+        return;
+    fmt_int(b + 6, (int32_t)l);
+    str_cpy(b + str_len(b), " OFF: ", sizeof b - str_len(b));
+    lp_sel = 0;
+    loop_say(b);
+}
 /* undo what was done last: a layer of the loop, or a change of the sound; redo the one undone last. SEQ held: the loop's */
 UI_SMALL static void km_undo(int redo, int loop)
 {
     static uint8_t last;                                 /* undone last: 1 a layer, 2 the sound */
     if (redo) {
         if ((loop || last == 1u || !hist_r) && lp_redo()) {
-            loop_say("LAYER BACK: ");
+            if (lp_ins) {                                /* (ui_input.c: a track taken out of the middle) */
+                char b[16] = "TRACK ";
+                fmt_int(b + 6, lp_ins);
+                str_cpy(b + str_len(b), " BACK: ", sizeof b - str_len(b));
+                loop_say(b);
+                if (!ui.home && cur_page()->graph == GR_LOOP)
+                    lp_sel = lp_ins;
+            } else {
+                loop_say("LAYER BACK: ");
+            }
         } else if (hist_r && !loop) {
             hist_step(1);
             ui_message("REDO");
