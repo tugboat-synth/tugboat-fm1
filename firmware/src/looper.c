@@ -501,9 +501,37 @@ static int lp_seek(int32_t n)                /* n steps on: bars, or beats in a 
     }
     return 1;
 }
-static int lp_undo(void)                     /* the last layer goes */
+#define LP_WAS_SOLO 0x80u                    /* lp_home: it was heard alone */
+static uint8_t lp_home[LP_LAYERS];           /* an undone layer's place before it went, 0 .. */
+static uint8_t lp_ins;                       /* the last redo put a layer back before others: its number, 1 ..; 0: no */
+/* layer l becomes z (l < z), those between go one down; up: z becomes l, those between go one up */
+static void lp_shift(uint32_t l, uint32_t z, int up)
 {
-    if (!lp_n)
+    uint32_t i, k, from = up ? z : l, to = up ? l : z, mute = lp_mute, solo = lp_solo;
+    int16_t lvl = lp_lvl[from];
+    int8_t pit = lp_pit[from];
+    for (i = 0; i < lp_cnt; i++) {
+        k = lp_ev[i].lay;
+        if (k >= l && k <= z)
+            lp_ev[i].lay = (k == from ? to : up ? k + 1u : k - 1u) & 15u;
+    }
+    for (k = from; k != to; k = up ? k - 1u : k + 1u) {
+        uint32_t n = up ? k - 1u : k + 1u;
+        lp_lvl[k] = lp_lvl[n], lp_pit[k] = lp_pit[n];
+        mute = (mute & ~(1u << k)) | ((uint32_t)lp_mute >> n & 1u) << k;
+        if (lp_solo == n + 1u)
+            solo = k + 1u;
+    }
+    lp_lvl[to] = lvl, lp_pit[to] = pit;
+    lp_mute = (uint16_t)((mute & ~(1u << to)) | ((uint32_t)lp_mute >> from & 1u) << to);
+    lp_solo = (uint8_t)(lp_solo == from + 1u ? 0u : solo);
+    lp_change = 1;                           /* (what sounds has the old numbers: it starts again with the new) */
+    lp_back = 0xFFFFu;
+}
+static int lp_take_off(uint32_t l)           /* layer l goes: it becomes the last, and that is undone */
+{
+    uint32_t n = lp_n, alone = lp_solo == l + 1u;
+    if (l >= n)
         return 0;
     fm1_irq_off();
     song.rec = 0;
@@ -511,18 +539,51 @@ static int lp_undo(void)                     /* the last layer goes */
         lp_close_bars(lp_clock());
     lp_end_all(lp_clock());
     lp_dub = 0;
+    if (l + 1u < n)
+        lp_shift(l, n - 1u, 0);
+    lp_home[n - 1u] = (uint8_t)(l | (alone ? LP_WAS_SOLO : 0u));
+    if (alone)                               /* (or nothing would be heard) */
+        lp_solo = 0, lp_back = 0xFFFFu;
     lp_n--;
     lp_cleared = 0;
     lp_change = 1;
     fm1_irq_on();
     return 1;
 }
+static int lp_undo(void) { return lp_n && lp_take_off(lp_n - 1u); }   /* the last layer goes */
+static int lp_forget(void)                   /* the undone layers are gone: their sounds are needed */
+{
+    uint32_t i, k = 0;
+    if (lp_top <= lp_n || lp_recording())
+        return 0;
+    fm1_irq_off();
+    for (i = 0; i < lp_cnt; i++)
+        if (lp_ev[i].lay < lp_n)
+            lp_ev[k++] = lp_ev[i];
+    lp_cnt = k;
+    lp_link();
+    lp_top = lp_n;
+    lp_cleared = 0;
+    fm1_irq_on();
+    return 1;
+}
 static int lp_redo(void)
 {
+    uint32_t l = lp_cleared ? lp_cleared - 1u : lp_n, to = l;
+    lp_ins = 0;
     if (lp_n >= lp_top || lp_dub)
         return 0;
-    lp_n = lp_cleared ? lp_cleared : (uint8_t)(lp_n + 1u);
+    fm1_irq_off();
+    if (!lp_cleared && (lp_home[l] & 15u) < l) {
+        to = lp_home[l] & 15u;
+        lp_shift(to, l, 1);
+        lp_ins = (uint8_t)(to + 1u);
+    }
+    lp_n = (uint8_t)(l + 1u);
+    if (lp_home[l] & LP_WAS_SOLO && !lp_solo)   /* (another one soloed meanwhile stays) */
+        lp_solo = (uint8_t)(to + 1u);
     lp_cleared = 0;
+    fm1_irq_on();
     return 1;
 }
 static void lp_clear(void)

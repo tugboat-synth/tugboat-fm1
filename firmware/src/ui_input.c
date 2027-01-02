@@ -1239,7 +1239,10 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
         if (press) {
             used[held] = 1;
 #if TUGBOAT_SYNTH
-            km_undo((press & ob) == 0u, held == LY_STEP);
+            if (press & ob && held == LY_STEP && !ui.home && cur_page()->graph == GR_LOOP && loop_sel())
+                loop_del(loop_sel());                 /* (the track chosen on the LOOP page) */
+            else
+                km_undo((press & ob) == 0u, held == LY_STEP);
 #else
             if (press & ob)
                 ui_message(undo_swap(0) ? "UNDO" : "NOTHING TO UNDO");

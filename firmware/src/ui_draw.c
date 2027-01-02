@@ -1769,6 +1769,7 @@ static void km_knobs(uint32_t layer);
 static uint32_t km_mask(uint32_t layer, uint32_t *on);
 static void km_begin(void);
 static void km_undo(int redo, int loop);
+static void loop_del(uint32_t l);
 static void vis_draw(void);                     /* ui_vis.c */
 static int vis_shown(void);
 static uint8_t vis_on, vis_shown_last, vis_name_t;   /* the visualiser (ui_vis.c): on, drawn last frame, its name's time */

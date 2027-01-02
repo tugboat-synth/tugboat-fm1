@@ -169,6 +169,8 @@ $SYN -o "$OUT/strike_test" tests/strike_test.c -lm
 run "Tugboat, notes struck again, bent far, reverbs put in again" "$OUT/strike_test"
 $SYN -o "$OUT/looper_test" tests/looper_test.c -lm
 run "Tugboat looper: take, tempo, layers, undo / redo, clear, QUANT, the arp, no stuck note" "$OUT/looper_test" "$OUT/tugboat"
+$SYN -o "$OUT/loop_delete_test" tests/loop_delete_test.c -lm
+run "Tugboat looper: any track removed and put back in its place, its sound, LEVEL, PITCH, MUTE and SOLO too" "$OUT/loop_delete_test"
 $SYN -o "$OUT/drawbar_test" tests/drawbar_test.c -lm
 run "the organ's own bars: the registrations as before, kept by presets and projects, always in range" "$OUT/drawbar_test"
 $SYN -o "$OUT/loop_store_test" tests/loop_store_test.c -lm
@@ -335,6 +337,8 @@ if $SYN_UB -o "$OUT/tugboat_ui_asan" tests/tugboat_ui_test.c -lm 2>/dev/null; th
     mkdir -p "$OUT/tugboat_asan"
     $SYN_UB -o "$OUT/looper_asan" tests/looper_test.c -lm &&
         run "Tugboat looper under ASan + UBSan" sh -c "'$OUT/looper_asan' '$OUT/tugboat_asan' >/dev/null && echo clean"
+    $SYN_UB -o "$OUT/loop_delete_asan" tests/loop_delete_test.c -lm &&
+        run "Tugboat looper: tracks removed and put back, under ASan + UBSan" sh -c "'$OUT/loop_delete_asan' >/dev/null && echo clean"
     run "Tugboat synth: UI under ASan + UBSan" sh -c "'$OUT/tugboat_ui_asan' '$OUT/tugboat_asan' >/dev/null && echo clean"
 fi
 if $SYN_UB -o "$OUT/param_names_asan" tests/param_names_test.c -lm 2>/dev/null; then
